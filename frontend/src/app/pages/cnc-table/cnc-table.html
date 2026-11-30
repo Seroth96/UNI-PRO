@@ -14,8 +14,7 @@
       <thead>
         <tr>
           <th class="col-lp">LP</th>
-          <th class="col-model">Typ / Model</th>
-          <th class="col-type">Typ</th>
+          <th class="col-model">Model / Usługa</th>
           <th class="col-company">Firma</th>
           <th class="col-qty">#</th>
           <th class="col-deadline">Termin</th>
@@ -39,14 +38,14 @@
               }
               {{ row.order.modelOrService }}
             </td>
-            <td class="col-type">{{ row.order.fanTypeCode }}</td>
             <td class="col-company">{{ row.order.company }}</td>
             <td class="col-qty">{{ row.order.quantity }}</td>
-            <td class="col-deadline">{{ row.order.deadline | date: 'dd.MM.yyyy' }}</td>
+            <td class="col-deadline" [title]="row.order.deadline | date: 'dd.MM.yyyy'">{{ row.order.deadline | date: 'dd.MM' }}</td>
             @for (cell of row.cells; track $index) {
               <td class="col-part">
                 @if (cell !== null) {
                   <app-status-cell
+                    kind="part"
                     [status]="cell.part.status"
                     [tooltip]="cell.title"
                     [label]="'Zamówienie ' + row.order.orderNumber + ', detal ' + cell.part.code"
@@ -58,7 +57,7 @@
           </tr>
         } @empty {
           <tr>
-            <td class="empty" [attr.colspan]="columns().length + 6">
+            <td class="empty" [attr.colspan]="columns().length + 5">
               {{ loading() ? 'Ładowanie...' : 'Brak zamówień dla wybranych filtrów.' }}
             </td>
           </tr>

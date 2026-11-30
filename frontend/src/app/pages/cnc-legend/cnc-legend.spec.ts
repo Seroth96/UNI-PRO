@@ -28,7 +28,7 @@ describe('CncLegend', () => {
 
     const items = Array.from(root(fixture).querySelectorAll('.status'));
 
-    expect(items.map(text)).toEqual(['Do zrobienia', 'W trakcie', 'Gotowe', 'Nie dotyczy']);
+    expect(items.map(text)).toEqual(['Do zrobienia', 'Przygotowane do wycięcia', 'Gotowe', 'Nie dotyczy']);
     expect(items.map((item) => item.querySelector('app-status-icon')?.className)).toEqual(['Todo', 'InProgress', 'Done', 'NotApplicable']);
   });
 

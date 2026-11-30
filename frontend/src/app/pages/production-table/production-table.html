@@ -43,7 +43,7 @@
             </td>
             <td class="col-company">{{ row.order.company }}</td>
             <td class="col-qty">{{ row.order.quantity }}</td>
-            <td class="col-deadline">{{ row.order.deadline | date: 'dd.MM.yyyy' }}</td>
+            <td class="col-deadline" [title]="row.order.deadline | date: 'dd.MM.yyyy'">{{ row.order.deadline | date: 'dd.MM' }}</td>
             @for (cell of row.cells; track cell.stage.id) {
               <td class="col-stage">
                 @if (cell.status !== null) {

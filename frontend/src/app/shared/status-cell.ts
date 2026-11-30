@@ -1,6 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import { ProductionTaskStatus } from '../models/api.models';
-import { STATUS_LABELS, nextStatus } from './status';
+import { StatusKind, nextStatus, statusLabels } from './status';
 import { StatusIcon } from './status-icon';
 
 @Component({
@@ -11,12 +11,13 @@ import { StatusIcon } from './status-icon';
 })
 export class StatusCell {
   readonly status = input.required<ProductionTaskStatus>();
+  readonly kind = input<StatusKind>('stage');
   readonly label = input('');
   readonly tooltip = input('');
   readonly disabled = input(false);
   readonly changed = output<ProductionTaskStatus>();
 
-  protected readonly statusLabel = computed(() => STATUS_LABELS[this.status()]);
+  protected readonly statusLabel = computed(() => statusLabels(this.kind())[this.status()]);
   protected readonly buttonTitle = computed(() =>
     this.tooltip() ? `${this.tooltip()}: ${this.statusLabel()}` : this.statusLabel(),
   );

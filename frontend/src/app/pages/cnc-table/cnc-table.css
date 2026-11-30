@@ -46,7 +46,6 @@
 
 .col-lp,
 .col-model,
-.col-type,
 .col-company {
   position: sticky;
   z-index: 1;
@@ -67,14 +66,8 @@
   text-align: left !important;
 }
 
-.col-type {
-  left: 19.5rem;
-  min-width: 4.5rem;
-  max-width: 4.5rem;
-}
-
 .col-company {
-  left: 24rem;
+  left: 19.5rem;
   min-width: 8rem;
   max-width: 8rem;
   text-align: left !important;
@@ -83,7 +76,6 @@
 
 .cnc-table thead th.col-lp,
 .cnc-table thead th.col-model,
-.cnc-table thead th.col-type,
 .cnc-table thead th.col-company {
   z-index: 3;
 }
@@ -173,17 +165,12 @@
     white-space: normal;
   }
 
-  .cnc-table th.col-lp,
-  .cnc-table td.col-lp {
-    width: 5mm;
+  .cnc-table th.col-lp {
+    width: 4mm;
   }
 
   .cnc-table th.col-model {
-    width: 32mm;
-  }
-
-  .cnc-table th.col-type {
-    width: 10mm;
+    width: 42mm;
   }
 
   .cnc-table th.col-company {
@@ -195,7 +182,7 @@
   }
 
   .cnc-table th.col-deadline {
-    width: 14mm;
+    width: 9mm;
   }
 
   .cnc-table tr.urgent td,

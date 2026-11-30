@@ -70,7 +70,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 ### RF-2. Wspólny model statusu dla etapów i części CNC
 - Każdy etap główny oraz każda część CNC w ramach zamówienia ma **4-stanowy enum (`TaskStatus`)**:
   - `Todo` – Do zrobienia (wizualnie: pusty okrąg, kolor szary)
-  - `InProgress` – W trakcie (wizualnie: częściowo wypełniony okrąg, kolor bursztynowy)
+  - `InProgress` – W trakcie (wizualnie: częściowo wypełniony okrąg, kolor bursztynowy). Dla części CNC ten sam status nazywa się „Przygotowane do wycięcia”.
   - `Done` – Gotowe (wizualnie: zielony okrąg ze znacznikiem wyboru)
   - `NotApplicable` – Nie dotyczy (wizualnie: spokojna jasnoszara kreska)
   - Każdy status ma inny kształt i kolor, więc jest czytelny także na wydruku czarno-białym.
@@ -95,7 +95,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 
 ### RF-4. Moduł: Zbiorcza tabela produkcji (etapy główne)
 - Widok tabelaryczny odpowiadający papierowej „Zbiorczej tabeli produkcji”:
-  - Kolumny: `LP`, `Typ / Model / Usługa`, `Firma`, `#`, `Termin`, `W`, `Pst`, `Sp`, `Mal/Śr`, `Wy`, `Sil` (ze statusem + krótką notatką `MotorNote`), `M`, `GOT`.
+  - Kolumny: `LP`, `Typ / Model / Usługa`, `Firma`, `#`, `Termin` (dzień i miesiąc, `dd.MM`, pełna data w podpowiedzi), `W`, `Pst`, `Sp`, `Mal/Śr`, `Wy`, `Sil` (ze statusem + krótką notatką `MotorNote`), `M`, `GOT`.
 - **Szybka edycja jednym kliknięciem:** Kliknięcie w komórkę etapu przełącza status cyklicznie (`Todo` -> `InProgress` -> `Done` -> `NotApplicable` -> `Todo`) i natychmiast zapisuje zmianę przez API (optimistic UI lub lekki PATCH).
 - **Tooltip:** Najechanie na skrót w nagłówku kolumny wyświetla pełną nazwę etapu ze słownika.
 - Wyróżnienie wizualne wierszy z `IsUrgent = true` lub przekroczonym terminem (gdy `GOT != Done`).
@@ -103,15 +103,15 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 
 ### RF-5. Moduł: Tabela detali CNC (wycinanie)
 - Widok tabelaryczny generowany dynamicznie na podstawie słowników `CuttingPart` i `FanTypePart`.
-- Kolumny: `LP`, `Typ / Model`, `Typ` (`WP`/`WPM`/`WT`/`USLUGA`), `Firma`, `#`, `Termin` + kolumny części CNC.
+- Kolumny: `LP`, `Model / Usługa`, `Firma`, `#`, `Termin` (dzień i miesiąc, `dd.MM`, pełna data w podpowiedzi) + kolumny części CNC. Nie ma osobnej kolumny z typem wentylatora, bo wynika z nazwy modelu.
 - **Każda część ma własną kolumnę** (bez łączenia par w kolumny z nagłówkiem typu `S / TW2`). Wszystkie kolumny części są takie same dla każdego zamówienia, a części niedotyczące danego typu pokazują status „Nie dotyczy”.
 - Filtrowanie po typie (`Wszystkie` / `WP` / `WPM` / `WT` / `USLUGA`):
   - Gdy typ ma przypisane części w słowniku `FanTypePart`, pokazujemy tylko kolumny przypisane do tego typu. Dotyczy to także `WT`: jego części pochodzą ze słowników tak samo jak dla pozostałych typów.
   - Dla `Wszystkie` oraz typu bez przypisań w słowniku pokazujemy wszystkie części.
 - Kliknięcie w komórkę przełącza 4-stanowy status identycznie jak w tabeli głównej.
 - **Tooltip:** Najechanie na każdy skrót (`Ł`, `TW`, `PNK` itd.) wyświetla jego pełną nazwę z legendy.
-- **Legenda skrótów jest cały czas widoczna na dole widoku** (bez przycisku i bez okna), generowana w 100% ze słownika z bazy. Zawiera cztery ikony statusów oraz wszystkie części (skrót, pełna nazwa, oznaczenie CNC, w podpowiedzi typy domyślne). Legenda jest też drukowana pod tabelą.
-- **Druk:** A4 poziomo, wszystkie kolumny części mieszczą się na jednej stronie (zwarty układ), tytuł „Zbiorcza tabela produkcji wentylatorów – detale CNC – <miesiąc>”.
+- **Legenda skrótów jest cały czas widoczna na dole widoku** (bez przycisku i bez okna), generowana w 100% ze słownika z bazy. Zawiera cztery ikony statusów oraz wszystkie części (skrót, pełna nazwa, oznaczenie CNC, w podpowiedzi typy domyślne). Legenda nie jest drukowana, bo przy długiej liście zaśmiecałaby wydruk.
+- **Druk:** A4 poziomo, wszystkie kolumny części mieszczą się na jednej stronie (zwarty układ, wąska kolumna `LP`, wąskie marginesy), tytuł „Zbiorcza tabela produkcji wentylatorów – detale CNC – <miesiąc>”. Przy około 30 zamówieniach tabela mieści się na jednej stronie.
 
 ### RF-6. Moduł: Zarządzanie słownikami (prosty panel administracyjny)
 - Podgląd i prosta edycja słowników (`Typy wentylatorów`, `Części CNC`, `Przypisania części do typów`), aby w przyszłości można było dodać nowy detal bez zmian w kodzie.

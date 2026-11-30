@@ -60,42 +60,6 @@
 
 @media print {
   .legend {
-    margin-top: 2mm;
-    padding: 1.5mm 2mm;
-    border: 0.5pt solid #000;
-    font-size: 5.5pt;
-    break-inside: avoid;
-  }
-
-  .statuses {
-    margin-bottom: 1mm;
-    font-size: 6.5pt;
-  }
-
-  .status {
-    --icon-size: 7pt;
-  }
-
-  .parts {
-    columns: 6;
-    column-gap: 3mm;
-  }
-
-  .parts li {
-    grid-template-columns: 6.5mm 1fr;
-    padding: 0;
-  }
-
-  .parts b {
-    color: #000;
-  }
-
-  .cnc {
-    margin-left: 1pt;
-    padding: 0 1pt;
-    background: none;
-    border: 0.4pt solid #000;
-    color: #000;
-    font-size: 4pt;
+    display: none;
   }
 }

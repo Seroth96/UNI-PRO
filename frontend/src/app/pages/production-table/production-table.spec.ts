@@ -66,7 +66,8 @@ describe('ProductionTablePage', () => {
     expect(row.querySelector('.col-lp')?.textContent?.trim()).toBe('7');
     expect(row.querySelector('.col-model')?.textContent).toContain('WP256/401RD90');
     expect(row.querySelector('.col-company')?.textContent?.trim()).toBe('BECZ');
-    expect(row.querySelector('.col-deadline')?.textContent?.trim()).toBe('15.12.2026');
+    expect(row.querySelector('.col-deadline')?.textContent?.trim()).toBe('15.12');
+    expect(row.querySelector<HTMLElement>('.col-deadline')?.title).toBe('15.12.2026');
     expect(row.querySelectorAll('.col-stage app-status-cell')).toHaveLength(8);
     expect(row.querySelector('.motor-note')?.textContent?.trim()).toBe('D');
   });

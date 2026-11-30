@@ -66,17 +66,45 @@ describe('CncTablePage', () => {
     expect(root(fixture).querySelectorAll<HTMLElement>('th.col-part')[2].title).toBe('S – Spirala (CNC)');
   });
 
-  it('pokazuje kolumny bazowe: LP, model, typ, firma, ilość i termin', async () => {
+  it('pokazuje kolumny bazowe: LP, model, firma, ilość i termin jako dzień i miesiąc', async () => {
     const fixture = await setup([makeCncOrder('WP', { orderNumber: 5, deadline: '2026-12-15', company: 'BECZ', quantity: 3 })]);
 
     const row = root(fixture).querySelector('tbody tr') as HTMLElement;
 
     expect(row.querySelector('.col-lp')?.textContent?.trim()).toBe('5');
     expect(row.querySelector('.col-model')?.textContent).toContain('WP256/401RD90');
-    expect(row.querySelector('.col-type')?.textContent?.trim()).toBe('WP');
     expect(row.querySelector('.col-company')?.textContent?.trim()).toBe('BECZ');
     expect(row.querySelector('.col-qty')?.textContent?.trim()).toBe('3');
-    expect(row.querySelector('.col-deadline')?.textContent?.trim()).toBe('15.12.2026');
+    expect(row.querySelector('.col-deadline')?.textContent?.trim()).toBe('15.12');
+    expect(row.querySelector<HTMLElement>('.col-deadline')?.title).toBe('15.12.2026');
+  });
+
+  it('nie ma osobnej kolumny z typem wentylatora, bo wynika z nazwy', async () => {
+    const fixture = await setup();
+
+    const baseHeaders = Array.from(root(fixture).querySelectorAll('thead th:not(.col-part)')).map((header) => header.textContent?.trim());
+
+    expect(baseHeaders).toEqual(['LP', 'Model / Usługa', 'Firma', '#', 'Termin']);
+    expect(root(fixture).querySelector('.col-type')).toBeNull();
+  });
+
+  it('nazywa pośredni status części „Przygotowane do wycięcia”', async () => {
+    const order = makeCncOrder('WP', { id: 1 });
+    const prepared = { ...order, cuttingParts: order.cuttingParts.map((part) => (part.code === 'Ł' ? { ...part, status: 'InProgress' as const } : part)) };
+    const fixture = await setup([prepared]);
+
+    expect(rowButtons(fixture, 0)[0].title).toBe('Ł – Łopatki (CNC): Przygotowane do wycięcia');
+    expect(rowButtons(fixture, 0)[0].getAttribute('aria-label')).toBe('Zamówienie 1, detal Ł: Przygotowane do wycięcia');
+  });
+
+  it('nie ma wydruku legendy, bo na długiej liście robiłaby bałagan', async () => {
+    const fixture = await setup();
+
+    const rules = Array.from(document.styleSheets).flatMap((sheet) => Array.from(sheet.cssRules));
+    const hidesLegend = rules.some((rule) => rule.cssText.includes('print') && rule.cssText.includes('.legend') && rule.cssText.includes('display: none'));
+
+    expect(root(fixture).querySelector('app-cnc-legend')).not.toBeNull();
+    expect(hidesLegend).toBe(true);
   });
 
   it('dla każdego wiersza pokazuje status każdej części, a części niedotyczące typu jako „Nie dotyczy”', async () => {

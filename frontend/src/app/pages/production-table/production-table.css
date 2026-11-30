@@ -189,8 +189,17 @@ button.link.danger {
   }
 
   .production-table {
+    --icon-size: 9pt;
     width: 100%;
-    font-size: 9pt;
+    font-size: 7.5pt;
+  }
+
+  .production-table th.col-lp {
+    width: 5mm;
+  }
+
+  .production-table th.col-deadline {
+    width: 11mm;
   }
 
   .production-table th,
@@ -198,7 +207,7 @@ button.link.danger {
     position: static !important;
     min-width: 0 !important;
     max-width: none !important;
-    padding: 2pt 4pt;
+    padding: 1pt 3pt;
     background: #fff !important;
     color: #000 !important;
     border: 1px solid #000 !important;

@@ -25,6 +25,21 @@ describe('StatusCell', () => {
     expect(create('InProgress').button.getAttribute('aria-label')).toBe('Etap W: W trakcie');
   });
 
+  it('dla detali nazywa pośredni status „Przygotowane do wycięcia”, a dla etapów „W trakcie”', () => {
+    const fixture = TestBed.createComponent(StatusCell);
+    fixture.componentRef.setInput('status', 'InProgress');
+    fixture.componentRef.setInput('kind', 'part');
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector('button') as HTMLButtonElement;
+
+    expect(button.title).toBe('Przygotowane do wycięcia');
+
+    fixture.componentRef.setInput('kind', 'stage');
+    fixture.detectChanges();
+
+    expect(button.title).toBe('W trakcie');
+  });
+
   it('dodaje opis części do tooltipu, gdy jest podany', () => {
     const fixture = TestBed.createComponent(StatusCell);
     fixture.componentRef.setInput('status', 'Done');

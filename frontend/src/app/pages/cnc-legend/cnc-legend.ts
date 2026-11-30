@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { CuttingPartDto, FanTypeDto, FanTypePartDto, PRODUCTION_TASK_STATUSES } from '../../models/api.models';
-import { STATUS_LABELS } from '../../shared/status';
+import { PART_STATUS_LABELS } from '../../shared/status';
 import { StatusIcon } from '../../shared/status-icon';
 
 interface LegendPart {
@@ -19,7 +19,7 @@ export class CncLegend {
   readonly fanTypeParts = input.required<readonly FanTypePartDto[]>();
   readonly fanTypes = input.required<readonly FanTypeDto[]>();
 
-  protected readonly statuses = PRODUCTION_TASK_STATUSES.map((status) => ({ status, label: STATUS_LABELS[status] }));
+  protected readonly statuses = PRODUCTION_TASK_STATUSES.map((status) => ({ status, label: PART_STATUS_LABELS[status] }));
 
   protected readonly parts = computed<readonly LegendPart[]>(() => {
     const typeOrder = new Map(this.fanTypes().map((fanType) => [fanType.code, fanType.displayOrder]));
