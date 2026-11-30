@@ -28,7 +28,7 @@ docker-compose.yml             serwis unipro, port 8080, wolumen ./data
 | GET | `/api/health` | `{ status: "ok", database: bool }`, sprawdza dostępność bazy przez otwarcie połączenia |
 | GET | `/api/dictionaries` | komplet słowników w jednym żądaniu: `fanTypes`, `cuttingParts`, `fanTypeParts`, `productionStages`, posortowane po `DisplayOrder` |
 | GET | `/api/dictionaries/fan-types` | typy wentylatorów / zleceń (`WP`, `WPM`, `USLUGA`) |
-| GET | `/api/dictionaries/cutting-parts` | części CNC; opcjonalnie `?fanTypeCode=WP` zwraca części przypisane do typu (kod bez rozróżniania wielkości liter, nieznany kod daje 404, `USLUGA` zwraca `[]`) |
+| GET | `/api/dictionaries/cutting-parts` | części CNC; opcjonalnie `?fanTypeCode=WP` zwraca części przypisane do typu (kod bez rozróżniania wielkości liter; `USLUGA` i nieznany kod zwracają `[]`) |
 | GET | `/api/dictionaries/production-stages` | etapy główne produkcji |
 
 Endpointy zwracają DTO (`backend/Dictionaries/DictionaryDtos.cs`), nie encje EF. JSON w camelCase.

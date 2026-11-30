@@ -91,11 +91,12 @@ public class DictionaryEndpointsTests(ApiFactory factory) : IClassFixture<ApiFac
     }
 
     [Fact]
-    public async Task GetCuttingParts_ForUnknownFanType_ReturnsNotFound()
+    public async Task GetCuttingParts_ForUnknownFanType_ReturnsEmptyList()
     {
         var response = await client.GetAsync("/api/dictionaries/cutting-parts?fanTypeCode=XYZ");
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(await GetPartCodes("XYZ"));
     }
 
     private async Task<List<string>> GetPartCodes(string fanTypeCode)

@@ -19,15 +19,7 @@ public static class DictionaryEndpoints
         group.MapGet("/fan-types", async (AppDbContext db, CancellationToken ct) => await GetFanTypes(db, ct));
 
         group.MapGet("/cutting-parts", async (AppDbContext db, string? fanTypeCode, CancellationToken ct) =>
-        {
-            var code = fanTypeCode?.Trim().ToUpperInvariant();
-            if (code is not null && !await db.FanTypes.AnyAsync(x => x.Code == code, ct))
-            {
-                return Results.NotFound();
-            }
-
-            return Results.Ok(await GetCuttingParts(db, code, ct));
-        });
+            await GetCuttingParts(db, fanTypeCode?.Trim().ToUpperInvariant(), ct));
 
         group.MapGet("/production-stages", async (AppDbContext db, CancellationToken ct) => await GetProductionStages(db, ct));
     }
