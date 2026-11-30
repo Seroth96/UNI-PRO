@@ -33,6 +33,7 @@ Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zam�
 - Wyjątek: na komputerze właściciela Smart App Control blokuje uruchamianie lokalnie zbudowanych bibliotek .NET (błąd `0x800711C7`), także z `UseAppHost=false`, więc `dotnet test` i uruchomienie backendu działają tam tylko w CI albo w kontenerze. W takim przypadku napisz w opisie PR, że wynik pochodzi z CI.
 
 ## Uruchamianie
+- Skille projektu (`.claude/skills/`): `/uni-pro-start` uruchamia aplikację w Dockerze i podaje link, `/uni-pro-stop` zamyka kontener i serwery dev. Gdy użytkownik prosi o uruchomienie lub zamknięcie aplikacji, użyj ich.
 - Dev: `dotnet run --project backend --urls http://localhost:5241` oraz `cd frontend; npm start` (proxy `/api`).
 - Docker: `docker compose up --build`, aplikacja pod `http://localhost:8080`, zatrzymanie `docker compose down`. Baza SQLite w `./data` (katalog w `.gitignore`).
 
