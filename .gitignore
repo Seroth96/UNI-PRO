@@ -3,7 +3,7 @@ obj/
 *.db
 *.db-shm
 *.db-wal
-data/
+/data/
 .vs/
 node_modules/
 dist/

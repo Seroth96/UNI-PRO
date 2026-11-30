@@ -1,16 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
 
 namespace Backend.Tests;
 
-public class HealthEndpointTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class HealthEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     [Fact]
-    public async Task GetHealth_ReturnsOkWithReachableInMemoryDatabase()
+    public async Task GetHealth_ReturnsOkWithReachableDatabase()
     {
-        using var client = CreateClient("Data Source=:memory:");
+        using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/api/health");
 
@@ -20,29 +18,12 @@ public class HealthEndpointTests(WebApplicationFactory<Program> factory) : IClas
     }
 
     [Fact]
-    public async Task GetHealth_ReportsReachableDatabaseWhenFileDoesNotExistYet()
+    public async Task GetUnknownApiPath_ReturnsNotFound()
     {
-        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-        var file = Path.Combine(directory, "nested", "unipro.db");
+        using var client = factory.CreateClient();
 
-        try
-        {
-            using var client = CreateClient($"Data Source={file}");
+        var response = await client.GetAsync("/api/does-not-exist");
 
-            var response = await client.GetAsync("/api/health");
-
-            var body = await response.Content.ReadFromJsonAsync<HealthResponse>();
-            Assert.Equal(new HealthResponse("ok", true), body);
-            Assert.True(File.Exists(file));
-        }
-        finally
-        {
-            SqliteConnection.ClearAllPools();
-            Directory.Delete(directory, recursive: true);
-        }
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
-
-    private HttpClient CreateClient(string connectionString) => factory
-        .WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:Default", connectionString))
-        .CreateClient();
 }

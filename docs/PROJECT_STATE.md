@@ -25,14 +25,31 @@ docker-compose.yml             serwis unipro, port 8080, wolumen ./data
 ## Endpointy API
 | Metoda | Ścieżka | Opis |
 |---|---|---|
-| GET | `/api/health` | `{ status: "ok", database: bool }`, sprawdza dostępność bazy przez otwarcie połączenia (przy pierwszym wywołaniu tworzy pusty plik SQLite, jeśli go nie ma) |
+| GET | `/api/health` | `{ status: "ok", database: bool }`, sprawdza dostępność bazy przez otwarcie połączenia |
+| GET | `/api/dictionaries` | komplet słowników w jednym żądaniu: `fanTypes`, `cuttingParts`, `fanTypeParts`, `productionStages`, posortowane po `DisplayOrder` |
+| GET | `/api/dictionaries/fan-types` | typy wentylatorów / zleceń (`WP`, `WPM`, `USLUGA`) |
+| GET | `/api/dictionaries/cutting-parts` | części CNC; opcjonalnie `?fanTypeCode=WP` zwraca części przypisane do typu (kod bez rozróżniania wielkości liter; `USLUGA` i nieznany kod zwracają `[]`) |
+| GET | `/api/dictionaries/production-stages` | etapy główne produkcji |
+
+Endpointy zwracają DTO (`backend/Dictionaries/DictionaryDtos.cs`), nie encje EF. JSON w camelCase.
 
 Pozostałe ścieżki `/api/...` zwracają 404. Wszystko inne trafia do `index.html` (Angular SPA, pliki z `wwwroot`).
 
 Lokalnie w trybie dev backend nasłuchuje na `http://localhost:5241`, w Dockerze na `http://localhost:8080`.
 
 ## Modele bazy
-Brak. `AppDbContext` jest pusty, baza SQLite: `Data Source=unipro.db` (`ConnectionStrings:Default`). W Dockerze `Data Source=/app/data/unipro.db`. Katalog pliku bazy jest tworzony przy starcie, jeśli nie istnieje. Migracje EF jeszcze nie istnieją.
+Baza SQLite: `Data Source=unipro.db` (`ConnectionStrings:Default`), w Dockerze `Data Source=/app/data/unipro.db`. Katalog pliku bazy jest tworzony przy starcie, jeśli nie istnieje.
+
+Przy starcie aplikacja wykonuje `Database.Migrate()`. Seed słowników jest częścią migracji `InitialDictionaries` (dane w `backend/Data/DictionarySeedData.cs`, podpięte przez `HasData`), więc wykonuje się dokładnie raz na bazę i nie nadpisuje późniejszych zmian w danych. Zmiana seeda w przyszłości = zmiana w `DictionarySeedData.cs` i nowa migracja (EF wygeneruje w niej insert/update/delete różnicy).
+
+| Tabela | Pola | Seed |
+|---|---|---|
+| `FanTypes` | `Id`, `Code` (unikalny), `Name`, `DisplayOrder` | 3: `WP`, `WPM`, `USLUGA` |
+| `CuttingParts` | `Id`, `Code` (unikalny), `Name`, `IsCnc`, `DisplayOrder`, `ColumnGroup` (nullable) | 26 części `Ł` do `WS`; `ColumnGroup` dla par `S-TW2`, `BN-PNK`, `BW-PBK`, `Ti-Pan`, `Pn-PNS`, `Pb-PBS`, `KW-PW` |
+| `FanTypeParts` | klucz złożony (`FanTypeId`, `CuttingPartId`), `IsDefault` | 38: `WP` 19 (12 wspólnych + 7 własnych), `WPM` 19, `USLUGA` brak |
+| `ProductionStages` | `Id`, `Code` (unikalny), `Name`, `DisplayOrder` | 8: `W`, `Pst`, `Sp`, `Mal/Śr`, `Wy`, `Sil`, `M`, `GOT` |
+
+Migracje: `backend/Migrations/` (`InitialDictionaries`). Nową migrację generuj w kontenerze SDK (lokalnie Smart App Control blokuje `dotnet ef`): `dotnet ef migrations add <Nazwa> --project backend --output-dir Migrations` z `dotnet-ef` w wersji 10.0.15. `DesignTimeDbContextFactory` pozwala narzędziu działać bez startu aplikacji.
 
 ## Widoki frontendu
 - Ekran startowy: sprawdza `/api/health` i pokazuje stan API. Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241`.
@@ -44,6 +61,7 @@ Brak. `AppDbContext` jest pusty, baza SQLite: `Data Source=unipro.db` (`Connecti
 - Frontend (dev): `cd frontend; npm start`
 - Uwaga: na Windows ze Smart App Control backend lokalnie nie wystartuje (blokada bibliotek, także z `UseAppHost=false`); wtedy użyj Dockera.
 - Build i testy: `dotnet build`, `dotnet test`, `cd frontend; npm run build; npx ng test --watch=false`
+- Testy backendu bez blokady Smart App Control: w kontenerze `mcr.microsoft.com/dotnet/sdk:10.0` na kopii repo (bez `bin/` i `obj/`), np. `dotnet test` po skopiowaniu źródeł do katalogu wewnątrz kontenera.
 
 ## Status modułów
 | Moduł | Status |
@@ -51,16 +69,16 @@ Brak. `AppDbContext` jest pusty, baza SQLite: `Data Source=unipro.db` (`Connecti
 | Szkielet monorepo, `/api/health`, CI | gotowe |
 | Specyfikacja wymagań (`docs/REQUIREMENTS.md`) | gotowe |
 | Docker (obraz multi-stage, compose, smoke test w CI) | gotowe |
-| Słowniki + seed + API (RF-1, RF-6 część API) | planowane |
+| Słowniki + seed + API odczytu (RF-1, RNF-1) | gotowe |
 | Zamówienia: model, CRUD, generowanie etapów i części (RF-2, RF-3) | planowane |
 | Zbiorcza tabela produkcji (RF-4) | planowane |
 | Tabela detali CNC (RF-5) | planowane |
-| Panel słowników w UI (RF-6) | planowane |
+| Panel słowników w UI i edycja słowników przez API (RF-6) | planowane |
 | Lista obecności (RF-7) | planowane |
 | Stylowanie marki, sticky, druk (RNF-2) | planowane, realizowane wraz z widokami |
 
 ## Plan podziału prac (małe, niezależne PR-y, wg `docs/REQUIREMENTS.md`)
-1. Słowniki + seed + API: `FanType`, `CuttingPart`, `FanTypePart`, `ProductionStage`, migracje, idempotentny seed, endpointy odczytu, testy (RF-1, RNF-1).
+1. (gotowe) Słowniki + seed + API odczytu.
 2. Zamówienia: encja i CRUD, enum `TaskStatus`, automatyczne generowanie etapów i części CNC z `FanTypePart`, testy (RF-2, RF-3).
 3. Zbiorcza tabela produkcji: widok, cykliczne przełączanie statusu przez PATCH, tooltipy, wyróżnienie pilnych (RF-4, RNF-2).
 4. Tabela detali CNC: widok generowany ze słowników, filtr WP/WPM/Wszystkie, legenda (RF-5, RNF-2).
