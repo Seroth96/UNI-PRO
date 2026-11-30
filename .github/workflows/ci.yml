@@ -17,6 +17,24 @@ jobs:
       - run: dotnet build --nologo
       - run: dotnet test --nologo --no-build
 
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t unipro-app .
+      - name: Smoke test obrazu
+        run: |
+          docker run -d --name unipro -p 8080:8080 unipro-app
+          for i in $(seq 1 20); do
+            curl -fs http://localhost:8080/api/health && break
+            sleep 2
+          done
+          curl -fs http://localhost:8080/api/health
+          curl -fs http://localhost:8080/ | grep -q "<app-root"
+          curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/api/nie-istnieje | grep -q 404
+      - if: failure()
+        run: docker logs unipro
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

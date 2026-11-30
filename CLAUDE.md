@@ -11,7 +11,7 @@ Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zam�
 - Pracuj na krótko żyjących gałęziach (`claude/...`), małe zmiany, jeden cel na PR.
 - Po zakończeniu pracy **od razu otwórz pull request do `main`** (`gh pr create --base main`), bez czekania na prośbę.
 - Tytuł PR: krótki i opisowy. W opisie podaj, co zmieniono i `Closes #<numer issue>`.
-- Nie pushuj bezpośrednio do `main` i nie merguj własnych PR-ów. `main` wymaga approve właściciela (CODEOWNERS).
+- Nie pushuj bezpośrednio do `main` i nie merguj własnych PR-ów. `main` wymaga PR-a i zielonych checków `backend` i `frontend`; approve nie jest wymagany.
 - Nie dodawaj martwego kodu ani flag na zapas; niedokończone funkcje chowaj za flagą, a nie na długiej gałęzi.
 
 ## Stack
@@ -29,8 +29,12 @@ Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zam�
 - Uruchom: `dotnet build`, `dotnet test` oraz `npm run build` (i `npx ng test --watch=false`) we `frontend/`.
 - Każdy PR musi aktualizować `docs/PROJECT_STATE.md`.
 - W opisie PR zawsze podawaj: co zmieniono, jak przetestować ręcznie oraz wynik komend build/test.
-- CI (`.github/workflows/ci.yml`) powtarza build i testy backendu oraz frontendu na każdym PR do `main`.
-- Wyjątek: na komputerze właściciela Smart App Control blokuje uruchamianie lokalnie zbudowanych bibliotek .NET (błąd `0x800711C7`), więc `dotnet test` i uruchomienie backendu działają tam tylko w CI. W takim przypadku napisz w opisie PR, że wynik pochodzi z CI.
+- CI (`.github/workflows/ci.yml`) powtarza build i testy backendu oraz frontendu na każdym PR do `main`, a job `docker` buduje obraz i robi smoke test kontenera.
+- Wyjątek: na komputerze właściciela Smart App Control blokuje uruchamianie lokalnie zbudowanych bibliotek .NET (błąd `0x800711C7`), także z `UseAppHost=false`, więc `dotnet test` i uruchomienie backendu działają tam tylko w CI albo w kontenerze. W takim przypadku napisz w opisie PR, że wynik pochodzi z CI.
+
+## Uruchamianie
+- Dev: `dotnet run --project backend --urls http://localhost:5241` oraz `cd frontend; npm start` (proxy `/api`).
+- Docker: `docker compose up --build`, aplikacja pod `http://localhost:8080`, zatrzymanie `docker compose down`. Baza SQLite w `./data` (katalog w `.gitignore`).
 
 ## Język
 - Komunikacja z użytkownikiem po polsku.

@@ -5,7 +5,7 @@
 ## Struktura folderów
 ```
 .github/workflows/claude.yml   akcja @claude (issue, komentarze, PR)
-.github/workflows/ci.yml       build i testy backendu oraz frontendu
+.github/workflows/ci.yml       build i testy backendu i frontendu, smoke test obrazu Dockera
 .github/CODEOWNERS             właściciel: @Seroth96
 backend/                       .NET Web API (EF Core + SQLite)
 backend.Tests/                 testy xunit (WebApplicationFactory)
@@ -14,6 +14,10 @@ docs/PROJECT_STATE.md          ten plik
 docs/REQUIREMENTS.md           specyfikacja wymagań (RF i RNF)
 CLAUDE.md                      zasady pracy
 UniPro.slnx                    rozwiązanie .NET
+Directory.Build.props          UseAppHost=false (bez generowania lokalnych .exe)
+Dockerfile                     multi-stage: Angular, publish .NET, aspnet 10 (alpine)
+docker-compose.yml             serwis unipro, port 8080, wolumen ./data
+.dockerignore                  wykluczenia kontekstu budowania
 ```
 
 ## Endpointy API
@@ -21,17 +25,21 @@ UniPro.slnx                    rozwiązanie .NET
 |---|---|---|
 | GET | `/api/health` | `{ status: "ok", database: bool }`, sprawdza dostępność bazy |
 
-Lokalnie backend nasłuchuje na `http://localhost:5241`.
+Pozostałe ścieżki `/api/...` zwracają 404. Wszystko inne trafia do `index.html` (Angular SPA, pliki z `wwwroot`).
+
+Lokalnie w trybie dev backend nasłuchuje na `http://localhost:5241`, w Dockerze na `http://localhost:8080`.
 
 ## Modele bazy
-Brak. `AppDbContext` jest pusty, baza SQLite: `Data Source=unipro.db` (`ConnectionStrings:Default`).
+Brak. `AppDbContext` jest pusty, baza SQLite: `Data Source=unipro.db` (`ConnectionStrings:Default`). W Dockerze `Data Source=/app/data/unipro.db`. Katalog pliku bazy jest tworzony przy starcie, jeśli nie istnieje. Migracje EF jeszcze nie istnieją.
 
 ## Widoki frontendu
 - Ekran startowy: sprawdza `/api/health` i pokazuje stan API. Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241`.
 
 ## Uruchamianie lokalnie
-- Backend: `dotnet run --project backend --urls http://localhost:5241`
-- Frontend: `cd frontend; npm start`
+- Docker: `docker compose up --build`, potem `http://localhost:8080`; zatrzymanie `docker compose down`. Baza w `./data`.
+- Backend (dev): `dotnet run --project backend --urls http://localhost:5241`
+- Frontend (dev): `cd frontend; npm start`
+- Uwaga: na Windows ze Smart App Control backend lokalnie nie wystartuje (blokada bibliotek, także z `UseAppHost=false`); wtedy użyj Dockera.
 - Build i testy: `dotnet build`, `dotnet test`, `cd frontend; npm run build; npx ng test --watch=false`
 
 ## Status modułów
@@ -39,6 +47,7 @@ Brak. `AppDbContext` jest pusty, baza SQLite: `Data Source=unipro.db` (`Connecti
 |---|---|
 | Szkielet monorepo, `/api/health`, CI | gotowe |
 | Specyfikacja wymagań (`docs/REQUIREMENTS.md`) | gotowe |
+| Docker (obraz multi-stage, compose, smoke test w CI) | gotowe |
 | Słowniki + seed + API (RF-1, RF-6 część API) | planowane |
 | Zamówienia: model, CRUD, generowanie etapów i części (RF-2, RF-3) | planowane |
 | Zbiorcza tabela produkcji (RF-4) | planowane |
