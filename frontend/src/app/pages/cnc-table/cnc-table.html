@@ -2,7 +2,6 @@
   <h1 class="print-title">{{ printTitle() }}</h1>
 
   <app-order-filter-bar [state]="filters" [fanTypes]="fanTypes()">
-    <button type="button" class="secondary" (click)="legendOpen.set(true)">Legenda</button>
     <button type="button" class="secondary" (click)="print()">Drukuj</button>
   </app-order-filter-bar>
 
@@ -20,7 +19,7 @@
           <th class="col-company">Firma</th>
           <th class="col-qty">#</th>
           <th class="col-deadline">Termin</th>
-          @for (column of columns(); track column.key) {
+          @for (column of columns(); track column.part.id) {
             <th class="col-part" [title]="column.title">{{ column.label }}</th>
           }
         </tr>
@@ -67,13 +66,6 @@
       </tbody>
     </table>
   </div>
-</section>
 
-@if (legendOpen()) {
-  <app-cnc-legend-modal
-    [cuttingParts]="cuttingParts()"
-    [fanTypeParts]="fanTypeParts()"
-    [fanTypes]="fanTypes()"
-    (closed)="legendOpen.set(false)"
-  />
-}
+  <app-cnc-legend [cuttingParts]="cuttingParts()" [fanTypeParts]="fanTypeParts()" [fanTypes]="fanTypes()" />
+</section>

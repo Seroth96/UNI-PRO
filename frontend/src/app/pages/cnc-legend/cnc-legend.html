@@ -1,0 +1,25 @@
+<section class="legend" aria-label="Legenda skrótów">
+  <div class="statuses">
+    <strong>Legenda:</strong>
+    @for (item of statuses; track item.status) {
+      <span class="status">
+        <app-status-icon [status]="item.status" />
+        {{ item.label }}
+      </span>
+    }
+  </div>
+
+  <ul class="parts">
+    @for (item of parts(); track item.part.id) {
+      <li [title]="item.hint">
+        <b>{{ item.part.code }}</b>
+        <span>
+          {{ item.part.name }}
+          @if (item.part.isCnc) {
+            <span class="cnc">CNC</span>
+          }
+        </span>
+      </li>
+    }
+  </ul>
+</section>

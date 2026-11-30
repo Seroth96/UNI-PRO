@@ -13,13 +13,12 @@ describe('StatusCell', () => {
     return { fixture, button };
   }
 
-  it.each([
-    ['Todo', '☐'],
-    ['InProgress', '/'],
-    ['Done', 'X'],
-    ['NotApplicable', '—'],
-  ] as const)('dla statusu %s pokazuje symbol %s', (status, symbol) => {
-    expect(create(status).button.textContent?.trim()).toBe(symbol);
+  it.each(['Todo', 'InProgress', 'Done', 'NotApplicable'] as const)('dla statusu %s pokazuje ikonę tego statusu zamiast tekstu', (status) => {
+    const { button } = create(status);
+
+    expect(button.dataset['status']).toBe(status);
+    expect(button.querySelector(`app-status-icon.${status} svg`)).not.toBeNull();
+    expect(button.textContent?.trim()).toBe('');
   });
 
   it('opisuje stan dla czytników ekranu po polsku', () => {

@@ -2,13 +2,6 @@ import { ProductionTaskStatus } from '../models/api.models';
 
 export const STATUS_CYCLE: readonly ProductionTaskStatus[] = ['Todo', 'InProgress', 'Done', 'NotApplicable'];
 
-export const STATUS_SYMBOLS: Readonly<Record<ProductionTaskStatus, string>> = {
-  Todo: '☐',
-  InProgress: '/',
-  Done: 'X',
-  NotApplicable: '—',
-};
-
 export const STATUS_LABELS: Readonly<Record<ProductionTaskStatus, string>> = {
   Todo: 'Do zrobienia',
   InProgress: 'W trakcie',

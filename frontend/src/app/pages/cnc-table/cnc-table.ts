@@ -9,7 +9,7 @@ import { OrderAlert, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
 import { StatusCell } from '../../shared/status-cell';
-import { CncLegendModal } from '../cnc-legend-modal/cnc-legend-modal';
+import { CncLegend } from '../cnc-legend/cnc-legend';
 
 interface CncRow {
   readonly order: OrderDto;
@@ -20,7 +20,7 @@ interface CncRow {
 
 @Component({
   selector: 'app-cnc-table',
-  imports: [DatePipe, StatusCell, OrderFilterBar, CncLegendModal],
+  imports: [DatePipe, StatusCell, OrderFilterBar, CncLegend],
   templateUrl: './cnc-table.html',
   styleUrl: './cnc-table.css',
 })
@@ -35,7 +35,6 @@ export class CncTablePage {
   protected readonly orders = signal<readonly OrderDto[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
-  protected readonly legendOpen = signal(false);
 
   protected readonly fanTypes = computed(() => this.dictionary()?.fanTypes ?? []);
   protected readonly materials = computed(() => this.dictionary()?.materials ?? []);
@@ -52,13 +51,12 @@ export class CncTablePage {
 
   protected readonly rows = computed<readonly CncRow[]>(() => {
     const columns = this.columns();
-    const links = this.fanTypeParts();
     const materials = this.materials();
     return this.orders().map((order) => ({
       order,
       alert: orderAlert(order, this.today),
       material: materials.find((material) => material.id === order.materialId && !material.isDefault) ?? null,
-      cells: columns.map((column) => pickCell(column, order, links)),
+      cells: columns.map((column) => pickCell(column, order)),
     }));
   });
 

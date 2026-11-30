@@ -1,84 +1,87 @@
-import { CNC_LINKS, CNC_PARTS, makeCncOrder, withPartStatus } from '../testing/fixtures';
+import { CNC_LINKS, CNC_PARTS, makeCncOrder } from '../testing/fixtures';
 import { buildCncColumns, pickCell } from './cnc-columns';
 
 describe('buildCncColumns', () => {
   const labels = (fanTypeCode: string): readonly string[] =>
     buildCncColumns(CNC_PARTS, CNC_LINKS, fanTypeCode).map((column) => column.label);
 
-  const grouped = ['Ł', 'TW', 'S / TW2', 'TN', 'BN / PNK', 'Kszt'];
+  const all = ['Ł', 'TW', 'S', 'TW2', 'TN', 'BN', 'PNK', 'Kszt'];
 
-  it('w widoku „Wszystkie” grupuje części po columnGroup i zachowuje kolejność displayOrder', () => {
-    expect(labels('')).toEqual(grouped);
+  it('w widoku „Wszystkie” daje osobną kolumnę dla każdej części, bez grupowania', () => {
+    expect(labels('')).toEqual(all);
+    expect(labels('').some((label) => label.includes('/'))).toBe(false);
   });
 
-  it('dla WP pokazuje tylko części przypisane do WP, każdą w osobnej kolumnie', () => {
+  it('dla WP pokazuje tylko części przypisane do WP', () => {
     expect(labels('WP')).toEqual(['Ł', 'TW', 'S', 'TN', 'BN', 'Kszt']);
   });
 
-  it('dla WPM pokazuje tylko części przypisane do WPM, każdą w osobnej kolumnie', () => {
+  it('dla WPM pokazuje tylko części przypisane do WPM', () => {
     expect(labels('WPM')).toEqual(['Ł', 'TW', 'TW2', 'TN', 'PNK', 'Kszt']);
   });
 
-  it.each(['WT', 'USLUGA', 'XYZ'])('dla typu bez przypisanych części (%s) pokazuje kolumny zgrupowane jak dla „Wszystkie”', (code) => {
-    expect(labels(code)).toEqual(grouped);
+  it.each(['WT', 'USLUGA', 'XYZ'])('dla typu bez przypisanych części (%s) pokazuje wszystkie części', (code) => {
+    expect(labels(code)).toEqual(all);
+  });
+
+  it('dla WT korzysta z przypisań ze słownika tak samo jak dla pozostałych typów', () => {
+    const transportLinks = [
+      ...CNC_LINKS,
+      { fanTypeId: 4, fanTypeCode: 'WT', cuttingPartId: 1, cuttingPartCode: 'Ł', isDefault: true },
+      { fanTypeId: 4, fanTypeCode: 'WT', cuttingPartId: 5, cuttingPartCode: 'TN', isDefault: true },
+    ];
+
+    expect(buildCncColumns(CNC_PARTS, transportLinks, 'WT').map((column) => column.label)).toEqual(['Ł', 'TN']);
   });
 
   it('sortuje po displayOrder niezależnie od kolejności wejściowej', () => {
     const shuffled = [...CNC_PARTS].reverse();
 
-    expect(buildCncColumns(shuffled, CNC_LINKS, '').map((column) => column.label)).toEqual(grouped);
+    expect(buildCncColumns(shuffled, CNC_LINKS, '').map((column) => column.label)).toEqual(all);
     expect(buildCncColumns(shuffled, CNC_LINKS, 'WPM').map((column) => column.label)).toEqual(['Ł', 'TW', 'TW2', 'TN', 'PNK', 'Kszt']);
   });
 
-  it('buduje tooltipy z pełnymi nazwami, a dla kolumny zgrupowanej z obiema częściami', () => {
+  it('buduje tooltipy z pełną nazwą i oznaczeniem CNC', () => {
     const columns = buildCncColumns(CNC_PARTS, CNC_LINKS, '');
 
-    expect(columns[2].title).toBe('S – Spirala (CNC) / TW2 – Tarcza wlotowa druga WPM (CNC)');
     expect(columns[0].title).toBe('Ł – Łopatki (CNC)');
-    expect(columns[5].title).toBe('Kszt – Kształtka');
+    expect(columns[2].title).toBe('S – Spirala (CNC)');
+    expect(columns[7].title).toBe('Kszt – Kształtka');
   });
 
   it('pomija przypisania niedomyślne', () => {
     const links = CNC_LINKS.map((link) => (link.fanTypeCode === 'WP' ? { ...link, isDefault: false } : link));
 
-    expect(buildCncColumns(CNC_PARTS, links, 'WP').map((column) => column.label)).toEqual(grouped);
+    expect(buildCncColumns(CNC_PARTS, links, 'WP').map((column) => column.label)).toEqual(all);
   });
 });
 
 describe('pickCell', () => {
-  const groupColumn = buildCncColumns(CNC_PARTS, CNC_LINKS, '')[2];
-  const singleColumn = buildCncColumns(CNC_PARTS, CNC_LINKS, '')[0];
+  const columns = buildCncColumns(CNC_PARTS, CNC_LINKS, '');
+  const column = (code: string) => columns.find((candidate) => candidate.label === code)!;
 
-  it('dla WP wybiera w kolumnie zgrupowanej część przypisaną do WP', () => {
-    expect(pickCell(groupColumn, makeCncOrder('WP'), CNC_LINKS)?.part.code).toBe('S');
-  });
-
-  it('dla WPM wybiera w kolumnie zgrupowanej część przypisaną do WPM', () => {
-    expect(pickCell(groupColumn, makeCncOrder('WPM'), CNC_LINKS)?.part.code).toBe('TW2');
-  });
-
-  it('dla WT i USLUGA bez rozpoczętych części wybiera pierwszą część z grupy', () => {
-    expect(pickCell(groupColumn, makeCncOrder('WT'), CNC_LINKS)?.part.code).toBe('S');
-    expect(pickCell(groupColumn, makeCncOrder('USLUGA'), CNC_LINKS)?.part.code).toBe('S');
-  });
-
-  it('dla WT i USLUGA wybiera część z grupy, która ma już status inny niż NotApplicable', () => {
-    const transport = withPartStatus(makeCncOrder('WT'), 'TW2', 'InProgress');
-    const service = withPartStatus(makeCncOrder('USLUGA'), 'S', 'Done');
-
-    expect(pickCell(groupColumn, transport, CNC_LINKS)?.part.code).toBe('TW2');
-    expect(pickCell(groupColumn, service, CNC_LINKS)?.part.code).toBe('S');
-  });
-
-  it('w kolumnie pojedynczej zwraca tę część z tooltipem z pełną nazwą', () => {
-    const cell = pickCell(singleColumn, makeCncOrder('WP'), CNC_LINKS);
+  it('zwraca część zamówienia odpowiadającą kolumnie wraz z tooltipem', () => {
+    const cell = pickCell(column('Ł'), makeCncOrder('WP'));
 
     expect(cell?.part.code).toBe('Ł');
     expect(cell?.title).toBe('Ł – Łopatki (CNC)');
     expect(cell?.part.status).toBe('Todo');
   });
 
-  it('zwraca null, gdy zamówienie nie ma żadnej części z kolumny', () => {
-    expect(pickCell(groupColumn, makeCncOrder('WP', { cuttingParts: [] }), CNC_LINKS)).toBeNull();
+  it('dla części niedotyczącej typu zwraca ją ze statusem „Nie dotyczy”', () => {
+    expect(pickCell(column('TW2'), makeCncOrder('WP'))?.part.status).toBe('NotApplicable');
+    expect(pickCell(column('S'), makeCncOrder('WPM'))?.part.status).toBe('NotApplicable');
+  });
+
+  it('dla każdej części wybiera dokładnie tę część, a nie inną z pary', () => {
+    const order = makeCncOrder('WPM');
+
+    expect(pickCell(column('S'), order)?.part.code).toBe('S');
+    expect(pickCell(column('TW2'), order)?.part.code).toBe('TW2');
+    expect(pickCell(column('TW2'), order)?.part.status).toBe('Todo');
+  });
+
+  it('zwraca null, gdy zamówienie nie ma tej części', () => {
+    expect(pickCell(column('Ł'), makeCncOrder('WP', { cuttingParts: [] }))).toBeNull();
   });
 });

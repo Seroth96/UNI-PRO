@@ -1,10 +1,11 @@
 <button
   type="button"
   [class]="'cell ' + status()"
+  [attr.data-status]="status()"
   [disabled]="disabled()"
   [attr.aria-label]="ariaLabel()"
   [title]="buttonTitle()"
   (click)="toggle()"
 >
-  {{ symbol() }}
+  <app-status-icon [status]="status()" />
 </button>

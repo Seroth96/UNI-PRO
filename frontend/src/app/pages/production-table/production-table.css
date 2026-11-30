@@ -110,6 +110,11 @@ button.link.danger {
   cursor: help;
 }
 
+.col-stage app-status-cell,
+.motor-note {
+  vertical-align: middle;
+}
+
 .motor-note {
   margin-left: 0.35rem;
   font-weight: 700;

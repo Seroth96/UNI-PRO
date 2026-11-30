@@ -1,9 +1,11 @@
 import { Component, computed, input, output } from '@angular/core';
 import { ProductionTaskStatus } from '../models/api.models';
-import { STATUS_LABELS, STATUS_SYMBOLS, nextStatus } from './status';
+import { STATUS_LABELS, nextStatus } from './status';
+import { StatusIcon } from './status-icon';
 
 @Component({
   selector: 'app-status-cell',
+  imports: [StatusIcon],
   templateUrl: './status-cell.html',
   styleUrl: './status-cell.css',
 })
@@ -14,7 +16,6 @@ export class StatusCell {
   readonly disabled = input(false);
   readonly changed = output<ProductionTaskStatus>();
 
-  protected readonly symbol = computed(() => STATUS_SYMBOLS[this.status()]);
   protected readonly statusLabel = computed(() => STATUS_LABELS[this.status()]);
   protected readonly buttonTitle = computed(() =>
     this.tooltip() ? `${this.tooltip()}: ${this.statusLabel()}` : this.statusLabel(),

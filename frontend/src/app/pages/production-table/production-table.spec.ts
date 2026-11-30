@@ -109,14 +109,14 @@ describe('ProductionTablePage', () => {
     stageButton(fixture, 0).click();
     fixture.detectChanges();
 
-    expect(stageButton(fixture, 0).textContent?.trim()).toBe('/');
+    expect(stageButton(fixture, 0).dataset['status']).toBe('InProgress');
     const request = http.expectOne('/api/orders/1/stages/1');
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({ status: 'InProgress' });
     request.flush({ stageId: 1, code: 'W', name: 'Etap W', displayOrder: 1, status: 'InProgress' });
     fixture.detectChanges();
 
-    expect(stageButton(fixture, 0).textContent?.trim()).toBe('/');
+    expect(stageButton(fixture, 0).dataset['status']).toBe('InProgress');
     expect(root(fixture).querySelector('.error-banner')).toBeNull();
   });
 
@@ -128,7 +128,7 @@ describe('ProductionTablePage', () => {
     http.expectOne('/api/orders/1/stages/3').flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(stageButton(fixture, 2).textContent?.trim()).toBe('☐');
+    expect(stageButton(fixture, 2).dataset['status']).toBe('Todo');
     expect(root(fixture).querySelector('.error-banner')?.textContent).toContain('Nie udało się zapisać statusu etapu Sp');
   });
 
