@@ -2,80 +2,6 @@
   display: none;
 }
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem 1rem;
-  margin-bottom: 0.75rem;
-  padding: 0.75rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.filters label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.filters label.check {
-  flex-direction: row;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.9rem;
-  color: var(--text);
-}
-
-.filters input,
-.filters select {
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font: inherit;
-}
-
-.filters label.search input {
-  min-width: 15rem;
-}
-
-.spacer {
-  flex: 1;
-}
-
-button.primary,
-button.secondary,
-button.danger-button {
-  padding: 0.45rem 0.9rem;
-  border-radius: 4px;
-  border: 1px solid var(--primary);
-  cursor: pointer;
-  font-weight: 600;
-}
-
-button.primary {
-  background: var(--primary);
-  color: #fff;
-}
-
-button.primary:hover {
-  background: var(--primary-dark);
-}
-
-button.secondary {
-  background: #fff;
-  color: var(--primary);
-}
-
-button.danger-button {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: #fff;
-}
-
 button.link {
   border: none;
   background: none;
@@ -89,14 +15,6 @@ button.link.danger {
   color: var(--danger);
 }
 
-.error {
-  margin: 0 0 0.75rem;
-  padding: 0.5rem 0.75rem;
-  background: #fdecea;
-  border: 1px solid #f5c2c0;
-  border-radius: 4px;
-  color: var(--danger);
-}
 
 .table-wrap {
   overflow: auto;
@@ -251,11 +169,9 @@ button.link.danger {
     display: block;
     margin: 0 0 0.5rem;
     font-size: 16pt;
-    text-transform: capitalize;
   }
 
-  .filters,
-  .error,
+  .error-banner,
   .col-actions,
   .backdrop {
     display: none !important;

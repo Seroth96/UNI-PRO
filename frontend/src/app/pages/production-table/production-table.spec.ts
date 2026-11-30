@@ -117,7 +117,7 @@ describe('ProductionTablePage', () => {
     fixture.detectChanges();
 
     expect(stageButton(fixture, 0).textContent?.trim()).toBe('/');
-    expect(root(fixture).querySelector('.error')).toBeNull();
+    expect(root(fixture).querySelector('.error-banner')).toBeNull();
   });
 
   it('cofa zmianę i pokazuje komunikat, gdy zapis statusu się nie powiedzie', async () => {
@@ -129,7 +129,7 @@ describe('ProductionTablePage', () => {
     fixture.detectChanges();
 
     expect(stageButton(fixture, 2).textContent?.trim()).toBe('☐');
-    expect(root(fixture).querySelector('.error')?.textContent).toContain('Nie udało się zapisać statusu etapu Sp');
+    expect(root(fixture).querySelector('.error-banner')?.textContent).toContain('Nie udało się zapisać statusu etapu Sp');
   });
 
   it('przeładowuje listę z parametrem hideDone po zaznaczeniu filtra', async () => {

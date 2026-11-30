@@ -31,6 +31,45 @@ button {
   font: inherit;
 }
 
+button.primary,
+button.secondary,
+button.danger-button {
+  padding: 0.45rem 0.9rem;
+  border-radius: 4px;
+  border: 1px solid var(--primary);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+button.primary {
+  background: var(--primary);
+  color: #fff;
+}
+
+button.primary:hover {
+  background: var(--primary-dark);
+}
+
+button.secondary {
+  background: #fff;
+  color: var(--primary);
+}
+
+button.danger-button {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.error-banner {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #fdecea;
+  border: 1px solid #f5c2c0;
+  border-radius: 4px;
+  color: var(--danger);
+}
+
 @page {
   size: A4 landscape;
   margin: 10mm;

@@ -3,7 +3,7 @@
   [class]="'cell ' + status()"
   [disabled]="disabled()"
   [attr.aria-label]="ariaLabel()"
-  [title]="statusLabel()"
+  [title]="buttonTitle()"
   (click)="toggle()"
 >
   {{ symbol() }}

@@ -26,6 +26,17 @@ describe('StatusCell', () => {
     expect(create('InProgress').button.getAttribute('aria-label')).toBe('Etap W: W trakcie');
   });
 
+  it('dodaje opis części do tooltipu, gdy jest podany', () => {
+    const fixture = TestBed.createComponent(StatusCell);
+    fixture.componentRef.setInput('status', 'Done');
+    fixture.componentRef.setInput('tooltip', 'S – Spirala (CNC)');
+    fixture.detectChanges();
+
+    const button = (fixture.nativeElement as HTMLElement).querySelector('button') as HTMLButtonElement;
+
+    expect(button.title).toBe('S – Spirala (CNC): Gotowe');
+  });
+
   it('po kliknięciu emituje następny status z cyklu', () => {
     const { fixture, button } = create('Done');
     const emitted: ProductionTaskStatus[] = [];

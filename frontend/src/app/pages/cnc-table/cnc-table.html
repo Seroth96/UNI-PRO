@@ -1,0 +1,79 @@
+<section class="page">
+  <h1 class="print-title">{{ printTitle() }}</h1>
+
+  <app-order-filter-bar [state]="filters" [fanTypes]="fanTypes()">
+    <button type="button" class="secondary" (click)="legendOpen.set(true)">Legenda</button>
+    <button type="button" class="secondary" (click)="print()">Drukuj</button>
+  </app-order-filter-bar>
+
+  @if (error(); as message) {
+    <p class="error-banner" role="alert">{{ message }}</p>
+  }
+
+  <div class="table-wrap">
+    <table class="cnc-table">
+      <thead>
+        <tr>
+          <th class="col-lp">LP</th>
+          <th class="col-model">Typ / Model</th>
+          <th class="col-type">Typ</th>
+          <th class="col-company">Firma</th>
+          <th class="col-qty">#</th>
+          <th class="col-deadline">Termin</th>
+          @for (column of columns(); track column.key) {
+            <th class="col-part" [title]="column.title">{{ column.label }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.order.id) {
+          <tr
+            [class.urgent]="row.alert === 'urgent'"
+            [class.overdue]="row.alert === 'overdue'"
+            [class.archived]="row.order.isArchived"
+            [attr.title]="row.alert === 'urgent' ? 'Pilne zamówienie' : row.alert === 'overdue' ? 'Termin minął' : null"
+          >
+            <td class="col-lp">{{ row.order.orderNumber }}</td>
+            <td class="col-model">
+              @if (row.material; as material) {
+                <span class="material" [title]="material.name">{{ material.code }}</span>
+              }
+              {{ row.order.modelOrService }}
+            </td>
+            <td class="col-type">{{ row.order.fanTypeCode }}</td>
+            <td class="col-company">{{ row.order.company }}</td>
+            <td class="col-qty">{{ row.order.quantity }}</td>
+            <td class="col-deadline">{{ row.order.deadline | date: 'dd.MM.yyyy' }}</td>
+            @for (cell of row.cells; track $index) {
+              <td class="col-part">
+                @if (cell !== null) {
+                  <app-status-cell
+                    [status]="cell.part.status"
+                    [tooltip]="cell.title"
+                    [label]="'Zamówienie ' + row.order.orderNumber + ', detal ' + cell.part.code"
+                    (changed)="onStatusChange(row.order, cell, $event)"
+                  />
+                }
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td class="empty" [attr.colspan]="columns().length + 6">
+              {{ loading() ? 'Ładowanie...' : 'Brak zamówień dla wybranych filtrów.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+@if (legendOpen()) {
+  <app-cnc-legend-modal
+    [cuttingParts]="cuttingParts()"
+    [fanTypeParts]="fanTypeParts()"
+    [fanTypes]="fanTypes()"
+    (closed)="legendOpen.set(false)"
+  />
+}

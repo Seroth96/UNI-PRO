@@ -1,0 +1,42 @@
+<div class="backdrop" (click)="close()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="legend-title" (click)="$event.stopPropagation()">
+    <header>
+      <h2 id="legend-title">Legenda skrótów</h2>
+      <button type="button" class="secondary" (click)="close()">Zamknij</button>
+    </header>
+
+    <h3>Statusy</h3>
+    <ul class="statuses">
+      @for (item of statuses; track item.status) {
+        <li>
+          <span class="symbol" [class]="'symbol ' + item.status">{{ item.symbol }}</span>
+          {{ item.label }}
+        </li>
+      }
+    </ul>
+
+    <h3>Detale</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Skrót</th>
+            <th>Pełna nazwa</th>
+            <th>CNC</th>
+            <th>Domyślnie dla typów</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.part.id) {
+            <tr>
+              <td class="code">{{ row.part.code }}</td>
+              <td>{{ row.part.name }}</td>
+              <td>{{ row.part.isCnc ? 'tak' : 'nie' }}</td>
+              <td>{{ row.assignedTypes }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
