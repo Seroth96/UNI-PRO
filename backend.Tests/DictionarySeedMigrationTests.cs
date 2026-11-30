@@ -110,6 +110,35 @@ public class DictionarySeedMigrationTests
         Assert.Equal("BECZ", order.Company);
     }
 
+    [Fact]
+    public async Task Migrate_CreatesUnitsForExistingMultiUnitOrdersByCopyingTheirStatuses()
+    {
+        await using var connection = await OpenConnection();
+        await using var db = CreateContext(connection);
+        await db.GetService<IMigrator>().MigrateAsync("20261130205319_AddSoftDelete");
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO Orders (Id, OrderNumber, ModelOrService, FanTypeId, MaterialId, Company, Quantity, Deadline, IsUrgent, ProductionMonth, IsArchived, CreatedAt) VALUES " +
+            "(1, 1, 'Wielosztukowe', 1, 1, 'BECZ', 3, '2026-12-15', 0, '2026-11', 0, '2026-11-01T10:00:00+00:00'), " +
+            "(2, 2, 'Jednosztukowe', 1, 1, 'BECZ', 1, '2026-12-15', 0, '2026-11', 0, '2026-11-01T10:00:00+00:00')");
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO OrderStages (OrderId, ProductionStageId, Status) VALUES (1, 1, 'Done'), (1, 2, 'InProgress'), (2, 1, 'Done')");
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO OrderCuttingParts (OrderId, CuttingPartId, Status) VALUES (1, 1, 'Todo'), (1, 2, 'NotApplicable'), (2, 1, 'Done')");
+
+        await db.Database.MigrateAsync();
+
+        var stages = await db.OrderUnitStages.Where(x => x.OrderId == 1).OrderBy(x => x.UnitNumber).ThenBy(x => x.ProductionStageId).ToListAsync();
+        Assert.Equal([1, 1, 2, 2, 3, 3], stages.Select(x => x.UnitNumber));
+        Assert.Equal([ProductionTaskStatus.Done, ProductionTaskStatus.InProgress], stages.Take(2).Select(x => x.Status));
+        Assert.All(stages.GroupBy(x => x.ProductionStageId), group => Assert.Single(group.Select(x => x.Status).Distinct()));
+        var parts = await db.OrderUnitCuttingParts.Where(x => x.OrderId == 1).ToListAsync();
+        Assert.Equal(6, parts.Count);
+        Assert.Equal(3, parts.Count(x => x.CuttingPartId == 2 && x.Status == ProductionTaskStatus.NotApplicable));
+        Assert.All(parts, part => Assert.Null(part.RemovedAt));
+        Assert.False(await db.OrderUnitStages.AnyAsync(x => x.OrderId == 2));
+        Assert.False(await db.OrderUnitCuttingParts.AnyAsync(x => x.OrderId == 2));
+    }
+
     private static async Task<SqliteConnection> OpenConnection()
     {
         var connection = new SqliteConnection("Data Source=:memory:");

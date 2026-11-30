@@ -153,6 +153,10 @@ public static class DictionaryEditEndpoints
 
         var orderIds = await db.Orders.Select(x => x.Id).ToListAsync(ct);
         db.OrderCuttingParts.AddRange(orderIds.Select(orderId => new OrderCuttingPart { OrderId = orderId, CuttingPart = part, Status = ProductionTaskStatus.NotApplicable }));
+
+        var multiUnitOrders = await db.Orders.Where(x => x.Quantity > 1).Select(x => new { x.Id, x.Quantity }).ToListAsync(ct);
+        db.OrderUnitCuttingParts.AddRange(multiUnitOrders.SelectMany(order => Enumerable.Range(1, order.Quantity).Select(unitNumber =>
+            new OrderUnitCuttingPart { OrderId = order.Id, UnitNumber = unitNumber, CuttingPart = part, Status = ProductionTaskStatus.NotApplicable })));
         await db.SaveChangesAsync(ct);
         return Results.Created($"/api/dictionaries/cutting-parts/{part.Id}", ToDto(part));
     }

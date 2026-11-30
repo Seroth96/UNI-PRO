@@ -16,6 +16,8 @@ public static class OrderEndpoints
         group.MapDelete("/{id:int}", DeleteOrder);
         group.MapPatch("/{id:int}/stages/{stageId:int}", UpdateStageStatus);
         group.MapPatch("/{id:int}/cutting-parts/{cuttingPartId:int}", UpdateCuttingPartStatus);
+        group.MapPatch("/{id:int}/units/{unitNumber:int}/stages/{stageId:int}", UpdateUnitStageStatus);
+        group.MapPatch("/{id:int}/units/{unitNumber:int}/cutting-parts/{cuttingPartId:int}", UpdateUnitCuttingPartStatus);
     }
 
     private static async Task<IResult> GetOrders(
@@ -130,6 +132,7 @@ public static class OrderEndpoints
             CuttingParts = [.. partIds.Select(partId => new OrderCuttingPart { CuttingPartId = partId, Status = DefaultStatus(defaultPartIds, partId) })],
         };
 
+        OrderUnits.AlignUnits(order, 1, defaultPartIds);
         db.Orders.Add(order);
         await db.SaveChangesAsync(ct);
 
@@ -139,7 +142,7 @@ public static class OrderEndpoints
 
     private static async Task<IResult> UpdateOrder(int id, OrderRequest request, AppDbContext db, CancellationToken ct)
     {
-        var order = await db.Orders.Active().Include(x => x.CuttingParts).ThenInclude(x => x.CuttingPart).FirstOrDefaultAsync(x => x.Id == id, ct);
+        var order = await LoadForUpdate(db, id, ct);
         if (order is null)
         {
             return Results.NotFound();
@@ -151,13 +154,16 @@ public static class OrderEndpoints
             return Results.ValidationProblem(errors);
         }
 
+        var defaultPartIds = await GetDefaultPartIds(db, request.FanTypeId, ct);
+        var previousQuantity = order.Quantity;
         if (order.FanTypeId != request.FanTypeId)
         {
-            var defaultPartIds = await GetDefaultPartIds(db, request.FanTypeId, ct);
             foreach (var part in order.CuttingParts.Where(x => !x.CuttingPart.IsRemoved() && x.Status is ProductionTaskStatus.Todo or ProductionTaskStatus.NotApplicable))
             {
                 part.Status = DefaultStatus(defaultPartIds, part.CuttingPartId);
             }
+
+            OrderUnits.ResetUnitPartsForFanTypeChange(order, defaultPartIds);
         }
 
         if (request.OrderNumber is > 0)
@@ -180,6 +186,8 @@ public static class OrderEndpoints
         order.Notes = Normalize(request.Notes);
         order.ProductionMonth = request.ProductionMonth!;
         order.IsArchived = request.IsArchived;
+        OrderUnits.AlignUnits(order, previousQuantity, defaultPartIds);
+        OrderUnits.RecomputeMain(order);
         await db.SaveChangesAsync(ct);
 
         var updated = await OrdersWithDetails(db).AsNoTracking().SingleAsync(x => x.Id == id, ct);
@@ -206,19 +214,50 @@ public static class OrderEndpoints
             return InvalidStatusResult();
         }
 
-        var stage = await db.OrderStages
-            .Include(x => x.ProductionStage)
-            .FirstOrDefaultAsync(x => x.OrderId == id && x.ProductionStageId == stageId && x.Order.RemovedAt == null, ct);
-        if (stage is null)
+        var order = await LoadForUpdate(db, id, ct);
+        var stage = order?.Stages.FirstOrDefault(x => x.ProductionStageId == stageId);
+        if (order is null || stage is null)
         {
             return Results.NotFound();
         }
 
-        var status = request.Status!.Value;
-        stage.CompletedAt = status == ProductionTaskStatus.Done ? stage.CompletedAt ?? DateTime.UtcNow : null;
-        stage.Status = status;
+        OrderUnits.SetMainStage(order, stage, request.Status!.Value);
         await db.SaveChangesAsync(ct);
-        return Results.Ok(ToStageDto(stage));
+        return Results.Ok(ToStageDto(order, stage));
+    }
+
+    private static async Task<IResult> UpdateUnitStageStatus(int id, int unitNumber, int stageId, StatusRequest request, AppDbContext db, CancellationToken ct)
+    {
+        if (!IsValidStatus(request.Status))
+        {
+            return InvalidStatusResult();
+        }
+
+        var order = await LoadForUpdate(db, id, ct);
+        if (order is null || !OrderUnits.TrySetUnitStage(order, unitNumber, stageId, request.Status!.Value, out var main) || main is null)
+        {
+            return Results.NotFound();
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new UnitStageStatusDto(unitNumber, stageId, request.Status!.Value, ToStageDto(order, main)));
+    }
+
+    private static async Task<IResult> UpdateUnitCuttingPartStatus(int id, int unitNumber, int cuttingPartId, StatusRequest request, AppDbContext db, CancellationToken ct)
+    {
+        if (!IsValidStatus(request.Status))
+        {
+            return InvalidStatusResult();
+        }
+
+        var order = await LoadForUpdate(db, id, ct);
+        if (order is null || !OrderUnits.TrySetUnitPart(order, unitNumber, cuttingPartId, request.Status!.Value, out var main) || main is null)
+        {
+            return Results.NotFound();
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new UnitCuttingPartStatusDto(unitNumber, cuttingPartId, request.Status!.Value, ToPartDto(order, main)));
     }
 
     private static async Task<IResult> UpdateCuttingPartStatus(int id, int cuttingPartId, StatusRequest request, AppDbContext db, CancellationToken ct)
@@ -228,18 +267,27 @@ public static class OrderEndpoints
             return InvalidStatusResult();
         }
 
-        var part = await db.OrderCuttingParts
-            .Include(x => x.CuttingPart)
-            .FirstOrDefaultAsync(x => x.OrderId == id && x.CuttingPartId == cuttingPartId && x.Order.RemovedAt == null, ct);
-        if (part is null)
+        var order = await LoadForUpdate(db, id, ct);
+        var part = order?.CuttingParts.FirstOrDefault(x => x.CuttingPartId == cuttingPartId);
+        if (order is null || part is null)
         {
             return Results.NotFound();
         }
 
-        part.Status = request.Status!.Value;
+        OrderUnits.SetMainPart(order, part, request.Status!.Value);
         await db.SaveChangesAsync(ct);
-        return Results.Ok(ToPartDto(part));
+        return Results.Ok(ToPartDto(order, part));
     }
+
+    private static Task<Order?> LoadForUpdate(AppDbContext db, int id, CancellationToken ct) =>
+        db.Orders
+            .Active()
+            .Include(x => x.Stages).ThenInclude(x => x.ProductionStage)
+            .Include(x => x.CuttingParts).ThenInclude(x => x.CuttingPart)
+            .Include(x => x.UnitStages)
+            .Include(x => x.UnitCuttingParts)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
 
     private static IQueryable<Order> OrdersWithDetails(AppDbContext db) =>
         db.Orders
@@ -248,6 +296,8 @@ public static class OrderEndpoints
             .Include(x => x.Material)
             .Include(x => x.Stages).ThenInclude(x => x.ProductionStage)
             .Include(x => x.CuttingParts).ThenInclude(x => x.CuttingPart)
+            .Include(x => x.UnitStages.Where(unit => unit.RemovedAt == null))
+            .Include(x => x.UnitCuttingParts.Where(unit => unit.RemovedAt == null))
             .AsSplitQuery();
 
     private static async Task<HashSet<int>> GetDefaultPartIds(AppDbContext db, int fanTypeId, CancellationToken ct) =>
@@ -293,15 +343,39 @@ public static class OrderEndpoints
         order.ProductionMonth,
         order.IsArchived,
         order.CreatedAt,
-        [.. order.Stages.OrderBy(x => x.ProductionStage.DisplayOrder).Select(ToStageDto)],
-        [.. order.CuttingParts
+        [.. order.Stages.OrderBy(x => x.ProductionStage.DisplayOrder).Select(x => ToStageDto(order, x))],
+        [.. VisibleParts(order).Select(x => ToPartDto(order, x))],
+        ToUnitDtos(order));
+
+    private static IEnumerable<OrderCuttingPart> VisibleParts(Order order) =>
+        order.CuttingParts
             .Where(x => !x.CuttingPart.IsRemoved() || x.Status != ProductionTaskStatus.NotApplicable)
-            .OrderBy(x => x.CuttingPart.DisplayOrder)
-            .Select(ToPartDto)]);
+            .OrderBy(x => x.CuttingPart.DisplayOrder);
 
-    private static OrderStageDto ToStageDto(OrderStage stage) =>
-        new(stage.ProductionStageId, stage.ProductionStage.Code, stage.ProductionStage.Name, stage.ProductionStage.DisplayOrder, stage.Status, stage.CompletedAt);
+    private static IReadOnlyList<OrderUnitDto> ToUnitDtos(Order order)
+    {
+        if (!OrderUnits.HasUnits(order))
+        {
+            return [];
+        }
 
-    private static OrderCuttingPartDto ToPartDto(OrderCuttingPart part) =>
-        new(part.CuttingPartId, part.CuttingPart.Code, part.CuttingPart.Name, part.CuttingPart.IsCnc, part.CuttingPart.DisplayOrder, part.CuttingPart.ColumnGroup, part.Status, part.CuttingPart.IsRemoved());
+        var stageOrder = order.Stages.ToDictionary(x => x.ProductionStageId, x => x.ProductionStage.DisplayOrder);
+        var partIds = VisibleParts(order).Select((x, index) => (x.CuttingPartId, index)).ToDictionary(x => x.CuttingPartId, x => x.index);
+        var stages = order.UnitStages.ToLookup(x => x.UnitNumber);
+        var parts = order.UnitCuttingParts.ToLookup(x => x.UnitNumber);
+
+        return
+        [
+            .. Enumerable.Range(1, order.Quantity).Select(number => new OrderUnitDto(
+                number,
+                [.. stages[number].Where(x => stageOrder.ContainsKey(x.ProductionStageId)).OrderBy(x => stageOrder[x.ProductionStageId]).Select(x => new OrderUnitStageDto(x.ProductionStageId, x.Status))],
+                [.. parts[number].Where(x => partIds.ContainsKey(x.CuttingPartId)).OrderBy(x => partIds[x.CuttingPartId]).Select(x => new OrderUnitCuttingPartDto(x.CuttingPartId, x.Status))])),
+        ];
+    }
+
+    private static OrderStageDto ToStageDto(Order order, OrderStage stage) =>
+        new(stage.ProductionStageId, stage.ProductionStage.Code, stage.ProductionStage.Name, stage.ProductionStage.DisplayOrder, stage.Status, stage.CompletedAt, OrderUnits.DoneCount(order, stage));
+
+    private static OrderCuttingPartDto ToPartDto(Order order, OrderCuttingPart part) =>
+        new(part.CuttingPartId, part.CuttingPart.Code, part.CuttingPart.Name, part.CuttingPart.IsCnc, part.CuttingPart.DisplayOrder, part.CuttingPart.ColumnGroup, part.Status, part.CuttingPart.IsRemoved(), OrderUnits.DoneCount(order, part));
 }

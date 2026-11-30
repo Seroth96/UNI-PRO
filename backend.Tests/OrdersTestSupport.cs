@@ -73,6 +73,11 @@ internal static class OrdersTestSupport
     public static Task<HttpResponseMessage> SetPartStatus(this HttpClient client, int orderId, int cuttingPartId, object status) =>
         client.PatchAsJsonAsync($"/api/orders/{orderId}/cutting-parts/{cuttingPartId}", new { status });
 
+    public static Task<HttpResponseMessage> SetUnitStageStatus(this HttpClient client, int orderId, int unitNumber, int stageId, object? status) =>
+        client.PatchAsJsonAsync($"/api/orders/{orderId}/units/{unitNumber}/stages/{stageId}", new { status });
+
+    public static Task<HttpResponseMessage> SetUnitPartStatus(this HttpClient client, int orderId, int unitNumber, int cuttingPartId, object? status) =>
+        client.PatchAsJsonAsync($"/api/orders/{orderId}/units/{unitNumber}/cutting-parts/{cuttingPartId}", new { status });
     public static async Task AssertValidationError(HttpResponseMessage response, string field)
     {
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
