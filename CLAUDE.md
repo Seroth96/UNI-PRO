@@ -2,6 +2,10 @@
 
 Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zamówienia, tabela produkcji, lista obecności).
 
+## Wymagania
+- Specyfikacja wymagań (RF i RNF) jest w `docs/REQUIREMENTS.md`. Przed każdym PR zweryfikuj zgodność zmian z tym dokumentem i w opisie PR wskaż, które wymagania (np. RF-2, RNF-1) PR realizuje.
+- Jeśli zmiana wymaga odstępstwa od wymagań albo dokument jest niejednoznaczny, zgłoś to w opisie PR zamiast zgadywać.
+
 ## Strategia: trunk-based development
 - Jedyna długo żyjąca gałąź to `main`. Nie twórz gałęzi `develop`, `release` itp.
 - Pracuj na krótko żyjących gałęziach (`claude/...`), małe zmiany, jeden cel na PR.

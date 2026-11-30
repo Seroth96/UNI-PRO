@@ -1,0 +1,135 @@
+# Specyfikacja wymagań – UNI-PRO MVP
+
+## 1. Wymagania funkcjonalne (RF)
+
+### RF-1. Słowniki domenowe (konfigurowalne, z danymi startowymi / seed)
+Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w bazie danych (nie hardcodować kolumn na sztywno w kodzie):
+
+1. **Słownik typów wentylatorów / zleceń (`FanType`):**
+   - `WP` – wentylator standardowy (jednostronny)
+   - `WPM` – wentylator dwustronny / wariant WPM
+   - `USLUGA` – usługa (np. wyważanie, remont, wirnik wg wzoru – domyślnie bez pełnej listy detali CNC, z możliwością ręcznego włączenia potrzebnych pozycji)
+   - Możliwość dodawania/edycji kolejnych typów w przyszłości.
+
+2. **Słownik części do wycinania CNC (`CuttingPart`):**
+   - **Zasada kluczowa:** Każda część to **osobny rekord** w bazie (nawet jeśli na papierowej tabeli dzielą jedną kolumnę przedzieloną poziomą linią).
+   - Pola: `Id`, `Code` (skrót), `Name` (pełna nazwa z legendy), `IsCnc` (bool), `DisplayOrder` (kolejność wyświetlania), `ColumnGroup` (opcjonalny klucz grupy, jeśli na widoku zbiorczym WP/WPM dwie części mają się wyświetlać w jednej wspólnej kolumnie z nagłówkiem łamanym `WP / WPM`).
+   - **Pełny seed słownika części (zgodny z legendą UNI-PRO):**
+     1. `Ł` – Łopatki (CNC)
+     2. `TW` – Tarcza wlotowa (CNC)
+     3. `S` – Spirala (CNC)
+     4. `TW2` – Tarcza wlotowa druga WPM (CNC)
+     5. `TN` – Tarcza nośna (CNC)
+     6. `BN` – Bok nośny (CNC)
+     7. `PNK` – Płyta nośna korpusu WPM (CNC)
+     8. `BW` – Bok wlotu (CNC)
+     9. `PBK` – Płyta boczna korpusu WPM (CNC) *(w legendzie zapisywane też jako PKB)*
+     10. `Ti` – Tarcza izolacyjna (CNC)
+     11. `Pan` – Panel izolacyjny WPM (CNC)
+     12. `Pai` – Pasek do izolacji (CNC)
+     13. `Kszt` – Kształtka
+     14. `Rw` – Ramka wylotowa (CNC)
+     15. `Pt` – Podest tarcza
+     16. `Pn` – Podest płyta pod silnik lub całość z bokami do gięcia
+     17. `PNS` – Płyta nośna silnika WPM (CNC)
+     18. `Pb` – Podest boki 1 i 2
+     19. `PBS` – Płyta boczna silnika 1 i 2 WPM (CNC)
+     20. `KW` – Kołnierz wlotu (CNC)
+     21. `PW` – Płyta wlotu WPM (CNC)
+     22. `KU` – Kołnierz ustalający (CNC)
+     23. `Tul` – Tuleja wlotu
+     24. `Re` – Pokrywa rewizji
+     25. `U` – Uszczelniacz
+     26. `WS` – Wspornik
+
+3. **Słownik przypisania części do typu wentylatora (`FanTypePart`):**
+   - Relacja wiele-do-wielu (`FanTypeId`, `CuttingPartId`, `IsDefault`).
+   - **Domyślne przypisania (seed):**
+     - **Wspólne (dla `WP` i `WPM`):** `Ł`, `TW`, `TN`, `Pai`, `Kszt`, `Rw`, `Pt`, `KU`, `Tul`, `Re`, `U`, `WS`.
+     - **Tylko dla `WP`:** `S`, `BN`, `BW`, `Ti`, `Pn`, `Pb`, `KW`.
+     - **Tylko dla `WPM`:** `TW2`, `PNK`, `PBK`, `Pan`, `PNS`, `PBS`, `PW`.
+     - **Dla `USLUGA`:** brak domyślnych części (wszystkie startowo `NotApplicable`, z możliwością ręcznego odblokowania pojedynczych detali).
+
+4. **Słownik etapów głównych produkcji (`ProductionStage`):**
+   - `W` – Wycinanie / kompletacja detali CNC
+   - `Pst` – Piasta, taper
+   - `Sp` – Spawanie zakończone
+   - `Mal/Śr` – Malowanie / śrutowanie zakończone
+   - `Wy` – Proces wyważania wirnika
+   - `Sil` – Silnik gotowy
+   - `M` – Montaż końcowy z silnikiem i sprawdzenie
+   - `GOT` – Gotowe (zakończone / gotowe do wysyłki)
+
+### RF-2. Wspólny model statusu dla etapów i części CNC
+- Każdy etap główny oraz każda część CNC w ramach zamówienia ma **4-stanowy enum (`TaskStatus`)**:
+  - `Todo` – Do zrobienia (wizualnie: pusta kratka `☐`)
+  - `InProgress` – W trakcie (wizualnie: przekątna `/`)
+  - `Done` – Gotowe (wizualnie: krzyżyk `X`)
+  - `NotApplicable` – Nie dotyczy (wizualnie: pozioma kreska `—`)
+- Przy tworzeniu nowego zamówienia aplikacja automatycznie generuje rekordy etapów głównych (domyślnie `Todo`) oraz rekordy części CNC na podstawie słownika `FanTypePart` (przypisane do typu -> `Todo`, nieprzypisane -> `NotApplicable`).
+
+### RF-3. Moduł: Lista zamówień
+- Tworzenie, edycja, archiwizacja i usuwanie zamówień.
+- Pola zamówienia:
+  - `OrderNumber` / `LP` (numer porządkowy w miesiącu)
+  - `ModelOrService` (np. `WP256/401RD90`, `ExIIc3GT3IIAWPM280/420AUTLG`, `Wyważanie wirnika`)
+  - `FanTypeId` (wybór ze słownika: `WP`, `WPM`, `USLUGA`)
+  - `Company` (skrót/nazwa firmy, np. `BECZ`, `PIECO`, `EMSIL`)
+  - `Quantity` (`#` – liczba sztuk, int >= 1)
+  - `Deadline` (termin realizacji – data)
+  - `IsUrgent` (wyróżnienie kolorystyczne pilnych/przeterminowanych zleceń, jak zakreślacz na papierze)
+  - `MotorNote` (krótka notatka przy silniku, np. `D`, `P`, `E`, `GAL`)
+  - `Notes` (opcjonalne uwagi ogólne)
+  - `ProductionMonth` (rok + miesiąc, np. `2026-11`, do grupowania miesięcznego)
+- Filtrowanie po miesiącu, firmie, typie wentylatora, wyszukiwarka tekstowa oraz filtr „Ukryj gotowe (`GOT = Done`)”.
+
+### RF-4. Moduł: Zbiorcza tabela produkcji (etapy główne)
+- Widok tabelaryczny odpowiadający papierowej „Zbiorczej tabeli produkcji”:
+  - Kolumny: `LP`, `Typ / Model / Usługa`, `Firma`, `#`, `Termin`, `W`, `Pst`, `Sp`, `Mal/Śr`, `Wy`, `Sil` (ze statusem + krótką notatką `MotorNote`), `M`, `GOT`.
+- **Szybka edycja jednym kliknięciem:** Kliknięcie w komórkę etapu przełącza status cyklicznie (`Todo` -> `InProgress` -> `Done` -> `NotApplicable` -> `Todo`) i natychmiast zapisuje zmianę przez API (optimistic UI lub lekki PATCH).
+- **Tooltip:** Najechanie na skrót w nagłówku kolumny wyświetla pełną nazwę etapu ze słownika.
+- Wyróżnienie wizualne wierszy z `IsUrgent = true` lub przekroczonym terminem (gdy `GOT != Done`).
+
+### RF-5. Moduł: Tabela detali CNC (wycinanie)
+- Widok tabelaryczny generowany dynamicznie na podstawie słowników `CuttingPart` i `FanTypePart`.
+- Kolumny: `LP`, `Typ / Model`, `Typ` (`WP`/`WPM`), `Firma`, `#`, `Termin` + kolumny części CNC.
+- Przełącznik widoku lub filtrowanie po typie (`Wszystkie` / `Tylko WP` / `Tylko WPM`):
+  - W widoku dla konkretnego typu (`WP` lub `WPM`) pokazujemy tylko kolumny przypisane do tego typu.
+  - W widoku `Wszystkie` pokazujemy pełny zestaw (lub kolumny zgrupowane wg `ColumnGroup` jak na papierze, gdzie komórka odnosi się do właściwego rekordu części danego typu).
+- Kliknięcie w komórkę przełącza 4-stanowy status identycznie jak w tabeli głównej.
+- **Tooltip:** Najechanie na każdy skrót (`Ł`, `TW`, `PNK` itd.) wyświetla jego pełną nazwę z legendy.
+- Opcjonalny prosty podgląd legendy (modal/drawer „Legenda skrótów”) generowany w 100% ze słownika z bazy.
+
+### RF-6. Moduł: Zarządzanie słownikami (prosty panel administracyjny)
+- Podgląd i prosta edycja słowników (`Typy wentylatorów`, `Części CNC`, `Przypisania części do typów`), aby w przyszłości można było dodać nowy detal bez zmian w kodzie.
+
+### RF-7. Moduł: Lista obecności (prosty moduł dodatkowy)
+- Zarządzanie listą pracowników (imię, nazwisko, aktywny/nieaktywny).
+- Widok miesięczny (wiersze = pracownicy, kolumny = dni wybranego miesiąca, weekendy wyróżnione wizualnie).
+- Kliknięcie w dzień pozwala szybko oznaczyć status: `Obecny` (domyślne np. 8h), `Urlop`, `L4`, `Nieobecny`, `Nieobecność usprawiedliwiona` + opcjonalnie wpisanie liczby godzin / nadgodzin.
+- Proste podsumowanie w ostatnich kolumnach wiersza: suma dni obecnych, suma godzin, dni urlopu/L4.
+
+---
+
+## 2. Wymagania niefunkcjonalne (RNF)
+
+### RNF-1. Architektura i jakość kodu
+- **Backend:** .NET Web API, EF Core + SQLite, migracje uruchamiane automatycznie przy starcie w trybie dev + idempotentny seed słowników.
+- **Frontend:** Angular (standalone components, Angular Signals: `signal()`, `computed()`, `input()`), ścisły TypeScript (`strict: true`, zakaz `any` i `unknown`).
+- **Styl kodu:** Bez zbędnych komentarzy, krótkie inicjalizatory kolekcji w C# (`[]`), prosty podział warstw (bez zbędnego MediatR/CQRS i over-engineeringu).
+- **Testowalność:** Testy jednostkowe dla logiki domenowej (m.in. generowanie części CNC ze słownika dla `WP`/`WPM`/`USLUGA`, przełączanie statusów, podsumowanie listy obecności).
+
+### RNF-2. UI/UX i stylowanie (identyfikacja wizualna UNI-PRO)
+- **Kolory przewodnie zgodne z marką UNI-PRO:**
+  - Kolor główny (Primary): głęboki granat / kobalt (`#1B2A8F` / `#142170`) – nagłówki, górny pasek nawigacji, główne przyciski.
+  - Kolor akcentowy (Accent): wyrazisty żółty (`#F7E600` / `#FFD600`) – logo/badge UNI-PRO, aktywne zakładki, akcenty wyróżniające.
+  - Tło i powierzchnie: jasne, czyste tło robocze (`#F8F9FA` / `#FFFFFF`) z wyraźnymi krawędziami komórek (`#DEE2E6`) dla maksymalnej czytelności gęstych tabel produkcyjnych.
+  - Kolory semantyczne statusów: `Done` (stonowana zieleń), `InProgress` (bursztyn/niebieski), `Todo` (neutralny), `NotApplicable` (jasnoszary/wyszarzony), pilne/po terminie (wyraźny czerwony/różowy akcent jak zakreślacz na wydruku).
+- **Ergonomia pracy na hali / w biurze:**
+  - Przyklejone (sticky) nagłówki tabel i pierwsze kolumny (`LP`, `Typ / Model`, `Firma`) przy przewijaniu poziomym szerokiej tabeli CNC.
+  - Tryb przyjazny do druku (`@media print`) dla tabeli produkcji i tabeli CNC (ukrycie nawigacji i przycisków akcji, dopasowanie do strony A4 poziomo).
+
+### RNF-3. Proces pracy i weryfikacja
+- Małe, niezależne PR-y (jeden cel na PR).
+- Przed każdym PR: `dotnet build`, `dotnet test`, `npm run build` muszą przejść bez błędów.
+- Każdy PR aktualizuje `docs/PROJECT_STATE.md`.
