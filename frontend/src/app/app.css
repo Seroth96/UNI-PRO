@@ -1,0 +1,14 @@
+main {
+  max-width: 40rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+  font-family: system-ui, sans-serif;
+}
+
+.ok {
+  color: #0a7d32;
+}
+
+.error {
+  color: #b3261e;
+}
