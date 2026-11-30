@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { PlaceholderPage } from './pages/placeholder-page';
 import { ProductionTablePage } from './pages/production-table/production-table';
 
-const SITE_NAME = 'UNI-PRO Radom';
+const SITE_NAME = 'UNI-PRO';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'produkcja' },

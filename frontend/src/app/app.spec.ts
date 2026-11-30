@@ -31,7 +31,7 @@ describe('App', () => {
 
     const logo = root(fixture).querySelector('img.logo') as HTMLImageElement;
     expect(logo.getAttribute('src')).toBe('logo.png');
-    expect(logo.alt).toBe('UNI-PRO Radom Poland');
+    expect(logo.alt).toBe('UNI-PRO');
     const tabs = Array.from(root(fixture).querySelectorAll('nav a'));
     expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['Produkcja', 'Detale CNC', 'Słowniki', 'Obecność']);
     expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(['/produkcja', '/cnc', '/slowniki', '/obecnosc']);
@@ -71,14 +71,9 @@ describe('routes', () => {
     expect(routes.map((route) => route.path)).toEqual(['', 'produkcja', 'cnc', 'slowniki', 'obecnosc', '**']);
   });
 
-  it('nadaje kartom polskie tytuły w stylu UNI-PRO Radom', () => {
+  it('nadaje kartom polskie tytuły w stylu UNI-PRO', () => {
     const titles = routes.flatMap((route) => (typeof route.title === 'string' ? [route.title] : []));
 
-    expect(titles).toEqual([
-      'Produkcja – UNI-PRO Radom',
-      'Detale CNC – UNI-PRO Radom',
-      'Słowniki – UNI-PRO Radom',
-      'Obecność – UNI-PRO Radom',
-    ]);
+    expect(titles).toEqual(['Produkcja – UNI-PRO', 'Detale CNC – UNI-PRO', 'Słowniki – UNI-PRO', 'Obecność – UNI-PRO']);
   });
 });
