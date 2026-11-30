@@ -29,6 +29,8 @@ public class Order : ISoftDeletable
     public DateTime? RemovedAt { get; set; }
     public List<OrderStage> Stages { get; set; } = [];
     public List<OrderCuttingPart> CuttingParts { get; set; } = [];
+    public List<OrderUnitStage> UnitStages { get; set; } = [];
+    public List<OrderUnitCuttingPart> UnitCuttingParts { get; set; } = [];
 }
 
 public class OrderStage
@@ -40,6 +42,30 @@ public class OrderStage
     public ProductionStage ProductionStage { get; set; } = null!;
     public ProductionTaskStatus Status { get; set; }
     public DateTime? CompletedAt { get; set; }
+}
+
+public class OrderUnitStage : ISoftDeletable
+{
+    public int Id { get; set; }
+    public int OrderId { get; set; }
+    public Order Order { get; set; } = null!;
+    public int UnitNumber { get; set; }
+    public int ProductionStageId { get; set; }
+    public ProductionStage ProductionStage { get; set; } = null!;
+    public ProductionTaskStatus Status { get; set; }
+    public DateTime? RemovedAt { get; set; }
+}
+
+public class OrderUnitCuttingPart : ISoftDeletable
+{
+    public int Id { get; set; }
+    public int OrderId { get; set; }
+    public Order Order { get; set; } = null!;
+    public int UnitNumber { get; set; }
+    public int CuttingPartId { get; set; }
+    public CuttingPart CuttingPart { get; set; } = null!;
+    public ProductionTaskStatus Status { get; set; }
+    public DateTime? RemovedAt { get; set; }
 }
 
 public class OrderCuttingPart

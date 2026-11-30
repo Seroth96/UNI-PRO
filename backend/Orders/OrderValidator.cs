@@ -28,6 +28,10 @@ public static partial class OrderValidator
         {
             errors["quantity"] = ["Ilość musi być większa lub równa 1."];
         }
+        else if (request.Quantity > OrderUnits.MaxQuantity)
+        {
+            errors["quantity"] = [$"Ilość nie może być większa niż {OrderUnits.MaxQuantity}."];
+        }
 
         if (request.Deadline is null)
         {

@@ -769,6 +769,72 @@ namespace Backend.Migrations
                     b.ToTable("OrderStages");
                 });
 
+            modelBuilder.Entity("Backend.Data.OrderUnitCuttingPart", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CuttingPartId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UnitNumber")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CuttingPartId");
+
+                    b.HasIndex("OrderId", "UnitNumber", "CuttingPartId")
+                        .IsUnique();
+
+                    b.ToTable("OrderUnitCuttingParts");
+                });
+
+            modelBuilder.Entity("Backend.Data.OrderUnitStage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ProductionStageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UnitNumber")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductionStageId");
+
+                    b.HasIndex("OrderId", "UnitNumber", "ProductionStageId")
+                        .IsUnique();
+
+                    b.ToTable("OrderUnitStages");
+                });
+
             modelBuilder.Entity("Backend.Data.ProductionStage", b =>
                 {
                     b.Property<int>("Id")
@@ -930,6 +996,44 @@ namespace Backend.Migrations
                     b.Navigation("ProductionStage");
                 });
 
+            modelBuilder.Entity("Backend.Data.OrderUnitCuttingPart", b =>
+                {
+                    b.HasOne("Backend.Data.CuttingPart", "CuttingPart")
+                        .WithMany()
+                        .HasForeignKey("CuttingPartId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Data.Order", "Order")
+                        .WithMany("UnitCuttingParts")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CuttingPart");
+
+                    b.Navigation("Order");
+                });
+
+            modelBuilder.Entity("Backend.Data.OrderUnitStage", b =>
+                {
+                    b.HasOne("Backend.Data.Order", "Order")
+                        .WithMany("UnitStages")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Data.ProductionStage", "ProductionStage")
+                        .WithMany()
+                        .HasForeignKey("ProductionStageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+
+                    b.Navigation("ProductionStage");
+                });
+
             modelBuilder.Entity("Backend.Data.CuttingPart", b =>
                 {
                     b.Navigation("FanTypes");
@@ -945,6 +1049,10 @@ namespace Backend.Migrations
                     b.Navigation("CuttingParts");
 
                     b.Navigation("Stages");
+
+                    b.Navigation("UnitCuttingParts");
+
+                    b.Navigation("UnitStages");
                 });
 #pragma warning restore 612, 618
         }

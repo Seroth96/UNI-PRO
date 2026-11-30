@@ -18,7 +18,17 @@ public record OrderRequest(
 
 public record StatusRequest(ProductionTaskStatus? Status);
 
-public record OrderStageDto(int StageId, string Code, string Name, int DisplayOrder, ProductionTaskStatus Status, DateTime? CompletedAt);
+public record OrderStageDto(int StageId, string Code, string Name, int DisplayOrder, ProductionTaskStatus Status, DateTime? CompletedAt, int? DoneCount);
+
+public record OrderUnitStageDto(int StageId, ProductionTaskStatus Status);
+
+public record OrderUnitCuttingPartDto(int CuttingPartId, ProductionTaskStatus Status);
+
+public record OrderUnitDto(int UnitNumber, IReadOnlyList<OrderUnitStageDto> Stages, IReadOnlyList<OrderUnitCuttingPartDto> CuttingParts);
+
+public record UnitStageStatusDto(int UnitNumber, int StageId, ProductionTaskStatus Status, OrderStageDto Main);
+
+public record UnitCuttingPartStatusDto(int UnitNumber, int CuttingPartId, ProductionTaskStatus Status, OrderCuttingPartDto Main);
 
 public record OrderCuttingPartDto(
     int CuttingPartId,
@@ -28,7 +38,8 @@ public record OrderCuttingPartDto(
     int DisplayOrder,
     string? ColumnGroup,
     ProductionTaskStatus Status,
-    bool IsRemoved);
+    bool IsRemoved,
+    int? DoneCount);
 
 public record OrderDto(
     int Id,
@@ -51,4 +62,5 @@ public record OrderDto(
     bool IsArchived,
     DateTimeOffset CreatedAt,
     IReadOnlyList<OrderStageDto> Stages,
-    IReadOnlyList<OrderCuttingPartDto> CuttingParts);
+    IReadOnlyList<OrderCuttingPartDto> CuttingParts,
+    IReadOnlyList<OrderUnitDto> Units);

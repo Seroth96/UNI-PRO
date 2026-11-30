@@ -13,6 +13,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderStage> OrderStages => Set<OrderStage>();
     public DbSet<OrderCuttingPart> OrderCuttingParts => Set<OrderCuttingPart>();
+    public DbSet<OrderUnitStage> OrderUnitStages => Set<OrderUnitStage>();
+    public DbSet<OrderUnitCuttingPart> OrderUnitCuttingParts => Set<OrderUnitCuttingPart>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -85,6 +87,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(x => new { x.OrderId, x.CuttingPartId }).IsUnique();
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
             entity.HasOne(x => x.Order).WithMany(x => x.CuttingParts).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.CuttingPart).WithMany().HasForeignKey(x => x.CuttingPartId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OrderUnitStage>(entity =>
+        {
+            entity.HasIndex(x => new { x.OrderId, x.UnitNumber, x.ProductionStageId }).IsUnique();
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.HasOne(x => x.Order).WithMany(x => x.UnitStages).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.ProductionStage).WithMany().HasForeignKey(x => x.ProductionStageId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OrderUnitCuttingPart>(entity =>
+        {
+            entity.HasIndex(x => new { x.OrderId, x.UnitNumber, x.CuttingPartId }).IsUnique();
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.HasOne(x => x.Order).WithMany(x => x.UnitCuttingParts).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.CuttingPart).WithMany().HasForeignKey(x => x.CuttingPartId).OnDelete(DeleteBehavior.Restrict);
         });
 

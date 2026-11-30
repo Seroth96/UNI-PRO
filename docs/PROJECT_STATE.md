@@ -40,8 +40,10 @@ docker-compose.yml             serwis unipro, port 8080, wolumen ./data
 | POST | `/api/orders` | tworzy zamówienie i generuje etapy oraz części CNC, zwraca 201 z `Location`; 400 przy błędach walidacji |
 | PUT | `/api/orders/{id}` | aktualizuje pola zamówienia (w tym `isArchived`); przy zmianie `fanTypeId` części `Todo`/`NotApplicable` są dopasowywane do domyślnych przypisań nowego typu, a `InProgress`/`Done` zostają |
 | DELETE | `/api/orders/{id}` | soft delete: ustawia `RemovedAt`, etapy i części zostają w bazie; zamówienie znika z listy, `GET`, `PUT`, `PATCH` zwracają 404; 204 |
-| PATCH | `/api/orders/{id}/stages/{stageId}` | body `{ "status": "InProgress" }`, `stageId` to `id` etapu ze słownika (`productionStages`), zwraca zaktualizowany etap |
-| PATCH | `/api/orders/{id}/cutting-parts/{cuttingPartId}` | body `{ "status": "Done" }`, `cuttingPartId` to `id` części ze słownika, zwraca zaktualizowaną część |
+| PATCH | `/api/orders/{id}/stages/{stageId}` | body `{ "status": "InProgress" }`, `stageId` to `id` etapu ze słownika (`productionStages`), zwraca zaktualizowany etap (z `doneCount`); w zamówieniu wielosztukowym ustawia ten status na wszystkich sztukach |
+| PATCH | `/api/orders/{id}/cutting-parts/{cuttingPartId}` | body `{ "status": "Done" }`, `cuttingPartId` to `id` części ze słownika, zwraca zaktualizowaną część (z `doneCount`); w zamówieniu wielosztukowym ustawia ten status na wszystkich sztukach |
+| PATCH | `/api/orders/{id}/units/{unitNumber}/stages/{stageId}` | status jednej sztuki (`unitNumber` 1..`Quantity`); przelicza wiersz główny (`Done` gdy wszystkie sztuki `Done`, `NotApplicable` gdy wszystkie `NotApplicable`, `Todo` gdy wszystkie `Todo`, inaczej `InProgress`; dla `GOT` ustawia/czyści `CompletedAt`). Zwraca `{ unitNumber, stageId, status, main }`, gdzie `main` to przeliczony etap z `doneCount`. 404 dla `Quantity == 1`, nieznanej sztuki lub etapu |
+| PATCH | `/api/orders/{id}/units/{unitNumber}/cutting-parts/{cuttingPartId}` | jak wyżej dla części CNC; zwraca `{ unitNumber, cuttingPartId, status, main }` |
 
 Endpointy zwracają DTO (`backend/Dictionaries/DictionaryDtos.cs`, `backend/Orders/OrderDtos.cs`), nie encje EF. JSON w camelCase, enumy jako stringi (`Todo`, `InProgress`, `Done`, `NotApplicable`).
 
@@ -66,6 +68,17 @@ Przy starcie aplikacja wykonuje `Database.Migrate()`. Seed słowników jest czę
 | `Orders` | `Id`, `OrderNumber`, `ModelOrService`, `FanTypeId` (FK, restrict), `MaterialId` (FK, restrict), `Company`, `Quantity`, `Deadline` (`DateOnly`), `IsUrgent`, `MotorNote`, `Notes`, `ProductionMonth` (`RRRR-MM`), `IsArchived`, `CreatedAt`, `RemovedAt`; indeks (`ProductionMonth`, `OrderNumber`) | brak |
 | `OrderStages` | `Id`, `OrderId` (cascade), `ProductionStageId`, `Status` (string), `CompletedAt` (UTC, nullable: moment kliknięcia „gotowe”, ustawiany przy przejściu w `Done`, czyszczony przy wyjściu); unikalny indeks (`OrderId`, `ProductionStageId`) | brak |
 | `OrderCuttingParts` | `Id`, `OrderId` (cascade), `CuttingPartId`, `Status` (string); unikalny indeks (`OrderId`, `CuttingPartId`) | brak |
+| `OrderUnitStages` | `Id`, `OrderId` (cascade), `UnitNumber`, `ProductionStageId`, `Status` (string), `RemovedAt`; unikalny indeks (`OrderId`, `UnitNumber`, `ProductionStageId`) | brak |
+| `OrderUnitCuttingParts` | `Id`, `OrderId` (cascade), `UnitNumber`, `CuttingPartId`, `Status` (string), `RemovedAt`; unikalny indeks (`OrderId`, `UnitNumber`, `CuttingPartId`) | brak |
+
+**Sztuki zamówienia.** Zamówienia z `Quantity == 1` nie mają wierszy w tabelach `OrderUnit*`. Dla `Quantity > 1` każda sztuka `1..Quantity` ma własny status każdego etapu i każdej części CNC (także usuniętych i `NotApplicable`, żeby przywrócenie części było spójne), a wiersze `OrderStages`/`OrderCuttingParts` są wierszem głównym, przeliczanym ze sztuk. Reguły (`backend/Orders/OrderUnits.cs`):
+- Tworzenie zamówienia: sztuki startują ze statusami wiersza głównego (`Todo`, a części wg domyślnych przypisań typu).
+- `PATCH` wiersza głównego nadpisuje wszystkie sztuki; `PATCH` sztuki przelicza wiersz główny (reguła w opisie endpointu).
+- `PUT` ze zmianą `Quantity`: `1 → N` kopiuje statusy wiersza głównego do wszystkich sztuk; `M → N` (`M > 1`) dopisuje sztuki `M+1..N` ze statusami startowymi (etapy `Todo`, części wg słownika) i przelicza wiersz główny (zakończony wiersz wraca do `InProgress`, a `GOT` traci `CompletedAt`); `M → N` mniejsze (`N > 1`) usuwa sztuki `> N` i przelicza wiersz główny; `M → 1` usuwa sztuki, a wiersz główny zostaje bez zmian.
+- Zmiana typu wentylatora dopasowuje części `Todo`/`NotApplicable` również w sztukach, a potem przelicza wiersz główny. Nowa część słownika dostaje `NotApplicable` we wszystkich sztukach istniejących zamówień wielosztukowych.
+- „Usuwanie” sztuk jest miękkie (`RemovedAt`, zgodnie z zasadą soft delete); ponowne zwiększenie `Quantity` przywraca wiersze ze statusami startowymi, a nie z przeszłości.
+- `OrderDto.units`: lista sztuk (`unitNumber`, `stages` jako `stageId` + `status`, `cuttingParts` jako `cuttingPartId` + `status`); `[]` dla `Quantity == 1`. `stages[].doneCount` i `cuttingParts[].doneCount` to liczba sztuk `Done` (`null` dla `Quantity == 1`), np. do wyświetlania `5/12`.
+- `Quantity` ma górny limit 500 (400 `quantity`), żeby literówka nie tworzyła setek tysięcy wierszy.
 
 `Status` to enum `ProductionTaskStatus` (`Todo`, `InProgress`, `Done`, `NotApplicable`), zapisywany w bazie jako tekst. Przy tworzeniu zamówienia powstają wiersze `OrderStages` dla wszystkich etapów (`Todo`) i `OrderCuttingParts` dla wszystkich części: `Todo`, gdy para (typ, część) ma `IsDefault = true` w `FanTypeParts`, w przeciwnym razie `NotApplicable`.
 
@@ -75,7 +88,7 @@ Przy starcie aplikacja wykonuje `Database.Migrate()`. Seed słowników jest czę
 - Kod usuniętego elementu pozostaje zajęty (409 z podpowiedzią „zajęty przez usunięty element”), a `OrderNumber` usuniętego zamówienia nie jest ponownie używany.
 - Przypisania części do typów (`FanTypeParts`) nigdy nie są kasowane: odznaczenie ustawia `IsDefault = false`, a przypisania do usuniętych części i typów zostają w bazie. Materiał domyślny nie może zostać usunięty.
 
-Migracje: `backend/Migrations/` (`InitialDictionaries`, `AddOrders`, `AddMaterialsAndTransportFans`, `AddOrderStageCompletedAt`, `AddSoftDelete`). `AddSoftDelete` dodaje `RemovedAt` do czterech tabel. `AddMaterialsAndTransportFans` zmienia nazwy typów `WP` i `WPM`, dodaje typ `WT` i słownik materiałów oraz kolumnę `Orders.MaterialId` (istniejące zamówienia dostają stal czarną, co sprawdza test migracji). `AddOrderStageCompletedAt` dodaje nullable `OrderStages.CompletedAt` bez przepisywania istniejących danych. Nową migrację generuj w kontenerze SDK (lokalnie Smart App Control blokuje `dotnet ef`): `dotnet ef migrations add <Nazwa> --project backend --output-dir Migrations` z `dotnet-ef` w wersji 10.0.15. `DesignTimeDbContextFactory` pozwala narzędziu działać bez startu aplikacji.
+Migracje: `backend/Migrations/` (`InitialDictionaries`, `AddOrders`, `AddMaterialsAndTransportFans`, `AddOrderStageCompletedAt`, `AddSoftDelete`, `AddOrderUnits`). `AddSoftDelete` dodaje `RemovedAt` do czterech tabel. `AddOrderUnits` tworzy tabele `OrderUnitStages` i `OrderUnitCuttingParts` i dla istniejących zamówień z `Quantity > 1` tworzy sztuki, kopiując statusy z wierszy głównych (test migracji na bazie sprzed zmiany). `AddMaterialsAndTransportFans` zmienia nazwy typów `WP` i `WPM`, dodaje typ `WT` i słownik materiałów oraz kolumnę `Orders.MaterialId` (istniejące zamówienia dostają stal czarną, co sprawdza test migracji). `AddOrderStageCompletedAt` dodaje nullable `OrderStages.CompletedAt` bez przepisywania istniejących danych. Nową migrację generuj w kontenerze SDK (lokalnie Smart App Control blokuje `dotnet ef`): `dotnet ef migrations add <Nazwa> --project backend --output-dir Migrations` z `dotnet-ef` w wersji 10.0.15. `DesignTimeDbContextFactory` pozwala narzędziu działać bez startu aplikacji.
 
 ## Widoki frontendu
 Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w Dockerze jest serwowany przez backend). Interfejs jest w całości po polsku, daty w formacie `dd.MM.yyyy` (locale `pl-PL`).
@@ -137,7 +150,7 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 | Tabela detali CNC z legendą i drukiem (RF-5, RNF-2) | gotowe |
 | Panel słowników w UI i edycja słowników przez API (RF-6) | gotowe |
 | Dopracowanie `/produkcja`: legenda, sticky `#` i `Termin`, wydruk A4 (RF-4, RF-5, RNF-2) | gotowe |
-| Sztuki zamówienia `Quantity > 1`: backend i API (RF-2, RF-3) | planowane (krok 7) |
+| Sztuki zamówienia `Quantity > 1`: backend i API (RF-2, RF-3) | gotowe |
 | Sztuki zamówienia `Quantity > 1`: UI podwierszy i druk (RF-2, RF-4, RF-5) | planowane (krok 8) |
 | Lista obecności (RF-7) | planowane (krok 9) |
 | Materiał zamówienia (stal czarna, 304, 316) i typ `WT` wentylator transportowy (RF-1, RF-3) | gotowe |
@@ -155,6 +168,6 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 4. (gotowe) Tabela detali CNC: widok generowany ze słowników, filtr WP/WPM/Wszystkie (z uwzględnieniem typu `WT`), legenda (RF-5, RNF-2).
 5. (gotowe) Panel słowników w UI i edycja słowników przez API (RF-6).
 6. (gotowe) Dopracowanie `/produkcja`: stała legenda na dole (4 ikony statusów + etapy ze słownika `productionStages`, ukryta w druku), `sticky` kolumny `#` i `Termin` w obu tabelach (`/produkcja` i `/cnc`), wydruk A4 poziomo spójny z `/cnc`, min. 31 wierszy na stronie (RF-4, RF-5, RNF-2).
-7. Sztuki zamówienia (`Quantity > 1`): backend, migracja i API, status per sztuka dla etapów i części CNC, przeliczanie wiersza głównego (`Done`/`NotApplicable`/`Todo` gdy wszystkie sztuki takie same, inaczej `InProgress`) (RF-2, RF-3).
+7. (gotowe) Sztuki zamówienia (`Quantity > 1`): backend, migracja i API, status per sztuka dla etapów i części CNC, przeliczanie wiersza głównego (`Done`/`NotApplicable`/`Todo` gdy wszystkie sztuki takie same, inaczej `InProgress`) (RF-2, RF-3). UI to krok 8.
 8. Sztuki zamówienia (`Quantity > 1`): UI rozwijanych podwierszy w `/produkcja` i `/cnc` (przycisk tylko dla `Quantity > 1`, klik w wierszu głównym ustawia wszystkie sztuki) oraz opcjonalny druk rozwiniętych sztuk, domyślnie tylko wiersze główne (RF-2, RF-4, RF-5).
 9. Lista obecności: pracownicy, widok miesięczny, statusy dnia, podsumowanie (RF-7).
