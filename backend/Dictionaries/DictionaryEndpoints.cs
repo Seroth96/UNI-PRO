@@ -1,0 +1,67 @@
+using Backend.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Backend.Dictionaries;
+
+public static class DictionaryEndpoints
+{
+    public static void MapDictionaryEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/dictionaries");
+
+        group.MapGet("/", async (AppDbContext db, CancellationToken ct) =>
+            new DictionariesDto(
+                await GetFanTypes(db, ct),
+                await GetCuttingParts(db, null, ct),
+                await GetFanTypeParts(db, ct),
+                await GetProductionStages(db, ct)));
+
+        group.MapGet("/fan-types", async (AppDbContext db, CancellationToken ct) => await GetFanTypes(db, ct));
+
+        group.MapGet("/cutting-parts", async (AppDbContext db, string? fanTypeCode, CancellationToken ct) =>
+        {
+            var code = fanTypeCode?.Trim().ToUpperInvariant();
+            if (code is not null && !await db.FanTypes.AnyAsync(x => x.Code == code, ct))
+            {
+                return Results.NotFound();
+            }
+
+            return Results.Ok(await GetCuttingParts(db, code, ct));
+        });
+
+        group.MapGet("/production-stages", async (AppDbContext db, CancellationToken ct) => await GetProductionStages(db, ct));
+    }
+
+    private static async Task<List<FanTypeDto>> GetFanTypes(AppDbContext db, CancellationToken ct) =>
+        await db.FanTypes
+            .OrderBy(x => x.DisplayOrder)
+            .Select(x => new FanTypeDto(x.Id, x.Code, x.Name, x.DisplayOrder))
+            .ToListAsync(ct);
+
+    private static async Task<List<CuttingPartDto>> GetCuttingParts(AppDbContext db, string? fanTypeCode, CancellationToken ct)
+    {
+        var query = db.CuttingParts.AsQueryable();
+        if (fanTypeCode is not null)
+        {
+            query = query.Where(x => x.FanTypes.Any(link => link.FanType.Code == fanTypeCode));
+        }
+
+        return await query
+            .OrderBy(x => x.DisplayOrder)
+            .Select(x => new CuttingPartDto(x.Id, x.Code, x.Name, x.IsCnc, x.DisplayOrder, x.ColumnGroup))
+            .ToListAsync(ct);
+    }
+
+    private static async Task<List<FanTypePartDto>> GetFanTypeParts(AppDbContext db, CancellationToken ct) =>
+        await db.FanTypeParts
+            .OrderBy(x => x.FanType.DisplayOrder)
+            .ThenBy(x => x.CuttingPart.DisplayOrder)
+            .Select(x => new FanTypePartDto(x.FanTypeId, x.FanType.Code, x.CuttingPartId, x.CuttingPart.Code, x.IsDefault))
+            .ToListAsync(ct);
+
+    private static async Task<List<ProductionStageDto>> GetProductionStages(AppDbContext db, CancellationToken ct) =>
+        await db.ProductionStages
+            .OrderBy(x => x.DisplayOrder)
+            .Select(x => new ProductionStageDto(x.Id, x.Code, x.Name, x.DisplayOrder))
+            .ToListAsync(ct);
+}

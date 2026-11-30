@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Backend.Data;
+using Backend.Dictionaries;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,13 +13,20 @@ builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(connect
 
 var app = builder.Build();
 
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+    await DictionarySeeder.SeedAsync(db);
+}
+
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
-{
-    return Results.Ok(new HealthResponse("ok", await IsDatabaseReachable(db, ct)));
-});
+    Results.Ok(new HealthResponse("ok", await IsDatabaseReachable(db, ct))));
+
+app.MapDictionaryEndpoints();
 
 app.MapFallback("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
