@@ -33,6 +33,34 @@ public class OrderUpdateTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task UpdateOrder_ChangesMaterialAndKeepsItWhenNotProvided()
+    {
+        var fanTypeId = await client.GetFanTypeId("WP");
+        var stainless = await client.GetMaterialId("316");
+        var created = await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2029-10"));
+
+        await client.PutAsJsonAsync($"/api/orders/{created.Id}", OrdersTestSupport.OrderBody(fanTypeId, month: "2029-10", materialId: stainless));
+        Assert.Equal("316", (await client.GetOrder(created.Id)).MaterialCode);
+
+        await client.PutAsJsonAsync($"/api/orders/{created.Id}", OrdersTestSupport.OrderBody(fanTypeId, month: "2029-10", company: "PIECO"));
+        var kept = await client.GetOrder(created.Id);
+
+        Assert.Equal("316", kept.MaterialCode);
+        Assert.Equal("PIECO", kept.Company);
+    }
+
+    [Fact]
+    public async Task UpdateOrder_RejectsUnknownMaterial()
+    {
+        var fanTypeId = await client.GetFanTypeId("WP");
+        var created = await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2029-11"));
+
+        var response = await client.PutAsJsonAsync($"/api/orders/{created.Id}", OrdersTestSupport.OrderBody(fanTypeId, month: "2029-11", materialId: 9999));
+
+        await OrdersTestSupport.AssertValidationError(response, "materialId");
+    }
+
+    [Fact]
     public async Task UpdateOrder_ReturnsNotFoundForUnknownIdAndValidationErrorForInvalidBody()
     {
         var fanTypeId = await client.GetFanTypeId("WP");

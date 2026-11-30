@@ -1,6 +1,8 @@
-using Backend.Data;
+﻿using Backend.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Backend.Tests;
 
@@ -14,7 +16,7 @@ public class DictionarySeedMigrationTests
 
         await db.Database.MigrateAsync();
 
-        Assert.Equal((3, 26, 38, 8), await CountRecords(db));
+        Assert.Equal((4, 26, 38, 8), await CountRecords(db));
     }
 
     [Fact]
@@ -26,7 +28,7 @@ public class DictionarySeedMigrationTests
         await db.Database.MigrateAsync();
         await db.Database.MigrateAsync();
 
-        Assert.Equal((3, 26, 38, 8), await CountRecords(db));
+        Assert.Equal((4, 26, 38, 8), await CountRecords(db));
     }
 
     [Fact]
@@ -60,6 +62,52 @@ public class DictionarySeedMigrationTests
 
         Assert.Equal(7, groups.Count);
         Assert.All(groups, group => Assert.Equal(2, group.Count));
+    }
+
+    [Fact]
+    public async Task Migrate_SeedsMaterialsWithBlackSteelAsDefault()
+    {
+        await using var connection = await OpenConnection();
+        await using var db = CreateContext(connection);
+
+        await db.Database.MigrateAsync();
+
+        var materials = await db.Materials.OrderBy(x => x.DisplayOrder).ToListAsync();
+        Assert.Equal(["CZ", "304", "316"], materials.Select(x => x.Code));
+        Assert.Equal("CZ", Assert.Single(materials, x => x.IsDefault).Code);
+    }
+
+    [Fact]
+    public async Task Migrate_AddsTransportFanWithoutDefaultPartsAndRenamesFanTypes()
+    {
+        await using var connection = await OpenConnection();
+        await using var db = CreateContext(connection);
+
+        await db.Database.MigrateAsync();
+
+        var fanTypes = await db.FanTypes.OrderBy(x => x.DisplayOrder).ToListAsync();
+        Assert.Equal(["WP", "WPM", "WT", "USLUGA"], fanTypes.Select(x => x.Code));
+        Assert.Equal("Wentylator promieniowy", fanTypes[0].Name);
+        Assert.Equal("Wentylator promieniowy modułowy do zabudowy", fanTypes[1].Name);
+        var transport = fanTypes.Single(x => x.Code == "WT");
+        Assert.False(await db.FanTypeParts.AnyAsync(x => x.FanTypeId == transport.Id));
+    }
+
+    [Fact]
+    public async Task Migrate_AssignsBlackSteelToOrdersCreatedBeforeMaterialsExisted()
+    {
+        await using var connection = await OpenConnection();
+        await using var db = CreateContext(connection);
+        await db.GetService<IMigrator>().MigrateAsync("20261130174831_AddOrders");
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO Orders (OrderNumber, ModelOrService, FanTypeId, Company, Quantity, Deadline, IsUrgent, ProductionMonth, IsArchived, CreatedAt) " +
+            "VALUES (1, 'WP256/401RD90', 1, 'BECZ', 1, '2026-12-15', 0, '2026-11', 0, '2026-11-01T10:00:00+00:00')");
+
+        await db.Database.MigrateAsync();
+
+        var order = await db.Orders.Include(x => x.Material).SingleAsync();
+        Assert.Equal("CZ", order.Material.Code);
+        Assert.Equal("BECZ", order.Company);
     }
 
     private static async Task<SqliteConnection> OpenConnection()

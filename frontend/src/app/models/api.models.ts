@@ -33,11 +33,20 @@ export interface ProductionStageDto {
   readonly displayOrder: number;
 }
 
+export interface MaterialDto {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+  readonly displayOrder: number;
+  readonly isDefault: boolean;
+}
+
 export interface DictionaryDto {
   readonly fanTypes: readonly FanTypeDto[];
   readonly cuttingParts: readonly CuttingPartDto[];
   readonly fanTypeParts: readonly FanTypePartDto[];
   readonly productionStages: readonly ProductionStageDto[];
+  readonly materials: readonly MaterialDto[];
 }
 
 export interface OrderStageDto {
@@ -64,6 +73,9 @@ export interface OrderDto {
   readonly modelOrService: string;
   readonly fanTypeId: number;
   readonly fanTypeCode: string;
+  readonly materialId: number;
+  readonly materialCode: string;
+  readonly materialName: string;
   readonly company: string;
   readonly quantity: number;
   readonly deadline: string;
@@ -81,6 +93,7 @@ export interface OrderRequest {
   readonly orderNumber: number | null;
   readonly modelOrService: string;
   readonly fanTypeId: number;
+  readonly materialId: number;
   readonly company: string;
   readonly quantity: number;
   readonly deadline: string;

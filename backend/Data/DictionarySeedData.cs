@@ -2,11 +2,19 @@ namespace Backend.Data;
 
 public static class DictionarySeedData
 {
-    private static readonly (string Code, string Name)[] FanTypeSource =
+    private static readonly (int Id, string Code, string Name, int DisplayOrder)[] FanTypeSource =
     [
-        ("WP", "Wentylator standardowy (jednostronny)"),
-        ("WPM", "Wentylator dwustronny (wariant WPM)"),
-        ("USLUGA", "Usługa"),
+        (1, "WP", "Wentylator promieniowy", 1),
+        (2, "WPM", "Wentylator promieniowy modułowy do zabudowy", 2),
+        (4, "WT", "Wentylator transportowy", 3),
+        (3, "USLUGA", "Usługa", 4),
+    ];
+
+    private static readonly (string Code, string Name, bool IsDefault)[] MaterialSource =
+    [
+        ("CZ", "Stal czarna", true),
+        ("304", "Stal nierdzewna 304", false),
+        ("316", "Stal kwasoodporna 316", false),
     ];
 
     private static readonly (string Code, string Name, bool IsCnc, string? ColumnGroup)[] CuttingPartSource =
@@ -59,7 +67,10 @@ public static class DictionarySeedData
         CuttingPartSource.Select((x, i) => (x.Code, Id: i + 1)).ToDictionary(x => x.Code, x => x.Id);
 
     public static FanType[] FanTypes { get; } =
-        [.. FanTypeSource.Select((x, i) => new FanType { Id = i + 1, Code = x.Code, Name = x.Name, DisplayOrder = i + 1 })];
+        [.. FanTypeSource.Select(x => new FanType { Id = x.Id, Code = x.Code, Name = x.Name, DisplayOrder = x.DisplayOrder })];
+
+    public static Material[] Materials { get; } =
+        [.. MaterialSource.Select((x, i) => new Material { Id = i + 1, Code = x.Code, Name = x.Name, DisplayOrder = i + 1, IsDefault = x.IsDefault })];
 
     public static CuttingPart[] CuttingParts { get; } =
         [.. CuttingPartSource.Select((x, i) => new CuttingPart { Id = i + 1, Code = x.Code, Name = x.Name, IsCnc = x.IsCnc, DisplayOrder = i + 1, ColumnGroup = x.ColumnGroup })];

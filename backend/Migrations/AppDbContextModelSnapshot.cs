@@ -307,20 +307,27 @@ namespace Backend.Migrations
                             Id = 1,
                             Code = "WP",
                             DisplayOrder = 1,
-                            Name = "Wentylator standardowy (jednostronny)"
+                            Name = "Wentylator promieniowy"
                         },
                         new
                         {
                             Id = 2,
                             Code = "WPM",
                             DisplayOrder = 2,
-                            Name = "Wentylator dwustronny (wariant WPM)"
+                            Name = "Wentylator promieniowy modułowy do zabudowy"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Code = "WT",
+                            DisplayOrder = 3,
+                            Name = "Wentylator transportowy"
                         },
                         new
                         {
                             Id = 3,
                             Code = "USLUGA",
-                            DisplayOrder = 3,
+                            DisplayOrder = 4,
                             Name = "Usługa"
                         });
                 });
@@ -573,6 +580,62 @@ namespace Backend.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Backend.Data.Material", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Materials");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Code = "CZ",
+                            DisplayOrder = 1,
+                            IsDefault = true,
+                            Name = "Stal czarna"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Code = "304",
+                            DisplayOrder = 2,
+                            IsDefault = false,
+                            Name = "Stal nierdzewna 304"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Code = "316",
+                            DisplayOrder = 3,
+                            IsDefault = false,
+                            Name = "Stal kwasoodporna 316"
+                        });
+                });
+
             modelBuilder.Entity("Backend.Data.Order", b =>
                 {
                     b.Property<int>("Id")
@@ -597,6 +660,9 @@ namespace Backend.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsUrgent")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MaterialId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("ModelOrService")
@@ -626,6 +692,8 @@ namespace Backend.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("FanTypeId");
+
+                    b.HasIndex("MaterialId");
 
                     b.HasIndex("ProductionMonth", "OrderNumber");
 
@@ -798,7 +866,15 @@ namespace Backend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Backend.Data.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("FanType");
+
+                    b.Navigation("Material");
                 });
 
             modelBuilder.Entity("Backend.Data.OrderCuttingPart", b =>

@@ -15,6 +15,8 @@ public class Order
     public required string ModelOrService { get; set; }
     public int FanTypeId { get; set; }
     public FanType FanType { get; set; } = null!;
+    public int MaterialId { get; set; }
+    public Material Material { get; set; } = null!;
     public required string Company { get; set; }
     public int Quantity { get; set; }
     public DateOnly Deadline { get; set; }

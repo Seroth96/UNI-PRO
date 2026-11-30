@@ -8,6 +8,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CuttingPart> CuttingParts => Set<CuttingPart>();
     public DbSet<FanTypePart> FanTypeParts => Set<FanTypePart>();
     public DbSet<ProductionStage> ProductionStages => Set<ProductionStage>();
+    public DbSet<Material> Materials => Set<Material>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderStage> OrderStages => Set<OrderStage>();
     public DbSet<OrderCuttingPart> OrderCuttingParts => Set<OrderCuttingPart>();
@@ -47,8 +48,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasData(DictionarySeedData.ProductionStages);
         });
 
+        modelBuilder.Entity<Material>(entity =>
+        {
+            entity.HasIndex(x => x.Code).IsUnique();
+            entity.Property(x => x.Code).HasMaxLength(32);
+            entity.Property(x => x.Name).HasMaxLength(128);
+            entity.HasData(DictionarySeedData.Materials);
+        });
+
         modelBuilder.Entity<Order>(entity =>
         {
+            entity.HasOne(x => x.Material).WithMany().HasForeignKey(x => x.MaterialId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(x => x.ModelOrService).HasMaxLength(200);
             entity.Property(x => x.Company).HasMaxLength(100);
             entity.Property(x => x.MotorNote).HasMaxLength(100);

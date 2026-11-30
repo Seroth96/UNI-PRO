@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { FanTypeDto, OrderDto, OrderRequest, ValidationProblem } from '../../models/api.models';
+import { FanTypeDto, MaterialDto, OrderDto, OrderRequest, ValidationProblem } from '../../models/api.models';
 import { OrdersService } from '../../services/orders.service';
 
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -23,6 +23,7 @@ export class OrderFormModal implements OnInit {
 
   readonly order = input<OrderDto | null>(null);
   readonly fanTypes = input.required<readonly FanTypeDto[]>();
+  readonly materials = input.required<readonly MaterialDto[]>();
   readonly defaultMonth = input.required<string>();
   readonly saved = output<OrderDto>();
   readonly closed = output<void>();
@@ -31,6 +32,7 @@ export class OrderFormModal implements OnInit {
     orderNumber: new FormControl<number | null>(null, [Validators.min(1)]),
     modelOrService: textControl([notBlank]),
     fanTypeId: new FormControl<number | null>(null, [Validators.required]),
+    materialId: new FormControl<number | null>(null, [Validators.required]),
     company: textControl([notBlank]),
     quantity: new FormControl<number | null>(1, [Validators.required, Validators.min(1)]),
     deadline: textControl([notBlank]),
@@ -51,11 +53,16 @@ export class OrderFormModal implements OnInit {
     const order = this.order();
     this.form.reset(
       order === null
-        ? { productionMonth: this.defaultMonth(), quantity: 1 }
+        ? {
+            productionMonth: this.defaultMonth(),
+            quantity: 1,
+            materialId: this.materials().find((material) => material.isDefault)?.id ?? null,
+          }
         : {
             orderNumber: order.orderNumber,
             modelOrService: order.modelOrService,
             fanTypeId: order.fanTypeId,
+            materialId: order.materialId,
             company: order.company,
             quantity: order.quantity,
             deadline: order.deadline,
@@ -132,7 +139,7 @@ export class OrderFormModal implements OnInit {
 
   private toRequest(): OrderRequest | null {
     const value = this.form.getRawValue();
-    if (value.fanTypeId === null || value.quantity === null) {
+    if (value.fanTypeId === null || value.materialId === null || value.quantity === null) {
       return null;
     }
 
@@ -140,6 +147,7 @@ export class OrderFormModal implements OnInit {
       orderNumber: value.orderNumber,
       modelOrService: value.modelOrService.trim(),
       fanTypeId: value.fanTypeId,
+      materialId: value.materialId,
       company: value.company.trim(),
       quantity: value.quantity,
       deadline: value.deadline,

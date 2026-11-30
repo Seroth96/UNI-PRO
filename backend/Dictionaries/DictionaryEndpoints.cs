@@ -14,7 +14,8 @@ public static class DictionaryEndpoints
                 await GetFanTypes(db, ct),
                 await GetCuttingParts(db, null, ct),
                 await GetFanTypeParts(db, ct),
-                await GetProductionStages(db, ct)));
+                await GetProductionStages(db, ct),
+                await GetMaterials(db, ct)));
 
         group.MapGet("/fan-types", async (AppDbContext db, CancellationToken ct) => await GetFanTypes(db, ct));
 
@@ -22,7 +23,15 @@ public static class DictionaryEndpoints
             await GetCuttingParts(db, fanTypeCode?.Trim().ToUpperInvariant(), ct));
 
         group.MapGet("/production-stages", async (AppDbContext db, CancellationToken ct) => await GetProductionStages(db, ct));
+
+        group.MapGet("/materials", async (AppDbContext db, CancellationToken ct) => await GetMaterials(db, ct));
     }
+
+    private static async Task<List<MaterialDto>> GetMaterials(AppDbContext db, CancellationToken ct) =>
+        await db.Materials
+            .OrderBy(x => x.DisplayOrder)
+            .Select(x => new MaterialDto(x.Id, x.Code, x.Name, x.DisplayOrder, x.IsDefault))
+            .ToListAsync(ct);
 
     private static async Task<List<FanTypeDto>> GetFanTypes(AppDbContext db, CancellationToken ct) =>
         await db.FanTypes

@@ -6,8 +6,9 @@
 Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w bazie danych (nie hardcodować kolumn na sztywno w kodzie):
 
 1. **Słownik typów wentylatorów / zleceń (`FanType`):**
-   - `WP` – wentylator standardowy (jednostronny)
-   - `WPM` – wentylator dwustronny / wariant WPM
+   - `WP` – wentylator promieniowy
+   - `WPM` – wentylator promieniowy modułowy do zabudowy
+   - `WT` – wentylator transportowy (domyślnie bez listy detali CNC, tak jak `USLUGA`; lista części zostanie uzupełniona później)
    - `USLUGA` – usługa (np. wyważanie, remont, wirnik wg wzoru – domyślnie bez pełnej listy detali CNC, z możliwością ręcznego włączenia potrzebnych pozycji)
    - Możliwość dodawania/edycji kolejnych typów w przyszłości.
 
@@ -48,7 +49,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
      - **Wspólne (dla `WP` i `WPM`):** `Ł`, `TW`, `TN`, `Pai`, `Kszt`, `Rw`, `Pt`, `KU`, `Tul`, `Re`, `U`, `WS`.
      - **Tylko dla `WP`:** `S`, `BN`, `BW`, `Ti`, `Pn`, `Pb`, `KW`.
      - **Tylko dla `WPM`:** `TW2`, `PNK`, `PBK`, `Pan`, `PNS`, `PBS`, `PW`.
-     - **Dla `USLUGA`:** brak domyślnych części (wszystkie startowo `NotApplicable`, z możliwością ręcznego odblokowania pojedynczych detali).
+     - **Dla `USLUGA` i `WT`:** brak domyślnych części (wszystkie startowo `NotApplicable`, z możliwością ręcznego odblokowania pojedynczych detali).
 
 4. **Słownik etapów głównych produkcji (`ProductionStage`):**
    - `W` – Wycinanie / kompletacja detali CNC
@@ -59,6 +60,12 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
    - `Sil` – Silnik gotowy
    - `M` – Montaż końcowy z silnikiem i sprawdzenie
    - `GOT` – Gotowe (zakończone / gotowe do wysyłki)
+
+5. **Słownik materiałów (`Material`):** pola `Id`, `Code`, `Name`, `DisplayOrder`, `IsDefault`.
+   - `CZ` – Stal czarna (domyślny)
+   - `304` – Stal nierdzewna 304
+   - `316` – Stal kwasoodporna 316 (tzw. kwasówka)
+   - Materiał wybiera się na zamówieniu. Możliwość dodawania kolejnych materiałów w przyszłości.
 
 ### RF-2. Wspólny model statusu dla etapów i części CNC
 - Każdy etap główny oraz każda część CNC w ramach zamówienia ma **4-stanowy enum (`TaskStatus`)**:
@@ -71,9 +78,10 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 ### RF-3. Moduł: Lista zamówień
 - Tworzenie, edycja, archiwizacja i usuwanie zamówień.
 - Pola zamówienia:
-  - `OrderNumber` / `LP` (numer porządkowy w miesiącu)
+  - `OrderNumber` / `LP` (liczba porządkowa, zwykły numerek zamówienia w miesiącu produkcji: `1` to pierwsze zamówienie miesiąca; nadawana automatycznie jako kolejny numer, z możliwością podania ręcznie)
   - `ModelOrService` (np. `WP256/401RD90`, `ExIIc3GT3IIAWPM280/420AUTLG`, `Wyważanie wirnika`)
-  - `FanTypeId` (wybór ze słownika: `WP`, `WPM`, `USLUGA`)
+  - `FanTypeId` (wybór ze słownika: `WP`, `WPM`, `WT`, `USLUGA`)
+  - `MaterialId` (wybór ze słownika materiałów: stal czarna, 304, 316; domyślnie stal czarna)
   - `Company` (skrót/nazwa firmy, np. `BECZ`, `PIECO`, `EMSIL`)
   - `Quantity` (`#` – liczba sztuk, int >= 1)
   - `Deadline` (termin realizacji – data)
@@ -82,6 +90,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
   - `Notes` (opcjonalne uwagi ogólne)
   - `ProductionMonth` (rok + miesiąc, np. `2026-11`, do grupowania miesięcznego)
 - Filtrowanie po miesiącu, firmie, typie wentylatora, wyszukiwarka tekstowa oraz filtr „Ukryj gotowe (`GOT = Done`)”.
+- Sortowanie listy: po miesiącu produkcji i `LP`. Planowane w kolejnym etapie (jeszcze nie zrealizowane): sortowanie według terminów, m.in. dla zamówień, które przechodzą na następny miesiąc.
 
 ### RF-4. Moduł: Zbiorcza tabela produkcji (etapy główne)
 - Widok tabelaryczny odpowiadający papierowej „Zbiorczej tabeli produkcji”:
@@ -89,6 +98,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 - **Szybka edycja jednym kliknięciem:** Kliknięcie w komórkę etapu przełącza status cyklicznie (`Todo` -> `InProgress` -> `Done` -> `NotApplicable` -> `Todo`) i natychmiast zapisuje zmianę przez API (optimistic UI lub lekki PATCH).
 - **Tooltip:** Najechanie na skrót w nagłówku kolumny wyświetla pełną nazwę etapu ze słownika.
 - Wyróżnienie wizualne wierszy z `IsUrgent = true` lub przekroczonym terminem (gdy `GOT != Done`).
+- Materiał jest pokazany jako mały znaczek przy modelu (`304`, `316`), z pełną nazwą w tooltipie. Dla stali czarnej (domyślnej) znaczka nie ma.
 
 ### RF-5. Moduł: Tabela detali CNC (wycinanie)
 - Widok tabelaryczny generowany dynamicznie na podstawie słowników `CuttingPart` i `FanTypePart`.

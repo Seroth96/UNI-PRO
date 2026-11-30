@@ -169,9 +169,9 @@ button.link.danger {
   z-index: 3;
 }
 
-.fan-type {
+.fan-type,
+.material {
   display: inline-block;
-  min-width: 2.2rem;
   margin-right: 0.35rem;
   padding: 0 0.3rem;
   border-radius: 3px;
@@ -180,6 +180,16 @@ button.link.danger {
   font-size: 0.75rem;
   font-weight: 700;
   text-align: center;
+}
+
+.fan-type {
+  min-width: 2.2rem;
+}
+
+.material {
+  background: #fff3cd;
+  color: #7a5b00;
+  cursor: help;
 }
 
 .motor-note {
@@ -281,7 +291,8 @@ button.link.danger {
     print-color-adjust: exact;
   }
 
-  .fan-type {
+  .fan-type,
+  .material {
     background: none;
     color: #000;
   }
