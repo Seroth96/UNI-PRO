@@ -1,0 +1,75 @@
+<div class="admin-toolbar">
+  <button type="button" class="primary" [disabled]="editing() !== null" (click)="startAdd()">+ Dodaj typ</button>
+</div>
+
+@if (error(); as message) {
+  <p class="error-banner" role="alert">{{ message }}</p>
+}
+
+<table class="admin-table">
+  <thead>
+    <tr>
+      <th>Kod</th>
+      <th>Nazwa</th>
+      <th>Kolejność</th>
+      <th class="actions">Akcje</th>
+    </tr>
+  </thead>
+  <tbody>
+    @if (editing() === 'new') {
+      <ng-container [ngTemplateOutlet]="editRow" />
+    }
+    @for (row of rows(); track row.id) {
+      @if (editing() === row.id) {
+        <ng-container [ngTemplateOutlet]="editRow" />
+      } @else {
+        <tr>
+          <td><b>{{ row.code }}</b></td>
+          <td>{{ row.name }}</td>
+          <td>{{ row.displayOrder }}</td>
+          <td class="actions">
+            <button type="button" class="link" [disabled]="editing() !== null" (click)="startEdit(row)">Edytuj</button>
+            <button type="button" class="link danger" [disabled]="editing() !== null" (click)="askDelete(row)">Usuń</button>
+          </td>
+        </tr>
+      }
+    }
+  </tbody>
+</table>
+
+<ng-template #editRow>
+  <tr class="editing" [formGroup]="form" (keydown.enter)="save()">
+    <td>
+      <input type="text" formControlName="code" aria-label="Kod" />
+      @if (fieldError('code'); as message) {
+        <span class="field-error">{{ message }}</span>
+      }
+    </td>
+    <td>
+      <input type="text" formControlName="name" aria-label="Nazwa" />
+      @if (fieldError('name'); as message) {
+        <span class="field-error">{{ message }}</span>
+      }
+    </td>
+    <td>
+      <input type="number" min="0" formControlName="displayOrder" aria-label="Kolejność" />
+      @if (fieldError('displayOrder'); as message) {
+        <span class="field-error">{{ message }}</span>
+      }
+    </td>
+    <td class="actions">
+      <button type="button" class="primary" [disabled]="saving()" (click)="save()">Zapisz</button>
+      <button type="button" class="secondary" (click)="cancel()">Anuluj</button>
+    </td>
+  </tr>
+</ng-template>
+
+@if (toDelete(); as row) {
+  <app-confirm-dialog
+    title="Usunąć typ wentylatora?"
+    [message]="'Typ ' + row.code + ' (' + row.name + ') zostanie usunięty razem z przypisanymi do niego częściami.'"
+    [busy]="deleting()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+}

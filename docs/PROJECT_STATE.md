@@ -31,6 +31,10 @@ docker-compose.yml             serwis unipro, port 8080, wolumen ./data
 | GET | `/api/dictionaries/materials` | materiały (`CZ` stal czarna, domyślny, `304`, `316`) |
 | GET | `/api/dictionaries/cutting-parts` | części CNC; opcjonalnie `?fanTypeCode=WP` zwraca części przypisane do typu (kod bez rozróżniania wielkości liter; `WT`, `USLUGA` i nieznany kod zwracają `[]`) |
 | GET | `/api/dictionaries/production-stages` | etapy główne produkcji |
+| POST / PUT / DELETE | `/api/dictionaries/fan-types[/{id}]` | `{ code, name, displayOrder }`; kod zapisywany wielkimi literami i unikalny (409); usunięcie zablokowane (409), gdy istnieją zamówienia tego typu; usunięcie kasuje domyślne przypisania części |
+| POST / PUT / DELETE | `/api/dictionaries/cutting-parts[/{id}]` | `{ code, name, isCnc, displayOrder, columnGroup }`; kod unikalny (409); nowa część dostaje wiersze `NotApplicable` w istniejących zamówieniach; usunięcie zablokowane (409), gdy część ma w zamówieniach status inny niż `NotApplicable` (wiersze `NotApplicable` są usuwane razem z częścią) |
+| POST / PUT / DELETE | `/api/dictionaries/materials[/{id}]` | `{ code, name, displayOrder, isDefault }`; kod unikalny (409); ustawienie `isDefault` zdejmuje flagę z poprzedniego domyślnego, zdjęcie flagi z jedynego domyślnego daje 400; usunięcie domyślnego lub używanego materiału daje 409 |
+| PUT | `/api/dictionaries/fan-types/{fanTypeId}/parts` | body `{ "cuttingPartIds": [1, 2] }` zastępuje domyślne przypisania części dla typu; nie zmienia istniejących zamówień; nieznany `id` daje 400, brak typu 404 |
 | GET | `/api/orders` | lista zamówień z `stages` i `cuttingParts`, sortowana po `productionMonth`, `orderNumber`; filtry query: `month` (`RRRR-MM`), `company` (zawiera, bez rozróżniania wielkości liter), `fanTypeCode`, `search` (`modelOrService`, `company`, `motorNote`, `notes`), `hideDone` (ukrywa zamówienia z `GOT = Done`), `includeArchived` (domyślnie `false`), `includeCarryOver` (domyślnie `false`; z `month` dodaje zamówienia z wcześniejszych miesięcy, których `GOT` nie jest `Done` albo zostało oznaczone jako gotowe dopiero od początku wybranego miesiąca; interfejs zawsze wysyła `true`) |
 | GET | `/api/orders/{id}` | szczegóły zamówienia ze `stages` i `cuttingParts`, 404 gdy brak |
 | POST | `/api/orders` | tworzy zamówienie i generuje etapy oraz części CNC, zwraca 201 z `Location`; 400 przy błędach walidacji |
@@ -75,7 +79,8 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 | `/` | przekierowanie na `/produkcja` |
 | `/produkcja` | Zbiorcza tabela produkcji (`pages/production-table`) |
 | `/cnc` | Tabela detali CNC (`pages/cnc-table`, legenda stale widoczna w `pages/cnc-legend`) |
-| `/slowniki`, `/obecnosc` | placeholder „W przygotowaniu” (`pages/placeholder-page.ts`) |
+| `/slowniki` | Panel słowników (`pages/dictionaries-admin`), pięć zakładek: **Przypisania** (typ → części CNC jako checkboxy, licznik „Wybrano X z Y”, „Zapisz przypisania”; dotyczy nowych zamówień, istniejące się nie zmieniają), **Części CNC**, **Typy wentylatorów**, **Materiały** (dodawanie, edycja w wierszu, usuwanie z potwierdzeniem; błędy 400/409 z serwera pokazywane po polsku) oraz **Etapy produkcji** (tylko odczyt). Po każdym udanym zapisie `DictionariesService.reload()` odświeża współdzielony cache słowników (`current`), więc pozostałe widoki widzą zmiany po wejściu na nie |
+| `/obecnosc` | placeholder „W przygotowaniu” (`pages/placeholder-page.ts`) |
 
 **Layout (`app.ts`):** górny pasek `#1B2A8F` z logo UNI-PRO (`frontend/public/logo.png`, serwowane jako `/logo.png`), zakładki `Produkcja`, `Detale CNC`, `Słowniki`, `Obecność` i kropka statusu API (`/api/health`, odświeżana co 30 s: zielona, żółta gdy baza niedostępna, czerwona gdy API nie odpowiada, tooltip z opisem).
 
@@ -123,14 +128,14 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 | Zamówienia: model, CRUD, generowanie etapów i części (RF-2, RF-3; API) | gotowe |
 | Zbiorcza tabela produkcji, lista i formularz zamówień w UI, layout z nawigacją (RF-3, RF-4, RNF-2) | gotowe |
 | Tabela detali CNC z legendą i drukiem (RF-5, RNF-2) | gotowe |
-| Panel słowników w UI i edycja słowników przez API (RF-6) | planowane |
+| Panel słowników w UI i edycja słowników przez API (RF-6) | gotowe |
 | Lista obecności (RF-7) | planowane |
 | Materiał zamówienia (stal czarna, 304, 316) i typ `WT` wentylator transportowy (RF-1, RF-3) | gotowe |
 | Stylowanie marki, sticky, druk (RNF-2) | planowane, realizowane wraz z widokami |
 
 ## Pomysły na później (poza obecnym planem)
 - Sortowanie listy zamówień według terminów, m.in. dla zamówień przechodzących na następny miesiąc (obecnie: miesiąc produkcji, potem `LP`).
-- Lista części CNC dla wentylatorów transportowych `WT` (obecnie brak, wszystkie części startują jako `NotApplicable`).
+- Lista części CNC dla wentylatorów transportowych `WT`: do ustawienia przez użytkownika w `/slowniki` → Przypisania (domyślnie brak, wszystkie części startują jako `NotApplicable`).
 - Filtr zamówień po materiale.
 
 ## Plan podziału prac (małe, niezależne PR-y, wg `docs/REQUIREMENTS.md`)
@@ -138,5 +143,5 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 2. (gotowe) Zamówienia: encja i CRUD, enum `ProductionTaskStatus`, automatyczne generowanie etapów i części CNC z `FanTypePart`, testy (RF-2, RF-3). UI listy zamówień (formularz, filtry) jest częścią kolejnych kroków z widokami.
 3. (gotowe) Zbiorcza tabela produkcji: widok, cykliczne przełączanie statusu przez PATCH, tooltipy, wyróżnienie pilnych, modal zamówienia, druk (RF-3, RF-4, RNF-2).
 4. (gotowe) Tabela detali CNC: widok generowany ze słowników, filtr WP/WPM/Wszystkie (z uwzględnieniem typu `WT`), legenda (RF-5, RNF-2).
-5. Panel słowników w UI (RF-6).
+5. (gotowe) Panel słowników w UI i edycja słowników przez API (RF-6).
 6. Lista obecności: pracownicy, widok miesięczny, statusy dnia, podsumowanie (RF-7).

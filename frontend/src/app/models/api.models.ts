@@ -114,7 +114,29 @@ export interface OrderFilters {
   readonly includeCarryOver: boolean;
 }
 
+export interface FanTypeRequest {
+  readonly code: string;
+  readonly name: string;
+  readonly displayOrder: number;
+}
+
+export interface CuttingPartRequest {
+  readonly code: string;
+  readonly name: string;
+  readonly isCnc: boolean;
+  readonly displayOrder: number;
+  readonly columnGroup: string | null;
+}
+
+export interface MaterialRequest {
+  readonly code: string;
+  readonly name: string;
+  readonly displayOrder: number;
+  readonly isDefault: boolean;
+}
+
 export interface ValidationProblem {
   readonly title?: string;
+  readonly detail?: string;
   readonly errors?: Readonly<Record<string, readonly string[]>>;
 }

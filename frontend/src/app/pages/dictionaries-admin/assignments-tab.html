@@ -1,0 +1,37 @@
+<p class="admin-note">
+  Zaznacz części CNC, które mają być wymagane domyślnie w nowych zamówieniach danego typu. Zmiana nie wpływa na istniejące zamówienia.
+</p>
+
+@if (fanTypes().length === 0) {
+  <p class="admin-note">Brak typów wentylatorów.</p>
+} @else {
+  <div class="admin-toolbar">
+    <label for="assignment-fan-type"><b>Typ wentylatora</b></label>
+    <select #typeSelect id="assignment-fan-type" [value]="fanTypeId()" (change)="selectFanType(typeSelect.value)">
+      @for (type of fanTypes(); track type.id) {
+        <option [value]="type.id" [selected]="type.id === fanTypeId()">{{ type.code }} – {{ type.name }}</option>
+      }
+    </select>
+    <span class="admin-note counter">Wybrano {{ selectedCount() }} z {{ cncParts().length }}</span>
+  </div>
+
+  @if (error(); as message) {
+    <p class="error-banner" role="alert">{{ message }}</p>
+  }
+  @if (success(); as message) {
+    <p class="success-banner" role="status">{{ message }}</p>
+  }
+
+  <div class="assignment-grid">
+    @for (part of cncParts(); track part.id) {
+      <label class="assignment-item">
+        <input #box type="checkbox" [checked]="selected().has(part.id)" (change)="toggle(part.id, box.checked)" />
+        <b>{{ part.code }}</b> {{ part.name }}
+      </label>
+    }
+  </div>
+
+  <div class="admin-toolbar">
+    <button type="button" class="primary" [disabled]="!dirty() || saving()" (click)="save()">Zapisz przypisania</button>
+  </div>
+}

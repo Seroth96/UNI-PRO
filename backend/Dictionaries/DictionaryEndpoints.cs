@@ -25,6 +25,8 @@ public static class DictionaryEndpoints
         group.MapGet("/production-stages", async (AppDbContext db, CancellationToken ct) => await GetProductionStages(db, ct));
 
         group.MapGet("/materials", async (AppDbContext db, CancellationToken ct) => await GetMaterials(db, ct));
+
+        group.MapDictionaryEditEndpoints();
     }
 
     private static async Task<List<MaterialDto>> GetMaterials(AppDbContext db, CancellationToken ct) =>
