@@ -8,7 +8,7 @@ public enum ProductionTaskStatus
     NotApplicable,
 }
 
-public class Order
+public class Order : ISoftDeletable
 {
     public int Id { get; set; }
     public int OrderNumber { get; set; }
@@ -26,6 +26,7 @@ public class Order
     public required string ProductionMonth { get; set; }
     public bool IsArchived { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    public DateTime? RemovedAt { get; set; }
     public List<OrderStage> Stages { get; set; } = [];
     public List<OrderCuttingPart> CuttingParts { get; set; } = [];
 }

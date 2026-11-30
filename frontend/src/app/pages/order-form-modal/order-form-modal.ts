@@ -4,6 +4,12 @@ import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, Validatio
 import { FanTypeDto, MaterialDto, OrderDto, OrderRequest, ValidationProblem } from '../../models/api.models';
 import { OrdersService } from '../../services/orders.service';
 
+interface SelectOption {
+  readonly id: number;
+  readonly label: string;
+  readonly removed: boolean;
+}
+
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const notBlank = (control: AbstractControl<string>): ValidationErrors | null =>
@@ -44,6 +50,22 @@ export class OrderFormModal implements OnInit {
   });
 
   protected readonly isEdit = computed(() => this.order() !== null);
+
+  protected readonly fanTypeOptions = computed<readonly SelectOption[]>(() => {
+    const options = this.fanTypes().map((fanType) => ({ id: fanType.id, label: `${fanType.code} – ${fanType.name}`, removed: false }));
+    const order = this.order();
+    return order?.fanTypeRemoved
+      ? [{ id: order.fanTypeId, label: `${order.fanTypeCode} (usunięty)`, removed: true }, ...options]
+      : options;
+  });
+
+  protected readonly materialOptions = computed<readonly SelectOption[]>(() => {
+    const options = this.materials().map((material) => ({ id: material.id, label: material.name, removed: false }));
+    const order = this.order();
+    return order?.materialRemoved
+      ? [{ id: order.materialId, label: `${order.materialName} (usunięty)`, removed: true }, ...options]
+      : options;
+  });
   protected readonly submitting = signal(false);
   protected readonly submitted = signal(false);
   protected readonly serverErrors = signal<Readonly<Record<string, readonly string[]>>>({});

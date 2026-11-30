@@ -106,7 +106,7 @@ public static class OrderEndpoints
             ? request.OrderNumber.Value
             : (await db.Orders.Where(x => x.ProductionMonth == month).MaxAsync(x => (int?)x.OrderNumber, ct) ?? 0) + 1;
 
-        var materialId = request.MaterialId ?? await db.Materials.Where(x => x.IsDefault).Select(x => x.Id).FirstAsync(ct);
+        var materialId = request.MaterialId ?? await db.Materials.Active().Where(x => x.IsDefault).Select(x => x.Id).FirstAsync(ct);
         var defaultPartIds = await GetDefaultPartIds(db, request.FanTypeId, ct);
         var stageIds = await db.ProductionStages.Select(x => x.Id).ToListAsync(ct);
         var partIds = await db.CuttingParts.Select(x => x.Id).ToListAsync(ct);
@@ -139,13 +139,13 @@ public static class OrderEndpoints
 
     private static async Task<IResult> UpdateOrder(int id, OrderRequest request, AppDbContext db, CancellationToken ct)
     {
-        var order = await db.Orders.Include(x => x.CuttingParts).FirstOrDefaultAsync(x => x.Id == id, ct);
+        var order = await db.Orders.Active().Include(x => x.CuttingParts).ThenInclude(x => x.CuttingPart).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (order is null)
         {
             return Results.NotFound();
         }
 
-        var errors = await OrderValidator.ValidateAsync(db, request, ct);
+        var errors = await OrderValidator.ValidateAsync(db, request, ct, order);
         if (errors.Count > 0)
         {
             return Results.ValidationProblem(errors);
@@ -154,7 +154,7 @@ public static class OrderEndpoints
         if (order.FanTypeId != request.FanTypeId)
         {
             var defaultPartIds = await GetDefaultPartIds(db, request.FanTypeId, ct);
-            foreach (var part in order.CuttingParts.Where(x => x.Status is ProductionTaskStatus.Todo or ProductionTaskStatus.NotApplicable))
+            foreach (var part in order.CuttingParts.Where(x => !x.CuttingPart.IsRemoved() && x.Status is ProductionTaskStatus.Todo or ProductionTaskStatus.NotApplicable))
             {
                 part.Status = DefaultStatus(defaultPartIds, part.CuttingPartId);
             }
@@ -188,13 +188,13 @@ public static class OrderEndpoints
 
     private static async Task<IResult> DeleteOrder(int id, AppDbContext db, CancellationToken ct)
     {
-        var order = await db.Orders.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var order = await db.Orders.Active().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (order is null)
         {
             return Results.NotFound();
         }
 
-        db.Orders.Remove(order);
+        order.RemovedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }
@@ -208,7 +208,7 @@ public static class OrderEndpoints
 
         var stage = await db.OrderStages
             .Include(x => x.ProductionStage)
-            .FirstOrDefaultAsync(x => x.OrderId == id && x.ProductionStageId == stageId, ct);
+            .FirstOrDefaultAsync(x => x.OrderId == id && x.ProductionStageId == stageId && x.Order.RemovedAt == null, ct);
         if (stage is null)
         {
             return Results.NotFound();
@@ -230,7 +230,7 @@ public static class OrderEndpoints
 
         var part = await db.OrderCuttingParts
             .Include(x => x.CuttingPart)
-            .FirstOrDefaultAsync(x => x.OrderId == id && x.CuttingPartId == cuttingPartId, ct);
+            .FirstOrDefaultAsync(x => x.OrderId == id && x.CuttingPartId == cuttingPartId && x.Order.RemovedAt == null, ct);
         if (part is null)
         {
             return Results.NotFound();
@@ -243,6 +243,7 @@ public static class OrderEndpoints
 
     private static IQueryable<Order> OrdersWithDetails(AppDbContext db) =>
         db.Orders
+            .Active()
             .Include(x => x.FanType)
             .Include(x => x.Material)
             .Include(x => x.Stages).ThenInclude(x => x.ProductionStage)
@@ -251,7 +252,7 @@ public static class OrderEndpoints
 
     private static async Task<HashSet<int>> GetDefaultPartIds(AppDbContext db, int fanTypeId, CancellationToken ct) =>
         (await db.FanTypeParts
-            .Where(x => x.FanTypeId == fanTypeId && x.IsDefault)
+            .Where(x => x.FanTypeId == fanTypeId && x.IsDefault && x.CuttingPart.RemovedAt == null)
             .Select(x => x.CuttingPartId)
             .ToListAsync(ct))
         .ToHashSet();
@@ -278,9 +279,11 @@ public static class OrderEndpoints
         order.ModelOrService,
         order.FanTypeId,
         order.FanType.Code,
+        order.FanType.IsRemoved(),
         order.MaterialId,
         order.Material.Code,
         order.Material.Name,
+        order.Material.IsRemoved(),
         order.Company,
         order.Quantity,
         order.Deadline,
@@ -291,11 +294,14 @@ public static class OrderEndpoints
         order.IsArchived,
         order.CreatedAt,
         [.. order.Stages.OrderBy(x => x.ProductionStage.DisplayOrder).Select(ToStageDto)],
-        [.. order.CuttingParts.OrderBy(x => x.CuttingPart.DisplayOrder).Select(ToPartDto)]);
+        [.. order.CuttingParts
+            .Where(x => !x.CuttingPart.IsRemoved() || x.Status != ProductionTaskStatus.NotApplicable)
+            .OrderBy(x => x.CuttingPart.DisplayOrder)
+            .Select(ToPartDto)]);
 
     private static OrderStageDto ToStageDto(OrderStage stage) =>
         new(stage.ProductionStageId, stage.ProductionStage.Code, stage.ProductionStage.Name, stage.ProductionStage.DisplayOrder, stage.Status, stage.CompletedAt);
 
     private static OrderCuttingPartDto ToPartDto(OrderCuttingPart part) =>
-        new(part.CuttingPartId, part.CuttingPart.Code, part.CuttingPart.Name, part.CuttingPart.IsCnc, part.CuttingPart.DisplayOrder, part.CuttingPart.ColumnGroup, part.Status);
+        new(part.CuttingPartId, part.CuttingPart.Code, part.CuttingPart.Name, part.CuttingPart.IsCnc, part.CuttingPart.DisplayOrder, part.CuttingPart.ColumnGroup, part.Status, part.CuttingPart.IsRemoved());
 }

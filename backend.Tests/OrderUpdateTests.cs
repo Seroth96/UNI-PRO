@@ -163,20 +163,38 @@ public class OrderUpdateTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task DeleteOrder_RemovesOrderWithStagesAndPartsAndReturnsNotFoundAfterwards()
+    public async Task DeleteOrder_SoftDeletesAndHidesTheOrderEverywhereButKeepsItsRows()
     {
-        var order = await client.CreateOrder(OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: "2029-09"));
+        var fanTypeId = await client.GetFanTypeId("WP");
+        var order = await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2029-09"));
 
         var deleted = await client.DeleteAsync($"/api/orders/{order.Id}");
 
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/orders/{order.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/orders/{order.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"/api/orders/{order.Id}", OrdersTestSupport.OrderBody(fanTypeId, month: "2029-09"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SetStageStatus(order.Id, order.Stages[0].StageId, "Done")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SetPartStatus(order.Id, PartId(order, "Ł"), "Done")).StatusCode);
+        Assert.DoesNotContain(await client.GetOrders("?month=2029-09&includeArchived=true"), x => x.Id == order.Id);
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.False(await db.OrderStages.AnyAsync(x => x.OrderId == order.Id));
-        Assert.False(await db.OrderCuttingParts.AnyAsync(x => x.OrderId == order.Id));
+        Assert.NotNull((await db.Orders.SingleAsync(x => x.Id == order.Id)).RemovedAt);
+        Assert.True(await db.OrderStages.AnyAsync(x => x.OrderId == order.Id));
+        Assert.True(await db.OrderCuttingParts.AnyAsync(x => x.OrderId == order.Id));
+    }
+
+    [Fact]
+    public async Task DeleteOrder_DoesNotReuseTheOrderNumberOfARemovedOrder()
+    {
+        var fanTypeId = await client.GetFanTypeId("WP");
+        var first = await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2029-10"));
+        await client.DeleteAsync($"/api/orders/{first.Id}");
+
+        var second = await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2029-10"));
+
+        Assert.True(second.OrderNumber > first.OrderNumber);
     }
 
     private static int PartId(OrderDto order, string code) => order.CuttingParts.Single(x => x.Code == code).CuttingPartId;

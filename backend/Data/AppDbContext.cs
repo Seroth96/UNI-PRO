@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Backend.Data;
 
@@ -86,5 +87,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasOne(x => x.Order).WithMany(x => x.CuttingParts).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.CuttingPart).WithMany().HasForeignKey(x => x.CuttingPartId).OnDelete(DeleteBehavior.Restrict);
         });
+
+        var removedAtConverter = new ValueConverter<DateTime?, DateTime?>(
+            value => value,
+            value => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : value);
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes().Where(x => typeof(ISoftDeletable).IsAssignableFrom(x.ClrType)))
+        {
+            modelBuilder.Entity(entityType.ClrType).Property(nameof(ISoftDeletable.RemovedAt)).HasConversion(removedAtConverter);
+        }
     }
 }

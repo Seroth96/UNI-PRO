@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { DictionaryDto, MaterialDto, OrderDto, OrderFilters, ProductionTaskStatus } from '../../models/api.models';
+import { MaterialBadge, materialBadge } from '../../shared/material-badge';
+import { DictionaryDto, OrderDto, OrderFilters, ProductionTaskStatus } from '../../models/api.models';
 import { DictionariesService } from '../../services/dictionaries.service';
 import { OrdersService } from '../../services/orders.service';
 import { CncCell, buildCncColumns, pickCell } from '../../shared/cnc-columns';
@@ -14,7 +15,7 @@ import { CncLegend } from '../cnc-legend/cnc-legend';
 interface CncRow {
   readonly order: OrderDto;
   readonly alert: OrderAlert | null;
-  readonly material: MaterialDto | null;
+  readonly material: MaterialBadge | null;
   readonly carriedFrom: string | null;
   readonly cells: readonly (CncCell | null)[];
 }
@@ -47,7 +48,7 @@ export class CncTablePage {
   );
 
   protected readonly columns = computed(() =>
-    buildCncColumns(this.cuttingParts(), this.fanTypeParts(), this.filters.fanTypeCode()),
+    buildCncColumns(this.cuttingParts(), this.fanTypeParts(), this.filters.fanTypeCode(), this.orders()),
   );
 
   protected readonly rows = computed<readonly CncRow[]>(() => {
@@ -58,7 +59,7 @@ export class CncTablePage {
       order,
       alert: orderAlert(order, this.today),
       carriedFrom: isCarriedOver(order.productionMonth, selectedMonth) ? monthShort(order.productionMonth) : null,
-      material: materials.find((material) => material.id === order.materialId && !material.isDefault) ?? null,
+      material: materialBadge(order, materials),
       cells: columns.map((column) => pickCell(column, order)),
     }));
   });

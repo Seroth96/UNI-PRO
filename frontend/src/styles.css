@@ -63,6 +63,114 @@ button.danger-button {
   color: #fff;
 }
 
+.admin-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.admin-note {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.admin-table thead th {
+  background: var(--primary);
+  color: #fff;
+}
+
+.admin-table tr.editing td {
+  background: #fffbe0;
+}
+
+.admin-table input[type='text'],
+.admin-table input[type='number'] {
+  width: 100%;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.admin-table .actions {
+  white-space: nowrap;
+  width: 1%;
+}
+
+button.link {
+  padding: 0 0.3rem;
+  border: none;
+  background: none;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+button.link.danger {
+  color: var(--danger);
+}
+
+.field-error {
+  display: block;
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+.removed-mark {
+  margin-right: 0.35rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-style: italic;
+  cursor: help;
+}
+
+th.removed-column {
+  background: var(--muted);
+  font-style: italic;
+}
+
+.assignment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.35rem 1rem;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.assignment-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.success-banner {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #e7f4e8;
+  border: 1px solid #b7dbb9;
+  border-radius: 4px;
+  color: var(--status-done);
+}
+
 .error-banner {
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem;

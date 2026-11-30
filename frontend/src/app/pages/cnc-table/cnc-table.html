@@ -19,7 +19,7 @@
           <th class="col-qty">#</th>
           <th class="col-deadline">Termin</th>
           @for (column of columns(); track column.part.id) {
-            <th class="col-part" [title]="column.title">{{ column.label }}</th>
+            <th class="col-part" [class.removed-column]="column.removed" [title]="column.title">{{ column.label }}</th>
           }
         </tr>
       </thead>
@@ -36,8 +36,14 @@
               @if (row.carriedFrom; as month) {
                 <span class="carried" [title]="'Przeniesione z miesiąca ' + row.order.productionMonth">↪ {{ month }}</span>
               }
+              @if (row.order.fanTypeRemoved) {
+                <span class="removed-mark" title="Typ wentylatora został usunięty ze słownika">usunięty typ</span>
+              }
               @if (row.material; as material) {
-                <span class="material" [title]="material.name">{{ material.code }}</span>
+                <span class="material" [title]="material.title">{{ material.code }}</span>
+                @if (material.removed) {
+                  <span class="removed-mark" title="Materiał został usunięty ze słownika">usunięty</span>
+                }
               }
               {{ row.order.modelOrService }}
             </td>

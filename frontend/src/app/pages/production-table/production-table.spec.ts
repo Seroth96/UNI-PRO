@@ -118,6 +118,20 @@ describe('ProductionTablePage', () => {
     expect(badges[2]?.title).toBe('Stal kwasoodporna 316');
   });
 
+  it('oznacza typ i materiał usunięte ze słownika, ale nadal je wyświetla', async () => {
+    const fixture = await setup([
+      makeOrder({ id: 1 }),
+      makeOrder({ id: 2, fanTypeCode: 'STARY', fanTypeRemoved: true, materialId: 9, materialCode: 'X9', materialName: 'Stary materiał', materialRemoved: true }),
+    ]);
+
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr'));
+
+    expect(rows[0].querySelector('.removed-mark')).toBeNull();
+    expect(rows[1].querySelector('.fan-type')?.textContent?.trim()).toBe('STARY');
+    expect(rows[1].querySelector('.material')?.textContent?.trim()).toBe('X9');
+    expect(Array.from(rows[1].querySelectorAll('.removed-mark')).map((mark) => mark.textContent?.trim())).toEqual(['usunięty', 'usunięty']);
+  });
+
   it('wyróżnia wiersze pilne i po terminie, ale nie zakończone', async () => {
     const finishedOverdue = withStageStatus(makeOrder({ id: 3, deadline: '2020-01-01' }), 'GOT', 'Done');
     const fixture = await setup([

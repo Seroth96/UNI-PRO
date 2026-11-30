@@ -1,0 +1,43 @@
+<h1>Słowniki</h1>
+
+<div class="tab-bar" role="tablist" aria-label="Słowniki">
+  @for (tab of tabs; track tab.key) {
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [id]="'tab-' + tab.key"
+      [class.active]="active() === tab.key"
+      [attr.aria-selected]="active() === tab.key"
+      (click)="select(tab.key)"
+    >
+      {{ tab.label }}
+    </button>
+  }
+</div>
+
+@if (error(); as message) {
+  <p class="error-banner" role="alert">{{ message }}</p>
+} @else if (loaded() === null) {
+  <p class="admin-note">Wczytywanie…</p>
+} @else {
+  <section role="tabpanel" [attr.aria-labelledby]="'tab-' + active()">
+    @switch (active()) {
+      @case ('assignments') {
+        <app-assignments-tab />
+      }
+      @case ('parts') {
+        <app-parts-tab />
+      }
+      @case ('fan-types') {
+        <app-fan-types-tab />
+      }
+      @case ('materials') {
+        <app-materials-tab />
+      }
+      @case ('stages') {
+        <app-stages-tab />
+      }
+    }
+  </section>
+}
