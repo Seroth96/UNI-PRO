@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Backend.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -16,14 +17,27 @@ app.UseStaticFiles();
 
 app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
 {
-    var databaseReachable = await db.Database.CanConnectAsync(ct);
-    return Results.Ok(new HealthResponse("ok", databaseReachable));
+    return Results.Ok(new HealthResponse("ok", await IsDatabaseReachable(db, ct)));
 });
 
 app.MapFallback("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
 
 app.Run();
+
+static async Task<bool> IsDatabaseReachable(AppDbContext db, CancellationToken ct)
+{
+    try
+    {
+        await db.Database.OpenConnectionAsync(ct);
+        await db.Database.CloseConnectionAsync();
+        return true;
+    }
+    catch (Exception ex) when (ex is DbException or InvalidOperationException)
+    {
+        return false;
+    }
+}
 
 static void EnsureSqliteDirectory(string? connectionString)
 {

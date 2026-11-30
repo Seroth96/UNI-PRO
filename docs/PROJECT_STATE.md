@@ -25,7 +25,7 @@ docker-compose.yml             serwis unipro, port 8080, wolumen ./data
 ## Endpointy API
 | Metoda | Ścieżka | Opis |
 |---|---|---|
-| GET | `/api/health` | `{ status: "ok", database: bool }`, sprawdza dostępność bazy |
+| GET | `/api/health` | `{ status: "ok", database: bool }`, sprawdza dostępność bazy przez otwarcie połączenia (przy pierwszym wywołaniu tworzy pusty plik SQLite, jeśli go nie ma) |
 
 Pozostałe ścieżki `/api/...` zwracają 404. Wszystko inne trafia do `index.html` (Angular SPA, pliki z `wwwroot`).
 
