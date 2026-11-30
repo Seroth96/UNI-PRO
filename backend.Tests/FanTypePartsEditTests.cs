@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using Backend.Data;
 using Backend.Dictionaries;
 using Backend.Orders;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Backend.Tests;
 
@@ -46,6 +48,47 @@ public class FanTypePartsEditTests(ApiFactory factory) : IClassFixture<ApiFactor
 
         Assert.Equal(["TW", "TN"], afterReplace);
         Assert.Empty(await AssignedCodes("PA2"));
+    }
+
+    [Fact]
+    public async Task Replace_NeverDeletesLinkRows_AndKeepsAssignmentsOfRemovedParts()
+    {
+        var typeId = await client.CreateFanType("SD1");
+        var partId = await client.CreatePart("SD1P");
+        var lopatki = await client.GetPartId("Ł");
+        await Assign(typeId, partId, lopatki);
+
+        await client.DeleteAsync($"/api/dictionaries/cutting-parts/{partId}");
+        await Assign(typeId);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var links = await db.FanTypeParts.Where(x => x.FanTypeId == typeId).ToListAsync();
+        Assert.Equal(2, links.Count);
+        Assert.True(links.Single(x => x.CuttingPartId == partId).IsDefault);
+        Assert.False(links.Single(x => x.CuttingPartId == lopatki).IsDefault);
+        Assert.Empty(await AssignedCodes("SD1"));
+        Assert.Equal(HttpStatusCode.OK, (await Assign(typeId, lopatki)).StatusCode);
+        Assert.Equal(["Ł"], await AssignedCodes("SD1"));
+    }
+
+    [Fact]
+    public async Task Replace_RejectsRemovedParts()
+    {
+        var typeId = await client.CreateFanType("SD2");
+        var partId = await client.CreatePart("SD2P");
+        await client.DeleteAsync($"/api/dictionaries/cutting-parts/{partId}");
+
+        await OrdersTestSupport.AssertValidationError(await Assign(typeId, partId), "cuttingPartIds");
+    }
+
+    [Fact]
+    public async Task Replace_RejectsRemovedFanType()
+    {
+        var typeId = await client.CreateFanType("SD3");
+        await client.DeleteAsync($"/api/dictionaries/fan-types/{typeId}");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Assign(typeId)).StatusCode);
     }
 
     [Fact]

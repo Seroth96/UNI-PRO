@@ -133,6 +133,19 @@ button.link.danger {
   font-size: 0.8rem;
 }
 
+.removed-mark {
+  margin-right: 0.35rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-style: italic;
+  cursor: help;
+}
+
+th.removed-column {
+  background: var(--muted);
+  font-style: italic;
+}
+
 .assignment-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));

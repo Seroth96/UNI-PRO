@@ -2,7 +2,6 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import {
   DictionaryDto,
-  MaterialDto,
   OrderDto,
   OrderFilters,
   ProductionStageDto,
@@ -11,6 +10,7 @@ import {
 import { DictionariesService } from '../../services/dictionaries.service';
 import { OrdersService } from '../../services/orders.service';
 import { isCarriedOver, monthLabel, monthShort } from '../../shared/date-utils';
+import { MaterialBadge, materialBadge } from '../../shared/material-badge';
 import { OrderAlert, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
@@ -26,7 +26,7 @@ interface OrderRow {
   readonly order: OrderDto;
   readonly cells: readonly StageCell[];
   readonly alert: OrderAlert | null;
-  readonly material: MaterialDto | null;
+  readonly material: MaterialBadge | null;
   readonly carriedFrom: string | null;
 }
 
@@ -70,7 +70,7 @@ export class ProductionTablePage {
       order,
       alert: orderAlert(order, this.today),
       carriedFrom: isCarriedOver(order.productionMonth, selectedMonth) ? monthShort(order.productionMonth) : null,
-      material: materials.find((material) => material.id === order.materialId && !material.isDefault) ?? null,
+      material: materialBadge(order, materials),
       cells: stages.map((stage) => ({
         stage,
         status: order.stages.find((orderStage) => orderStage.stageId === stage.id)?.status ?? null,

@@ -67,7 +67,7 @@
 @if (toDelete(); as row) {
   <app-confirm-dialog
     title="Usunąć typ wentylatora?"
-    [message]="'Typ ' + row.code + ' (' + row.name + ') zostanie usunięty razem z przypisanymi do niego częściami.'"
+    [message]="'Typ ' + row.code + ' (' + row.name + ') zostanie ukryty w słownikach i formularzach. Istniejące zamówienia zachowają go oznaczonego jako usunięty, a dane zostają w bazie.'"
     [busy]="deleting()"
     (confirmed)="confirmDelete()"
     (cancelled)="cancelDelete()"

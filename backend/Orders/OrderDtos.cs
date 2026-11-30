@@ -27,7 +27,8 @@ public record OrderCuttingPartDto(
     bool IsCnc,
     int DisplayOrder,
     string? ColumnGroup,
-    ProductionTaskStatus Status);
+    ProductionTaskStatus Status,
+    bool IsRemoved);
 
 public record OrderDto(
     int Id,
@@ -35,9 +36,11 @@ public record OrderDto(
     string ModelOrService,
     int FanTypeId,
     string FanTypeCode,
+    bool FanTypeRemoved,
     int MaterialId,
     string MaterialCode,
     string MaterialName,
+    bool MaterialRemoved,
     string Company,
     int Quantity,
     DateOnly Deadline,

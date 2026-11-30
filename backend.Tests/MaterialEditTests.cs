@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using Backend.Data;
 using Backend.Dictionaries;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Backend.Tests;
 
@@ -76,7 +79,7 @@ public class MaterialEditTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Delete_RemovesUnusedMaterial()
+    public async Task Delete_SoftDeletesMaterial()
     {
         var id = await client.CreateMaterial("DELM1");
 
@@ -84,6 +87,9 @@ public class MaterialEditTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.DoesNotContain(await client.GetMaterials(), x => x.Id == id);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.NotNull((await db.Materials.SingleAsync(x => x.Id == id)).RemovedAt);
     }
 
     [Fact]
@@ -98,15 +104,35 @@ public class MaterialEditTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Delete_IsBlockedWhenOrdersUseTheMaterial()
+    public async Task Delete_IsAllowedWhenOrdersUseTheMaterialAndTheyKeepItMarkedAsRemoved()
     {
         var id = await client.CreateMaterial("DELM2");
-        await client.CreateOrder(OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: "2035-07", materialId: id));
+        var fanTypeId = await client.GetFanTypeId("WP");
+        var order = await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2035-07", materialId: id));
 
         var response = await client.DeleteAsync($"/api/dictionaries/materials/{id}");
 
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var reloaded = await client.GetOrder(order.Id);
+        Assert.Equal("DELM2", reloaded.MaterialCode);
+        Assert.True(reloaded.MaterialRemoved);
+
+        var created = await client.PostAsJsonAsync("/api/orders", OrdersTestSupport.OrderBody(fanTypeId, month: "2035-07", materialId: id));
+        await OrdersTestSupport.AssertValidationError(created, "materialId");
+        var kept = await client.PutAsJsonAsync($"/api/orders/{order.Id}", OrdersTestSupport.OrderBody(fanTypeId, month: "2035-07", materialId: id));
+        Assert.Equal(HttpStatusCode.OK, kept.StatusCode);
+    }
+
+    [Fact]
+    public async Task Create_RejectsCodeOfARemovedMaterialWithAHint()
+    {
+        var id = await client.CreateMaterial("DELM3");
+        await client.DeleteAsync($"/api/dictionaries/materials/{id}");
+
+        var response = await client.PostAsJsonAsync("/api/dictionaries/materials", new { code = "delm3", name = "Ponownie", displayOrder = 1, isDefault = false });
+
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Contains("zamówień", await DictionaryEditSupport.Detail(response));
+        Assert.Contains("usunięty", await DictionaryEditSupport.Detail(response));
     }
 
     [Fact]

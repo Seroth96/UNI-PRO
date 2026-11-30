@@ -39,8 +39,14 @@
                 <span class="carried" [title]="'Przeniesione z miesiąca ' + row.order.productionMonth">↪ {{ month }}</span>
               }
               <span class="fan-type">{{ row.order.fanTypeCode }}</span>
+              @if (row.order.fanTypeRemoved) {
+                <span class="removed-mark" title="Typ wentylatora został usunięty ze słownika">usunięty</span>
+              }
               @if (row.material; as material) {
-                <span class="material" [title]="material.name">{{ material.code }}</span>
+                <span class="material" [title]="material.title">{{ material.code }}</span>
+                @if (material.removed) {
+                  <span class="removed-mark" title="Materiał został usunięty ze słownika">usunięty</span>
+                }
               }
               {{ row.order.modelOrService }}
             </td>
@@ -94,8 +100,8 @@
     <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" (click)="$event.stopPropagation()">
       <h2 id="delete-title">Usunąć zamówienie?</h2>
       <p>
-        Zamówienie LP {{ order.orderNumber }} ({{ order.modelOrService }}, {{ order.company }}) zostanie usunięte razem z
-        etapami i detalami. Tej operacji nie można cofnąć.
+        Zamówienie LP {{ order.orderNumber }} ({{ order.modelOrService }}, {{ order.company }}) zostanie usunięte i przestanie
+        być widoczne w aplikacji. Dane pozostają w bazie i administrator może je przywrócić.
       </p>
       <div class="dialog-actions">
         <button type="button" class="secondary" (click)="cancelDelete()">Anuluj</button>

@@ -72,7 +72,7 @@
 @if (toDelete(); as row) {
   <app-confirm-dialog
     title="Usunąć część?"
-    [message]="'Część ' + row.code + ' (' + row.name + ') zostanie usunięta ze słownika i z przypisań do typów.'"
+    [message]="'Część ' + row.code + ' (' + row.name + ') zostanie ukryta w słownikach i przypisaniach. Istniejące zamówienia zachowają ją oznaczoną jako usuniętą, a dane zostają w bazie.'"
     [busy]="deleting()"
     (confirmed)="confirmDelete()"
     (cancelled)="cancelDelete()"

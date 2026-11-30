@@ -33,9 +33,9 @@ public static class DictionaryEditEndpoints
         }
 
         var code = request.Code!.Trim().ToUpperInvariant();
-        if (IsTaken(await db.FanTypes.Select(x => x.Code).ToListAsync(ct), code))
+        if (TakenMessage(await db.FanTypes.Select(x => new CodeUse(x.Code, x.RemovedAt != null)).ToListAsync(ct), code, "Typ wentylatora") is { } taken)
         {
-            return Conflict($"Typ wentylatora o kodzie {code} już istnieje.");
+            return Conflict(taken);
         }
 
         var fanType = new FanType { Code = code, Name = request.Name!.Trim(), DisplayOrder = request.DisplayOrder };
@@ -46,7 +46,7 @@ public static class DictionaryEditEndpoints
 
     private static async Task<IResult> UpdateFanType(int id, FanTypeRequest request, AppDbContext db, CancellationToken ct)
     {
-        var fanType = await db.FanTypes.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var fanType = await db.FanTypes.Active().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (fanType is null)
         {
             return Results.NotFound();
@@ -59,9 +59,9 @@ public static class DictionaryEditEndpoints
         }
 
         var code = request.Code!.Trim().ToUpperInvariant();
-        if (IsTaken(await db.FanTypes.Where(x => x.Id != id).Select(x => x.Code).ToListAsync(ct), code))
+        if (TakenMessage(await db.FanTypes.Where(x => x.Id != id).Select(x => new CodeUse(x.Code, x.RemovedAt != null)).ToListAsync(ct), code, "Typ wentylatora") is { } taken)
         {
-            return Conflict($"Typ wentylatora o kodzie {code} już istnieje.");
+            return Conflict(taken);
         }
 
         fanType.Code = code;
@@ -73,26 +73,20 @@ public static class DictionaryEditEndpoints
 
     private static async Task<IResult> DeleteFanType(int id, AppDbContext db, CancellationToken ct)
     {
-        var fanType = await db.FanTypes.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var fanType = await db.FanTypes.Active().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (fanType is null)
         {
             return Results.NotFound();
         }
 
-        var orders = await db.Orders.CountAsync(x => x.FanTypeId == id, ct);
-        if (orders > 0)
-        {
-            return Conflict($"Typu {fanType.Code} nie można usunąć, bo używa go {orders} zamówień. Najpierw zmień typ w tych zamówieniach albo je usuń.");
-        }
-
-        db.FanTypes.Remove(fanType);
+        fanType.RemovedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }
 
     private static async Task<IResult> ReplaceFanTypeParts(int fanTypeId, FanTypePartsRequest request, AppDbContext db, CancellationToken ct)
     {
-        var fanType = await db.FanTypes.FirstOrDefaultAsync(x => x.Id == fanTypeId, ct);
+        var fanType = await db.FanTypes.Active().FirstOrDefaultAsync(x => x.Id == fanTypeId, ct);
         if (fanType is null)
         {
             return Results.NotFound();
@@ -104,7 +98,7 @@ public static class DictionaryEditEndpoints
         }
 
         var ids = request.CuttingPartIds.Distinct().ToList();
-        var known = await db.CuttingParts.Where(x => ids.Contains(x.Id)).Select(x => x.Id).ToListAsync(ct);
+        var known = await db.CuttingParts.Active().Where(x => ids.Contains(x.Id)).Select(x => x.Id).ToListAsync(ct);
         var unknown = ids.Except(known).ToList();
         if (unknown.Count > 0)
         {
@@ -114,11 +108,10 @@ public static class DictionaryEditEndpoints
             });
         }
 
-        var existing = await db.FanTypeParts.Where(x => x.FanTypeId == fanTypeId).ToListAsync(ct);
-        db.FanTypeParts.RemoveRange(existing.Where(x => !ids.Contains(x.CuttingPartId)));
-        foreach (var link in existing.Where(x => ids.Contains(x.CuttingPartId)))
+        var existing = await db.FanTypeParts.Include(x => x.CuttingPart).Where(x => x.FanTypeId == fanTypeId).ToListAsync(ct);
+        foreach (var link in existing.Where(x => !x.CuttingPart.IsRemoved()))
         {
-            link.IsDefault = true;
+            link.IsDefault = ids.Contains(link.CuttingPartId);
         }
 
         var present = existing.Select(x => x.CuttingPartId).ToHashSet();
@@ -126,7 +119,7 @@ public static class DictionaryEditEndpoints
         await db.SaveChangesAsync(ct);
 
         var links = await db.FanTypeParts
-            .Where(x => x.FanTypeId == fanTypeId)
+            .Where(x => x.FanTypeId == fanTypeId && x.IsDefault && x.CuttingPart.RemovedAt == null)
             .OrderBy(x => x.CuttingPart.DisplayOrder)
             .Select(x => new FanTypePartDto(x.FanTypeId, x.FanType.Code, x.CuttingPartId, x.CuttingPart.Code, x.IsDefault))
             .ToListAsync(ct);
@@ -143,9 +136,9 @@ public static class DictionaryEditEndpoints
         }
 
         var code = request.Code!.Trim();
-        if (IsTaken(await db.CuttingParts.Select(x => x.Code).ToListAsync(ct), code))
+        if (TakenMessage(await db.CuttingParts.Select(x => new CodeUse(x.Code, x.RemovedAt != null)).ToListAsync(ct), code, "Część") is { } taken)
         {
-            return Conflict($"Część o kodzie {code} już istnieje.");
+            return Conflict(taken);
         }
 
         var part = new CuttingPart
@@ -166,7 +159,7 @@ public static class DictionaryEditEndpoints
 
     private static async Task<IResult> UpdateCuttingPart(int id, CuttingPartRequest request, AppDbContext db, CancellationToken ct)
     {
-        var part = await db.CuttingParts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var part = await db.CuttingParts.Active().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (part is null)
         {
             return Results.NotFound();
@@ -180,9 +173,9 @@ public static class DictionaryEditEndpoints
         }
 
         var code = request.Code!.Trim();
-        if (IsTaken(await db.CuttingParts.Where(x => x.Id != id).Select(x => x.Code).ToListAsync(ct), code))
+        if (TakenMessage(await db.CuttingParts.Where(x => x.Id != id).Select(x => new CodeUse(x.Code, x.RemovedAt != null)).ToListAsync(ct), code, "Część") is { } taken)
         {
-            return Conflict($"Część o kodzie {code} już istnieje.");
+            return Conflict(taken);
         }
 
         part.Code = code;
@@ -196,20 +189,13 @@ public static class DictionaryEditEndpoints
 
     private static async Task<IResult> DeleteCuttingPart(int id, AppDbContext db, CancellationToken ct)
     {
-        var part = await db.CuttingParts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var part = await db.CuttingParts.Active().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (part is null)
         {
             return Results.NotFound();
         }
 
-        var inUse = await db.OrderCuttingParts.CountAsync(x => x.CuttingPartId == id && x.Status != ProductionTaskStatus.NotApplicable, ct);
-        if (inUse > 0)
-        {
-            return Conflict($"Części {part.Code} nie można usunąć, bo ma status inny niż „Nie dotyczy” w {inUse} zamówieniach.");
-        }
-
-        db.OrderCuttingParts.RemoveRange(db.OrderCuttingParts.Where(x => x.CuttingPartId == id));
-        db.CuttingParts.Remove(part);
+        part.RemovedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }
@@ -223,9 +209,9 @@ public static class DictionaryEditEndpoints
         }
 
         var code = request.Code!.Trim();
-        if (IsTaken(await db.Materials.Select(x => x.Code).ToListAsync(ct), code))
+        if (TakenMessage(await db.Materials.Select(x => new CodeUse(x.Code, x.RemovedAt != null)).ToListAsync(ct), code, "Materiał") is { } taken)
         {
-            return Conflict($"Materiał o kodzie {code} już istnieje.");
+            return Conflict(taken);
         }
 
         var material = new Material { Code = code, Name = request.Name!.Trim(), DisplayOrder = request.DisplayOrder, IsDefault = request.IsDefault };
@@ -241,7 +227,7 @@ public static class DictionaryEditEndpoints
 
     private static async Task<IResult> UpdateMaterial(int id, MaterialRequest request, AppDbContext db, CancellationToken ct)
     {
-        var material = await db.Materials.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var material = await db.Materials.Active().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (material is null)
         {
             return Results.NotFound();
@@ -259,9 +245,9 @@ public static class DictionaryEditEndpoints
         }
 
         var code = request.Code!.Trim();
-        if (IsTaken(await db.Materials.Where(x => x.Id != id).Select(x => x.Code).ToListAsync(ct), code))
+        if (TakenMessage(await db.Materials.Where(x => x.Id != id).Select(x => new CodeUse(x.Code, x.RemovedAt != null)).ToListAsync(ct), code, "Materiał") is { } taken)
         {
-            return Conflict($"Materiał o kodzie {code} już istnieje.");
+            return Conflict(taken);
         }
 
         if (request.IsDefault)
@@ -279,7 +265,7 @@ public static class DictionaryEditEndpoints
 
     private static async Task<IResult> DeleteMaterial(int id, AppDbContext db, CancellationToken ct)
     {
-        var material = await db.Materials.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var material = await db.Materials.Active().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (material is null)
         {
             return Results.NotFound();
@@ -290,13 +276,7 @@ public static class DictionaryEditEndpoints
             return Conflict($"Materiału {material.Code} nie można usunąć, bo jest domyślny. Najpierw ustaw domyślny na innym materiale.");
         }
 
-        var orders = await db.Orders.CountAsync(x => x.MaterialId == id, ct);
-        if (orders > 0)
-        {
-            return Conflict($"Materiału {material.Code} nie można usunąć, bo używa go {orders} zamówień.");
-        }
-
-        db.Materials.Remove(material);
+        material.RemovedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }
@@ -347,8 +327,20 @@ public static class DictionaryEditEndpoints
         }
     }
 
-    private static bool IsTaken(IEnumerable<string> codes, string code) =>
-        codes.Any(existing => string.Equals(existing, code, StringComparison.OrdinalIgnoreCase));
+    private sealed record CodeUse(string Code, bool Removed);
+
+    private static string? TakenMessage(IEnumerable<CodeUse> uses, string code, string label)
+    {
+        var match = uses.FirstOrDefault(x => string.Equals(x.Code, code, StringComparison.OrdinalIgnoreCase));
+        if (match is null)
+        {
+            return null;
+        }
+
+        return match.Removed
+            ? $"Kod {code} jest zajęty przez usunięty element ({label.ToLowerInvariant()}). Użyj innego kodu."
+            : $"{label} o kodzie {code} już istnieje.";
+    }
 
     private static IResult Conflict(string message) =>
         Results.Problem(detail: message, statusCode: StatusCodes.Status409Conflict, title: "Konflikt");

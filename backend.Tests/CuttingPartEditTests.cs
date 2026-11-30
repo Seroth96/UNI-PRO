@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using Backend.Data;
 using Backend.Dictionaries;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Backend.Tests;
 
@@ -88,7 +90,7 @@ public class CuttingPartEditTests(ApiFactory factory) : IClassFixture<ApiFactory
     }
 
     [Fact]
-    public async Task Delete_RemovesPartThatIsOnlyNotApplicableEverywhere()
+    public async Task Delete_SoftDeletesPartAndHidesItFromTheDictionaryAndFromNotApplicableOrderCells()
     {
         var order = await client.CreateOrder(OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: "2035-04"));
         var partId = await client.CreatePart("DP1");
@@ -98,10 +100,14 @@ public class CuttingPartEditTests(ApiFactory factory) : IClassFixture<ApiFactory
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.DoesNotContain(await client.GetParts(), x => x.Id == partId);
         Assert.DoesNotContain((await client.GetOrder(order.Id)).CuttingParts, x => x.CuttingPartId == partId);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.NotNull((await db.CuttingParts.SingleAsync(x => x.Id == partId)).RemovedAt);
+        Assert.True(await db.OrderCuttingParts.AnyAsync(x => x.CuttingPartId == partId));
     }
 
     [Fact]
-    public async Task Delete_IsBlockedWhenAnyOrderHasThePartInAnotherStatusThanNotApplicable()
+    public async Task Delete_IsAllowedForUsedPartAndOrdersKeepItMarkedAsRemoved()
     {
         var order = await client.CreateOrder(OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: "2035-05"));
         var partId = await client.CreatePart("DP2");
@@ -109,20 +115,38 @@ public class CuttingPartEditTests(ApiFactory factory) : IClassFixture<ApiFactory
 
         var response = await client.DeleteAsync($"/api/dictionaries/cutting-parts/{partId}");
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Contains("DP2", await DictionaryEditSupport.Detail(response));
-        Assert.Contains(await client.GetParts(), x => x.Id == partId);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.DoesNotContain(await client.GetParts(), x => x.Id == partId);
+        var part = (await client.GetOrder(order.Id)).CuttingParts.Single(x => x.CuttingPartId == partId);
+        Assert.True(part.IsRemoved);
+        Assert.Equal(ProductionTaskStatus.Done, part.Status);
     }
 
     [Fact]
-    public async Task Delete_IsBlockedForSeededPartUsedByOrders()
+    public async Task NewOrders_DoNotGetARemovedPartAndRemovedPartCannotBeEditedOrDeletedAgain()
     {
-        await client.CreateOrder(OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: "2035-06"));
-        var id = await client.GetPartId("Ł");
+        var partId = await client.CreatePart("DP3");
+        await client.DeleteAsync($"/api/dictionaries/cutting-parts/{partId}");
 
-        var response = await client.DeleteAsync($"/api/dictionaries/cutting-parts/{id}");
+        var order = await client.CreateOrder(OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: "2035-06"));
+        var update = await client.PutAsJsonAsync($"/api/dictionaries/cutting-parts/{partId}", new { code = "DP3", name = "N", isCnc = true, displayOrder = 1 });
+        var again = await client.DeleteAsync($"/api/dictionaries/cutting-parts/{partId}");
+
+        Assert.DoesNotContain(order.CuttingParts, x => x.CuttingPartId == partId);
+        Assert.Equal(HttpStatusCode.NotFound, update.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task Create_RejectsCodeOfARemovedPartWithAHint()
+    {
+        var partId = await client.CreatePart("DP4");
+        await client.DeleteAsync($"/api/dictionaries/cutting-parts/{partId}");
+
+        var response = await client.PostAsJsonAsync("/api/dictionaries/cutting-parts", new { code = "dp4", name = "Ponownie", isCnc = true, displayOrder = 1 });
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("usunięty", await DictionaryEditSupport.Detail(response));
     }
 
     [Fact]

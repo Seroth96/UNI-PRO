@@ -24,8 +24,8 @@
         Typ wentylatora
         <select formControlName="fanTypeId">
           <option [ngValue]="null" disabled>Wybierz typ</option>
-          @for (fanType of fanTypes(); track fanType.id) {
-            <option [ngValue]="fanType.id">{{ fanType.code }} – {{ fanType.name }}</option>
+          @for (option of fanTypeOptions(); track option.id) {
+            <option [ngValue]="option.id" [disabled]="option.removed">{{ option.label }}</option>
           }
         </select>
         @if (fieldError('fanTypeId'); as message) {
@@ -37,8 +37,8 @@
         Materiał
         <select formControlName="materialId">
           <option [ngValue]="null" disabled>Wybierz materiał</option>
-          @for (material of materials(); track material.id) {
-            <option [ngValue]="material.id">{{ material.name }}</option>
+          @for (option of materialOptions(); track option.id) {
+            <option [ngValue]="option.id" [disabled]="option.removed">{{ option.label }}</option>
           }
         </select>
         @if (fieldError('materialId'); as message) {

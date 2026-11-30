@@ -10,7 +10,7 @@ public static partial class OrderValidator
 
     public static bool IsValidMonth(string? value) => value is not null && MonthPattern().IsMatch(value);
 
-    public static async Task<Dictionary<string, string[]>> ValidateAsync(AppDbContext db, OrderRequest request, CancellationToken ct)
+    public static async Task<Dictionary<string, string[]>> ValidateAsync(AppDbContext db, OrderRequest request, CancellationToken ct, Order? current = null)
     {
         Dictionary<string, string[]> errors = new();
 
@@ -39,14 +39,19 @@ public static partial class OrderValidator
             errors["productionMonth"] = [InvalidMonthMessage];
         }
 
-        if (!await db.FanTypes.AnyAsync(x => x.Id == request.FanTypeId, ct))
+        var keepsFanType = current is not null && current.FanTypeId == request.FanTypeId;
+        if (!await db.FanTypes.AnyAsync(x => x.Id == request.FanTypeId && (keepsFanType || x.RemovedAt == null), ct))
         {
-            errors["fanTypeId"] = ["Wybrany typ wentylatora nie istnieje."];
+            errors["fanTypeId"] = ["Wybrany typ wentylatora nie istnieje lub został usunięty."];
         }
 
-        if (request.MaterialId is { } materialId && !await db.Materials.AnyAsync(x => x.Id == materialId, ct))
+        if (request.MaterialId is { } materialId)
         {
-            errors["materialId"] = ["Wybrany materiał nie istnieje."];
+            var keepsMaterial = current is not null && current.MaterialId == materialId;
+            if (!await db.Materials.AnyAsync(x => x.Id == materialId && (keepsMaterial || x.RemovedAt == null), ct))
+            {
+                errors["materialId"] = ["Wybrany materiał nie istnieje lub został usunięty."];
+            }
         }
 
         return errors;

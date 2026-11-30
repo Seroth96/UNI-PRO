@@ -69,6 +69,7 @@ export function makeCncOrder(fanTypeCode: string, overrides: Partial<OrderDto> =
       displayOrder: part.displayOrder,
       columnGroup: part.columnGroup,
       status: CNC_LINKS.some((link) => link.fanTypeId === fanTypeId && link.cuttingPartId === part.id) ? 'Todo' : 'NotApplicable',
+      isRemoved: false,
     })),
     ...overrides,
   });
@@ -88,6 +89,8 @@ export function makeOrder(overrides: Partial<OrderDto> = {}): OrderDto {
     materialId: 1,
     materialCode: 'CZ',
     materialName: 'Stal czarna',
+    materialRemoved: false,
+    fanTypeRemoved: false,
     company: 'BECZ',
     quantity: 2,
     deadline: '2099-12-31',

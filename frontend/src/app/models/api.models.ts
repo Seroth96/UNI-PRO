@@ -66,6 +66,7 @@ export interface OrderCuttingPartDto {
   readonly displayOrder: number;
   readonly columnGroup: string | null;
   readonly status: ProductionTaskStatus;
+  readonly isRemoved: boolean;
 }
 
 export interface OrderDto {
@@ -77,6 +78,8 @@ export interface OrderDto {
   readonly materialId: number;
   readonly materialCode: string;
   readonly materialName: string;
+  readonly materialRemoved: boolean;
+  readonly fanTypeRemoved: boolean;
   readonly company: string;
   readonly quantity: number;
   readonly deadline: string;

@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using Backend.Data;
 using Backend.Dictionaries;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Backend.Tests;
 
@@ -82,7 +85,7 @@ public class FanTypeEditTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Delete_RemovesUnusedTypeAndItsAssignments()
+    public async Task Delete_SoftDeletesTypeAndKeepsItsAssignmentsInTheDatabase()
     {
         var typeId = await client.CreateFanType("DEL1");
         var partId = await client.GetPartId("Ł");
@@ -93,21 +96,55 @@ public class FanTypeEditTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.DoesNotContain(await client.GetFanTypes(), x => x.Id == typeId);
         Assert.Empty(await client.GetFromJsonAsync<List<CuttingPartDto>>("/api/dictionaries/cutting-parts?fanTypeCode=DEL1") ?? []);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.NotNull((await db.FanTypes.SingleAsync(x => x.Id == typeId)).RemovedAt);
+        Assert.True(await db.FanTypeParts.AnyAsync(x => x.FanTypeId == typeId && x.CuttingPartId == partId));
     }
 
     [Fact]
-    public async Task Delete_IsBlockedWithPolishMessageWhenOrdersUseTheType()
+    public async Task Delete_IsAllowedWhenOrdersUseTheTypeAndTheyKeepItMarkedAsRemoved()
     {
         var typeId = await client.CreateFanType("DEL2");
-        await client.CreateOrder(OrdersTestSupport.OrderBody(typeId, month: "2035-01"));
+        var order = await client.CreateOrder(OrdersTestSupport.OrderBody(typeId, month: "2035-01"));
 
         var response = await client.DeleteAsync($"/api/dictionaries/fan-types/{typeId}");
 
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.DoesNotContain(await client.GetFanTypes(), x => x.Id == typeId);
+        var reloaded = await client.GetOrder(order.Id);
+        Assert.Equal("DEL2", reloaded.FanTypeCode);
+        Assert.True(reloaded.FanTypeRemoved);
+    }
+
+    [Fact]
+    public async Task RemovedType_CannotBeChosenForNewOrdersButExistingOrdersMayKeepIt()
+    {
+        var typeId = await client.CreateFanType("DEL3");
+        var order = await client.CreateOrder(OrdersTestSupport.OrderBody(typeId, month: "2035-02"));
+        await client.DeleteAsync($"/api/dictionaries/fan-types/{typeId}");
+
+        var created = await client.PostAsJsonAsync("/api/orders", OrdersTestSupport.OrderBody(typeId, month: "2035-02"));
+        var kept = await client.PutAsJsonAsync($"/api/orders/{order.Id}", OrdersTestSupport.OrderBody(typeId, month: "2035-02", company: "Zmieniona"));
+        var moved = await client.PutAsJsonAsync($"/api/orders/{order.Id}", OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: "2035-02"));
+        var back = await client.PutAsJsonAsync($"/api/orders/{order.Id}", OrdersTestSupport.OrderBody(typeId, month: "2035-02"));
+
+        await OrdersTestSupport.AssertValidationError(created, "fanTypeId");
+        Assert.Equal(HttpStatusCode.OK, kept.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
+        await OrdersTestSupport.AssertValidationError(back, "fanTypeId");
+    }
+
+    [Fact]
+    public async Task Create_RejectsCodeOfARemovedTypeWithAHint()
+    {
+        var typeId = await client.CreateFanType("DEL4");
+        await client.DeleteAsync($"/api/dictionaries/fan-types/{typeId}");
+
+        var response = await client.PostAsJsonAsync("/api/dictionaries/fan-types", new { code = "del4", name = "Ponownie", displayOrder = 1 });
+
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        var detail = await DictionaryEditSupport.Detail(response);
-        Assert.Contains("DEL2", detail);
-        Assert.Contains("zamówień", detail);
-        Assert.Contains(await client.GetFanTypes(), x => x.Id == typeId);
+        Assert.Contains("usunięty", await DictionaryEditSupport.Detail(response));
     }
 
     [Fact]

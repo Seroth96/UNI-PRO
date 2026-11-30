@@ -51,6 +51,30 @@ describe('OrderFormModal', () => {
     expect(options).toEqual(['Wybierz materiał', 'Stal czarna', 'Stal nierdzewna 304', 'Stal kwasoodporna 316']);
   });
 
+  it('przy edycji pokazuje usunięty typ i materiał zamówienia jako nieaktywne opcje oznaczone „usunięty”', async () => {
+    const fixture = await setup(
+      makeOrder({ fanTypeId: 8, fanTypeCode: 'STARY', fanTypeRemoved: true, materialId: 9, materialName: 'Stary materiał', materialRemoved: true }),
+    );
+
+    const options = (control: string): HTMLOptionElement[] =>
+      Array.from(root(fixture).querySelectorAll<HTMLOptionElement>(`select[formcontrolname="${control}"] option`));
+    const removedType = options('fanTypeId').find((option) => option.textContent?.includes('usunięty'));
+    const removedMaterial = options('materialId').find((option) => option.textContent?.includes('usunięty'));
+
+    expect(removedType?.textContent?.trim()).toBe('STARY (usunięty)');
+    expect(removedType?.disabled).toBe(true);
+    expect(removedMaterial?.textContent?.trim()).toBe('Stary materiał (usunięty)');
+    expect(removedMaterial?.disabled).toBe(true);
+    expect(fixture.componentInstance.form.controls.fanTypeId.value).toBe(8);
+    expect(fixture.componentInstance.form.controls.materialId.value).toBe(9);
+  });
+
+  it('nie pokazuje opcji „usunięty”, gdy zamówienie używa aktywnych pozycji słownika', async () => {
+    const fixture = await setup(makeOrder());
+
+    expect(root(fixture).textContent).not.toContain('usunięty');
+  });
+
   it('pokazuje typy wentylatorów z nowymi nazwami, w tym transportowy', async () => {
     const fixture = await setup();
 

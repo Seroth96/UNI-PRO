@@ -1,15 +1,16 @@
 namespace Backend.Data;
 
-public class FanType
+public class FanType : ISoftDeletable
 {
     public int Id { get; set; }
     public required string Code { get; set; }
     public required string Name { get; set; }
     public int DisplayOrder { get; set; }
+    public DateTime? RemovedAt { get; set; }
     public List<FanTypePart> Parts { get; set; } = [];
 }
 
-public class CuttingPart
+public class CuttingPart : ISoftDeletable
 {
     public int Id { get; set; }
     public required string Code { get; set; }
@@ -17,6 +18,7 @@ public class CuttingPart
     public bool IsCnc { get; set; }
     public int DisplayOrder { get; set; }
     public string? ColumnGroup { get; set; }
+    public DateTime? RemovedAt { get; set; }
     public List<FanTypePart> FanTypes { get; set; } = [];
 }
 
@@ -29,13 +31,14 @@ public class FanTypePart
     public bool IsDefault { get; set; }
 }
 
-public class Material
+public class Material : ISoftDeletable
 {
     public int Id { get; set; }
     public required string Code { get; set; }
     public required string Name { get; set; }
     public int DisplayOrder { get; set; }
     public bool IsDefault { get; set; }
+    public DateTime? RemovedAt { get; set; }
 }
 
 public class ProductionStage
