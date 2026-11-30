@@ -135,7 +135,10 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 | Zbiorcza tabela produkcji, lista i formularz zamówień w UI, layout z nawigacją (RF-3, RF-4, RNF-2) | gotowe |
 | Tabela detali CNC z legendą i drukiem (RF-5, RNF-2) | gotowe |
 | Panel słowników w UI i edycja słowników przez API (RF-6) | gotowe |
-| Lista obecności (RF-7) | planowane |
+| Dopracowanie `/produkcja`: legenda, sticky `#` i `Termin`, wydruk A4 (RF-4, RF-5, RNF-2) | planowane (krok 6) |
+| Sztuki zamówienia `Quantity > 1`: backend i API (RF-2, RF-3) | planowane (krok 7) |
+| Sztuki zamówienia `Quantity > 1`: UI podwierszy i druk (RF-2, RF-4, RF-5) | planowane (krok 8) |
+| Lista obecności (RF-7) | planowane (krok 9) |
 | Materiał zamówienia (stal czarna, 304, 316) i typ `WT` wentylator transportowy (RF-1, RF-3) | gotowe |
 | Stylowanie marki, sticky, druk (RNF-2) | planowane, realizowane wraz z widokami |
 
@@ -150,4 +153,7 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 3. (gotowe) Zbiorcza tabela produkcji: widok, cykliczne przełączanie statusu przez PATCH, tooltipy, wyróżnienie pilnych, modal zamówienia, druk (RF-3, RF-4, RNF-2).
 4. (gotowe) Tabela detali CNC: widok generowany ze słowników, filtr WP/WPM/Wszystkie (z uwzględnieniem typu `WT`), legenda (RF-5, RNF-2).
 5. (gotowe) Panel słowników w UI i edycja słowników przez API (RF-6).
-6. Lista obecności: pracownicy, widok miesięczny, statusy dnia, podsumowanie (RF-7).
+6. Dopracowanie `/produkcja`: stała legenda na dole (4 ikony statusów + etapy ze słownika `productionStages`, ukryta w druku), `sticky` kolumny `#` i `Termin` w obu tabelach (`/produkcja` i `/cnc`), wydruk A4 poziomo spójny z `/cnc`, min. 31 wierszy na stronie (RF-4, RF-5, RNF-2).
+7. Sztuki zamówienia (`Quantity > 1`): backend, migracja i API, status per sztuka dla etapów i części CNC, przeliczanie wiersza głównego (`Done`/`NotApplicable`/`Todo` gdy wszystkie sztuki takie same, inaczej `InProgress`) (RF-2, RF-3).
+8. Sztuki zamówienia (`Quantity > 1`): UI rozwijanych podwierszy w `/produkcja` i `/cnc` (przycisk tylko dla `Quantity > 1`, klik w wierszu głównym ustawia wszystkie sztuki) oraz opcjonalny druk rozwiniętych sztuk, domyślnie tylko wiersze główne (RF-2, RF-4, RF-5).
+9. Lista obecności: pracownicy, widok miesięczny, statusy dnia, podsumowanie (RF-7).
