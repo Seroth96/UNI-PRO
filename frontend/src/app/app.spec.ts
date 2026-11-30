@@ -70,4 +70,15 @@ describe('routes', () => {
     expect(routes[0]).toMatchObject({ path: '', redirectTo: 'produkcja' });
     expect(routes.map((route) => route.path)).toEqual(['', 'produkcja', 'cnc', 'slowniki', 'obecnosc', '**']);
   });
+
+  it('nadaje kartom polskie tytuły w stylu UNI-PRO Radom', () => {
+    const titles = routes.flatMap((route) => (typeof route.title === 'string' ? [route.title] : []));
+
+    expect(titles).toEqual([
+      'Produkcja – UNI-PRO Radom',
+      'Detale CNC – UNI-PRO Radom',
+      'Słowniki – UNI-PRO Radom',
+      'Obecność – UNI-PRO Radom',
+    ]);
+  });
 });

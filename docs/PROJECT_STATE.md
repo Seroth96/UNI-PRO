@@ -76,6 +76,8 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 
 **Layout (`app.ts`):** górny pasek `#1B2A8F` z logo UNI-PRO Radom (`frontend/public/logo.png`, serwowane jako `/logo.png`), zakładki `Produkcja`, `Detale CNC`, `Słowniki`, `Obecność` i kropka statusu API (`/api/health`, odświeżana co 30 s: zielona, żółta gdy baza niedostępna, czerwona gdy API nie odpowiada, tooltip z opisem).
 
+**Karta przeglądarki:** tytuł domyślny „UNI-PRO Radom – system produkcji”, tytuły tras w formie „Produkcja – UNI-PRO Radom” (`app.routes.ts`), `lang="pl"`, `theme-color` `#1B2A8F`. Ikony w `frontend/public/`: `favicon.ico`, `favicon.png`, `apple-touch-icon.png` (monogram „UP” granat `#313280` na żółtym `#FFED00`, kolory z logo; do zastąpienia, jeśli powstanie oficjalna ikona kwadratowa).
+
 **Zbiorcza tabela produkcji:**
 - Filtry: miesiąc (domyślnie bieżący), typ wentylatora, wyszukiwarka (debounce 300 ms), „Ukryj gotowe (GOT)”, „Pokaż zarchiwizowane”; przyciski „+ Nowe zamówienie” i „Drukuj”.
 - Kolumny: `LP`, `Typ / Model / Usługa`, `Firma`, `#`, `Termin`, etapy ze słownika `productionStages` (tooltip z pełną nazwą), akcje (Edytuj, Usuń). Przy etapie `Sil` widoczna `motorNote`.
