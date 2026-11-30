@@ -17,6 +17,7 @@ export class OrderFilterState {
     search: this.search(),
     hideDone: this.hideDone(),
     includeArchived: this.includeArchived(),
+    includeCarryOver: true,
   }));
 
   private searchTimer: ReturnType<typeof setTimeout> | undefined;

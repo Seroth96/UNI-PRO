@@ -33,6 +33,9 @@
           >
             <td class="col-lp">{{ row.order.orderNumber }}</td>
             <td class="col-model">
+              @if (row.carriedFrom; as month) {
+                <span class="carried" [title]="'Przeniesione z miesiąca ' + row.order.productionMonth">↪ {{ month }}</span>
+              }
               @if (row.material; as material) {
                 <span class="material" [title]="material.name">{{ material.code }}</span>
               }

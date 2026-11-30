@@ -15,6 +15,7 @@ RUN dotnet publish backend/Backend.csproj -c Release -o /app/publish /p:UseAppHo
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
 WORKDIR /app
+RUN apk add --no-cache tzdata
 COPY --from=backend /app/publish ./
 COPY --from=frontend /src/frontend/dist/frontend/browser ./wwwroot
 RUN mkdir -p /app/data

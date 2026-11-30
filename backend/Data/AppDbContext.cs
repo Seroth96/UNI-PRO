@@ -72,6 +72,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             entity.HasIndex(x => new { x.OrderId, x.ProductionStageId }).IsUnique();
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.CompletedAt).HasConversion(
+                value => value,
+                value => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : value);
             entity.HasOne(x => x.Order).WithMany(x => x.Stages).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.ProductionStage).WithMany().HasForeignKey(x => x.ProductionStageId).OnDelete(DeleteBehavior.Restrict);
         });

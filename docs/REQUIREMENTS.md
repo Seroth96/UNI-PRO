@@ -91,7 +91,11 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
   - `Notes` (opcjonalne uwagi ogólne)
   - `ProductionMonth` (rok + miesiąc, np. `2026-11`, do grupowania miesięcznego)
 - Filtrowanie po miesiącu, firmie, typie wentylatora, wyszukiwarka tekstowa oraz filtr „Ukryj gotowe (`GOT = Done`)”.
-- Sortowanie listy: po miesiącu produkcji i `LP`. Planowane w kolejnym etapie (jeszcze nie zrealizowane): sortowanie według terminów, m.in. dla zamówień, które przechodzą na następny miesiąc.
+- Sortowanie listy: po miesiącu produkcji i `LP` (przeniesione zamówienia z wcześniejszych miesięcy są na górze). Planowane w kolejnym etapie (jeszcze nie zrealizowane): sortowanie według terminów.
+- **Tabele są per miesiąc produkcji i przenoszą nieskończone zamówienia.** Tabela miesiąca M pokazuje zamówienia z miesiąca M oraz zamówienia z wcześniejszych miesięcy, których etap `GOT` nie jest `Done`. Zamówienie oznaczone jako gotowe (`GOT = Done`) zostaje w tabeli miesiąca, w którym je oznaczono jako gotowe, a w następnym miesiącu przestaje się pojawiać.
+  - W związku z tym aplikacja pamięta datę kliknięcia „gotowe”: `CompletedAt` etapu (UTC) jest ustawiane przy przejściu etapu w `Done`, czyszczone przy wyjściu ze `Done`, a ponowne oznaczenie ustawia nową datę. Granicą miesiąca jest północ w strefie czasowej `Europe/Warsaw`.
+  - Zamówienia gotowe bez zapisanej daty (sprzed wprowadzenia tej funkcji) nie są przenoszone.
+  - Przeniesione zamówienia są oznaczone w tabeli znaczkiem `↪ <miesiąc>` (w podpowiedzi miesiąc produkcji) i zachowują `LP` ze swojego miesiąca.
 
 ### RF-4. Moduł: Zbiorcza tabela produkcji (etapy główne)
 - Widok tabelaryczny odpowiadający papierowej „Zbiorczej tabeli produkcji”:

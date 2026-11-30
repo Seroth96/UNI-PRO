@@ -103,6 +103,7 @@ export function makeOrder(overrides: Partial<OrderDto> = {}): OrderDto {
       name: stage.name,
       displayOrder: stage.displayOrder,
       status: 'Todo' as ProductionTaskStatus,
+      completedAt: null,
     })),
     cuttingParts: [],
     ...overrides,

@@ -4,7 +4,7 @@ import { DictionaryDto, MaterialDto, OrderDto, OrderFilters, ProductionTaskStatu
 import { DictionariesService } from '../../services/dictionaries.service';
 import { OrdersService } from '../../services/orders.service';
 import { CncCell, buildCncColumns, pickCell } from '../../shared/cnc-columns';
-import { monthLabel } from '../../shared/date-utils';
+import { isCarriedOver, monthLabel, monthShort } from '../../shared/date-utils';
 import { OrderAlert, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
@@ -15,6 +15,7 @@ interface CncRow {
   readonly order: OrderDto;
   readonly alert: OrderAlert | null;
   readonly material: MaterialDto | null;
+  readonly carriedFrom: string | null;
   readonly cells: readonly (CncCell | null)[];
 }
 
@@ -52,9 +53,11 @@ export class CncTablePage {
   protected readonly rows = computed<readonly CncRow[]>(() => {
     const columns = this.columns();
     const materials = this.materials();
+    const selectedMonth = this.filters.month();
     return this.orders().map((order) => ({
       order,
       alert: orderAlert(order, this.today),
+      carriedFrom: isCarriedOver(order.productionMonth, selectedMonth) ? monthShort(order.productionMonth) : null,
       material: materials.find((material) => material.id === order.materialId && !material.isDefault) ?? null,
       cells: columns.map((column) => pickCell(column, order)),
     }));

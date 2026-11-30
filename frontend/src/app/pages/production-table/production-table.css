@@ -115,6 +115,14 @@ button.link.danger {
   vertical-align: middle;
 }
 
+.carried {
+  margin-right: 0.35rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-style: italic;
+  cursor: help;
+}
+
 .motor-note {
   margin-left: 0.35rem;
   font-weight: 700;
