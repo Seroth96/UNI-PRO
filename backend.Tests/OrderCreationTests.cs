@@ -12,6 +12,7 @@ public class OrderCreationTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [Theory]
     [InlineData("WP", 19, 7)]
     [InlineData("WPM", 19, 7)]
+    [InlineData("WT", 0, 26)]
     [InlineData("USLUGA", 0, 26)]
     public async Task CreateOrder_GeneratesStagesAndCuttingPartsFromDictionaries(string fanTypeCode, int expectedTodo, int expectedNotApplicable)
     {
@@ -38,6 +39,39 @@ public class OrderCreationTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal(ProductionTaskStatus.Todo, order.CuttingParts.Single(x => x.Code == "S").Status);
         Assert.Equal(ProductionTaskStatus.NotApplicable, order.CuttingParts.Single(x => x.Code == "TW2").Status);
+    }
+
+    [Fact]
+    public async Task CreateOrder_WithoutMaterial_UsesDefaultBlackSteel()
+    {
+        var order = await client.CreateOrder(OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: "2026-06"));
+
+        Assert.Equal("CZ", order.MaterialCode);
+        Assert.Equal("Stal czarna", order.MaterialName);
+        Assert.Equal(await client.GetMaterialId("CZ"), order.MaterialId);
+    }
+
+    [Theory]
+    [InlineData("304", "Stal nierdzewna 304")]
+    [InlineData("316", "Stal kwasoodporna 316")]
+    public async Task CreateOrder_WithMaterial_StoresAndReturnsIt(string code, string name)
+    {
+        var materialId = await client.GetMaterialId(code);
+
+        var created = await client.CreateOrder(OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: "2026-05", materialId: materialId));
+        var fetched = await client.GetOrder(created.Id);
+
+        Assert.Equal(code, fetched.MaterialCode);
+        Assert.Equal(name, fetched.MaterialName);
+        Assert.Equal(materialId, fetched.MaterialId);
+    }
+
+    [Fact]
+    public async Task CreateOrder_RejectsUnknownMaterial()
+    {
+        var body = OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), materialId: 9999);
+
+        await OrdersTestSupport.AssertValidationError(await client.PostAsJsonAsync("/api/orders", body), "materialId");
     }
 
     [Fact]

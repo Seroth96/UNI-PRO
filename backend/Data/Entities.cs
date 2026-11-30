@@ -29,6 +29,15 @@ public class FanTypePart
     public bool IsDefault { get; set; }
 }
 
+public class Material
+{
+    public int Id { get; set; }
+    public required string Code { get; set; }
+    public required string Name { get; set; }
+    public int DisplayOrder { get; set; }
+    public bool IsDefault { get; set; }
+}
+
 public class ProductionStage
 {
     public int Id { get; set; }

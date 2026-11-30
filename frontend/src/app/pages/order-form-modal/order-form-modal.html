@@ -34,6 +34,19 @@
       </label>
 
       <label>
+        Materiał
+        <select formControlName="materialId">
+          <option [ngValue]="null" disabled>Wybierz materiał</option>
+          @for (material of materials(); track material.id) {
+            <option [ngValue]="material.id">{{ material.name }}</option>
+          }
+        </select>
+        @if (fieldError('materialId'); as message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+
+      <label>
         Firma
         <input type="text" formControlName="company" />
         @if (fieldError('company'); as message) {

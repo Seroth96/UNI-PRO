@@ -20,9 +20,16 @@ internal static class OrdersTestSupport
         return fanTypes!.Single(x => x.Code == code).Id;
     }
 
+    public static async Task<int> GetMaterialId(this HttpClient client, string code)
+    {
+        var materials = await client.GetFromJsonAsync<List<MaterialDto>>("/api/dictionaries/materials");
+        return materials!.Single(x => x.Code == code).Id;
+    }
+
     public static object OrderBody(
         int fanTypeId,
         string month = "2026-11",
+        int? materialId = null,
         string model = "WP256/401RD90",
         string company = "BECZ",
         int quantity = 1,
@@ -36,6 +43,7 @@ internal static class OrdersTestSupport
             orderNumber,
             modelOrService = model,
             fanTypeId,
+            materialId,
             company,
             quantity,
             deadline = "2026-12-15",

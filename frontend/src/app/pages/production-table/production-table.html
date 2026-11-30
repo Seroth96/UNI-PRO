@@ -67,6 +67,9 @@
             <td class="col-lp">{{ row.order.orderNumber }}</td>
             <td class="col-model">
               <span class="fan-type">{{ row.order.fanTypeCode }}</span>
+              @if (row.material; as material) {
+                <span class="material" [title]="material.name">{{ material.code }}</span>
+              }
               {{ row.order.modelOrService }}
             </td>
             <td class="col-company">{{ row.order.company }}</td>
@@ -107,6 +110,7 @@
   <app-order-form-modal
     [order]="editedOrder()"
     [fanTypes]="fanTypes()"
+    [materials]="materials()"
     [defaultMonth]="month()"
     (saved)="onOrderSaved($event)"
     (closed)="closeEditor()"

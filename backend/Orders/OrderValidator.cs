@@ -44,6 +44,11 @@ public static partial class OrderValidator
             errors["fanTypeId"] = ["Wybrany typ wentylatora nie istnieje."];
         }
 
+        if (request.MaterialId is { } materialId && !await db.Materials.AnyAsync(x => x.Id == materialId, ct))
+        {
+            errors["materialId"] = ["Wybrany materiał nie istnieje."];
+        }
+
         return errors;
     }
 

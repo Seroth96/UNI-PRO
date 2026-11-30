@@ -14,7 +14,8 @@ public class DictionaryEndpointsTests(ApiFactory factory) : IClassFixture<ApiFac
         var dictionaries = await client.GetFromJsonAsync<DictionariesDto>("/api/dictionaries");
 
         Assert.NotNull(dictionaries);
-        Assert.Equal(["WP", "WPM", "USLUGA"], dictionaries.FanTypes.Select(x => x.Code));
+        Assert.Equal(["WP", "WPM", "WT", "USLUGA"], dictionaries.FanTypes.Select(x => x.Code));
+        Assert.Equal(["CZ", "304", "316"], dictionaries.Materials.Select(x => x.Code));
         Assert.Equal(26, dictionaries.CuttingParts.Count);
         Assert.Equal("Ł", dictionaries.CuttingParts[0].Code);
         Assert.Equal("WS", dictionaries.CuttingParts[^1].Code);
@@ -26,12 +27,26 @@ public class DictionaryEndpointsTests(ApiFactory factory) : IClassFixture<ApiFac
     }
 
     [Fact]
-    public async Task GetFanTypes_ReturnsThreeTypes()
+    public async Task GetFanTypes_ReturnsFourTypesWithPolishNames()
     {
         var fanTypes = await client.GetFromJsonAsync<List<FanTypeDto>>("/api/dictionaries/fan-types");
 
         Assert.NotNull(fanTypes);
-        Assert.Equal(["WP", "WPM", "USLUGA"], fanTypes.Select(x => x.Code));
+        Assert.Equal(["WP", "WPM", "WT", "USLUGA"], fanTypes.Select(x => x.Code));
+        Assert.Equal(
+            ["Wentylator promieniowy", "Wentylator promieniowy modułowy do zabudowy", "Wentylator transportowy", "Usługa"],
+            fanTypes.Select(x => x.Name));
+    }
+
+    [Fact]
+    public async Task GetMaterials_ReturnsBlackSteelAsDefaultAndTwoStainlessGrades()
+    {
+        var materials = await client.GetFromJsonAsync<List<MaterialDto>>("/api/dictionaries/materials");
+
+        Assert.NotNull(materials);
+        Assert.Equal(["CZ", "304", "316"], materials.Select(x => x.Code));
+        Assert.Equal(["Stal czarna", "Stal nierdzewna 304", "Stal kwasoodporna 316"], materials.Select(x => x.Name));
+        Assert.Equal("CZ", Assert.Single(materials, x => x.IsDefault).Code);
     }
 
     [Fact]
@@ -79,9 +94,10 @@ public class DictionaryEndpointsTests(ApiFactory factory) : IClassFixture<ApiFac
     }
 
     [Fact]
-    public async Task GetCuttingParts_ForService_ReturnsNoParts()
+    public async Task GetCuttingParts_ForServiceAndTransportFan_ReturnsNoParts()
     {
         Assert.Empty(await GetPartCodes("USLUGA"));
+        Assert.Empty(await GetPartCodes("WT"));
     }
 
     [Fact]

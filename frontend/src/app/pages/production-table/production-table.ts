@@ -1,6 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { DictionaryDto, OrderDto, OrderFilters, ProductionStageDto, ProductionTaskStatus } from '../../models/api.models';
+import {
+  DictionaryDto,
+  MaterialDto,
+  OrderDto,
+  OrderFilters,
+  ProductionStageDto,
+  ProductionTaskStatus,
+} from '../../models/api.models';
 import { DictionariesService } from '../../services/dictionaries.service';
 import { OrdersService } from '../../services/orders.service';
 import { currentMonth, monthLabel } from '../../shared/date-utils';
@@ -17,6 +24,7 @@ interface OrderRow {
   readonly order: OrderDto;
   readonly cells: readonly StageCell[];
   readonly alert: OrderAlert | null;
+  readonly material: MaterialDto | null;
 }
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -53,15 +61,18 @@ export class ProductionTablePage {
 
   protected readonly stages = computed(() => this.dictionary()?.productionStages ?? []);
   protected readonly fanTypes = computed(() => this.dictionary()?.fanTypes ?? []);
+  protected readonly materials = computed(() => this.dictionary()?.materials ?? []);
   protected readonly printTitle = computed(
     () => `Zbiorcza tabela produkcji – ${this.month() ? monthLabel(this.month()) : 'wszystkie miesiące'}`,
   );
 
   protected readonly rows = computed<readonly OrderRow[]>(() => {
     const stages = this.stages();
+    const materials = this.materials();
     return this.orders().map((order) => ({
       order,
       alert: orderAlert(order, this.today),
+      material: materials.find((material) => material.id === order.materialId && !material.isDefault) ?? null,
       cells: stages.map((stage) => ({
         stage,
         status: order.stages.find((orderStage) => orderStage.stageId === stage.id)?.status ?? null,

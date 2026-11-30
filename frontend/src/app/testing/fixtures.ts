@@ -6,13 +6,19 @@ export const STAGES: readonly ProductionStageDto[] = ['W', 'Pst', 'Sp', 'Mal/Śr
 
 export const DICTIONARY: DictionaryDto = {
   fanTypes: [
-    { id: 1, code: 'WP', name: 'Wentylator standardowy', displayOrder: 1 },
-    { id: 2, code: 'WPM', name: 'Wentylator dwustronny', displayOrder: 2 },
-    { id: 3, code: 'USLUGA', name: 'Usługa', displayOrder: 3 },
+    { id: 1, code: 'WP', name: 'Wentylator promieniowy', displayOrder: 1 },
+    { id: 2, code: 'WPM', name: 'Wentylator promieniowy modułowy do zabudowy', displayOrder: 2 },
+    { id: 4, code: 'WT', name: 'Wentylator transportowy', displayOrder: 3 },
+    { id: 3, code: 'USLUGA', name: 'Usługa', displayOrder: 4 },
   ],
   cuttingParts: [],
   fanTypeParts: [],
   productionStages: STAGES,
+  materials: [
+    { id: 1, code: 'CZ', name: 'Stal czarna', displayOrder: 1, isDefault: true },
+    { id: 2, code: '304', name: 'Stal nierdzewna 304', displayOrder: 2, isDefault: false },
+    { id: 3, code: '316', name: 'Stal kwasoodporna 316', displayOrder: 3, isDefault: false },
+  ],
 };
 
 export function makeOrder(overrides: Partial<OrderDto> = {}): OrderDto {
@@ -22,6 +28,9 @@ export function makeOrder(overrides: Partial<OrderDto> = {}): OrderDto {
     modelOrService: 'WP256/401RD90',
     fanTypeId: 1,
     fanTypeCode: 'WP',
+    materialId: 1,
+    materialCode: 'CZ',
+    materialName: 'Stal czarna',
     company: 'BECZ',
     quantity: 2,
     deadline: '2099-12-31',

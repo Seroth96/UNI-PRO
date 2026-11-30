@@ -71,6 +71,23 @@ describe('ProductionTablePage', () => {
     expect(row.querySelector('.motor-note')?.textContent?.trim()).toBe('D');
   });
 
+  it('pokazuje znaczek materiału przy modelu tylko dla stali innej niż czarna', async () => {
+    const fixture = await setup([
+      makeOrder({ id: 1, materialId: 1, materialCode: 'CZ', materialName: 'Stal czarna' }),
+      makeOrder({ id: 2, materialId: 2, materialCode: '304', materialName: 'Stal nierdzewna 304' }),
+      makeOrder({ id: 3, materialId: 3, materialCode: '316', materialName: 'Stal kwasoodporna 316' }),
+    ]);
+
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr'));
+    const badges = rows.map((row) => row.querySelector<HTMLElement>('.material'));
+
+    expect(badges[0]).toBeNull();
+    expect(badges[1]?.textContent?.trim()).toBe('304');
+    expect(badges[1]?.title).toBe('Stal nierdzewna 304');
+    expect(badges[2]?.textContent?.trim()).toBe('316');
+    expect(badges[2]?.title).toBe('Stal kwasoodporna 316');
+  });
+
   it('wyróżnia wiersze pilne i po terminie, ale nie zakończone', async () => {
     const finishedOverdue = withStageStatus(makeOrder({ id: 3, deadline: '2020-01-01' }), 'GOT', 'Done');
     const fixture = await setup([

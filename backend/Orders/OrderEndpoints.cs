@@ -96,6 +96,7 @@ public static class OrderEndpoints
             ? request.OrderNumber.Value
             : (await db.Orders.Where(x => x.ProductionMonth == month).MaxAsync(x => (int?)x.OrderNumber, ct) ?? 0) + 1;
 
+        var materialId = request.MaterialId ?? await db.Materials.Where(x => x.IsDefault).Select(x => x.Id).FirstAsync(ct);
         var defaultPartIds = await GetDefaultPartIds(db, request.FanTypeId, ct);
         var stageIds = await db.ProductionStages.Select(x => x.Id).ToListAsync(ct);
         var partIds = await db.CuttingParts.Select(x => x.Id).ToListAsync(ct);
@@ -105,6 +106,7 @@ public static class OrderEndpoints
             OrderNumber = orderNumber,
             ModelOrService = request.ModelOrService!.Trim(),
             FanTypeId = request.FanTypeId,
+            MaterialId = materialId,
             Company = request.Company!.Trim(),
             Quantity = request.Quantity,
             Deadline = request.Deadline!.Value,
@@ -155,6 +157,11 @@ public static class OrderEndpoints
 
         order.ModelOrService = request.ModelOrService!.Trim();
         order.FanTypeId = request.FanTypeId;
+        if (request.MaterialId is { } requestedMaterialId)
+        {
+            order.MaterialId = requestedMaterialId;
+        }
+
         order.Company = request.Company!.Trim();
         order.Quantity = request.Quantity;
         order.Deadline = request.Deadline!.Value;
@@ -225,6 +232,7 @@ public static class OrderEndpoints
     private static IQueryable<Order> OrdersWithDetails(AppDbContext db) =>
         db.Orders
             .Include(x => x.FanType)
+            .Include(x => x.Material)
             .Include(x => x.Stages).ThenInclude(x => x.ProductionStage)
             .Include(x => x.CuttingParts).ThenInclude(x => x.CuttingPart)
             .AsSplitQuery();
@@ -258,6 +266,9 @@ public static class OrderEndpoints
         order.ModelOrService,
         order.FanTypeId,
         order.FanType.Code,
+        order.MaterialId,
+        order.Material.Code,
+        order.Material.Name,
         order.Company,
         order.Quantity,
         order.Deadline,

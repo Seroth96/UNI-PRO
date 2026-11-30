@@ -26,9 +26,10 @@ docker-compose.yml             serwis unipro, port 8080, wolumen ./data
 | Metoda | Ścieżka | Opis |
 |---|---|---|
 | GET | `/api/health` | `{ status: "ok", database: bool }`, sprawdza dostępność bazy przez otwarcie połączenia |
-| GET | `/api/dictionaries` | komplet słowników w jednym żądaniu: `fanTypes`, `cuttingParts`, `fanTypeParts`, `productionStages`, posortowane po `DisplayOrder` |
-| GET | `/api/dictionaries/fan-types` | typy wentylatorów / zleceń (`WP`, `WPM`, `USLUGA`) |
-| GET | `/api/dictionaries/cutting-parts` | części CNC; opcjonalnie `?fanTypeCode=WP` zwraca części przypisane do typu (kod bez rozróżniania wielkości liter; `USLUGA` i nieznany kod zwracają `[]`) |
+| GET | `/api/dictionaries` | komplet słowników w jednym żądaniu: `fanTypes`, `cuttingParts`, `fanTypeParts`, `productionStages`, `materials`, posortowane po `DisplayOrder` |
+| GET | `/api/dictionaries/fan-types` | typy wentylatorów / zleceń (`WP`, `WPM`, `WT`, `USLUGA`) |
+| GET | `/api/dictionaries/materials` | materiały (`CZ` stal czarna, domyślny, `304`, `316`) |
+| GET | `/api/dictionaries/cutting-parts` | części CNC; opcjonalnie `?fanTypeCode=WP` zwraca części przypisane do typu (kod bez rozróżniania wielkości liter; `WT`, `USLUGA` i nieznany kod zwracają `[]`) |
 | GET | `/api/dictionaries/production-stages` | etapy główne produkcji |
 | GET | `/api/orders` | lista zamówień z `stages` i `cuttingParts`, sortowana po `productionMonth`, `orderNumber`; filtry query: `month` (`RRRR-MM`), `company` (zawiera, bez rozróżniania wielkości liter), `fanTypeCode`, `search` (`modelOrService`, `company`, `motorNote`, `notes`), `hideDone` (ukrywa zamówienia z `GOT = Done`), `includeArchived` (domyślnie `false`) |
 | GET | `/api/orders/{id}` | szczegóły zamówienia ze `stages` i `cuttingParts`, 404 gdy brak |
@@ -40,7 +41,7 @@ docker-compose.yml             serwis unipro, port 8080, wolumen ./data
 
 Endpointy zwracają DTO (`backend/Dictionaries/DictionaryDtos.cs`, `backend/Orders/OrderDtos.cs`), nie encje EF. JSON w camelCase, enumy jako stringi (`Todo`, `InProgress`, `Done`, `NotApplicable`).
 
-Zamówienie (`OrderRequest`): `orderNumber` (opcjonalny; gdy brak lub `<= 0`, wyliczany jako `max + 1` w danym `productionMonth`), `modelOrService`, `fanTypeId`, `company`, `quantity` (`>= 1`), `deadline` (`RRRR-MM-DD`), `isUrgent`, `motorNote`, `notes`, `productionMonth` (`RRRR-MM`), `isArchived`. Błędy walidacji zwracają 400 (`ValidationProblem`, klucze w camelCase, komunikaty po polsku). Błędny `month` w filtrze też daje 400, nieznany `fanTypeCode` daje pustą listę.
+Zamówienie (`OrderRequest`): `orderNumber` (opcjonalny; gdy brak lub `<= 0`, wyliczany jako `max + 1` w danym `productionMonth`), `modelOrService`, `fanTypeId`, `materialId` (opcjonalny; przy tworzeniu bez wartości zamówienie dostaje materiał domyślny, czyli stal czarną, a w `PUT` brak wartości zostawia dotychczasowy materiał; nieistniejący `id` daje 400), `company`, `quantity` (`>= 1`), `deadline` (`RRRR-MM-DD`), `isUrgent`, `motorNote`, `notes`, `productionMonth` (`RRRR-MM`), `isArchived`. Błędy walidacji zwracają 400 (`ValidationProblem`, klucze w camelCase, komunikaty po polsku). Błędny `month` w filtrze też daje 400, nieznany `fanTypeCode` daje pustą listę.
 
 Pozostałe ścieżki `/api/...` zwracają 404. Wszystko inne trafia do `index.html` (Angular SPA, pliki z `wwwroot`).
 
@@ -53,17 +54,18 @@ Przy starcie aplikacja wykonuje `Database.Migrate()`. Seed słowników jest czę
 
 | Tabela | Pola | Seed |
 |---|---|---|
-| `FanTypes` | `Id`, `Code` (unikalny), `Name`, `DisplayOrder` | 3: `WP`, `WPM`, `USLUGA` |
+| `FanTypes` | `Id`, `Code` (unikalny), `Name`, `DisplayOrder` | 4: `WP` (wentylator promieniowy), `WPM` (promieniowy modułowy do zabudowy), `WT` (transportowy), `USLUGA`; kolejność w UI: WP, WPM, WT, USLUGA |
+| `Materials` | `Id`, `Code` (unikalny), `Name`, `DisplayOrder`, `IsDefault` | 3: `CZ` stal czarna (domyślny), `304` stal nierdzewna, `316` stal kwasoodporna |
 | `CuttingParts` | `Id`, `Code` (unikalny), `Name`, `IsCnc`, `DisplayOrder`, `ColumnGroup` (nullable) | 26 części `Ł` do `WS`; `ColumnGroup` dla par `S-TW2`, `BN-PNK`, `BW-PBK`, `Ti-Pan`, `Pn-PNS`, `Pb-PBS`, `KW-PW` |
-| `FanTypeParts` | klucz złożony (`FanTypeId`, `CuttingPartId`), `IsDefault` | 38: `WP` 19 (12 wspólnych + 7 własnych), `WPM` 19, `USLUGA` brak |
+| `FanTypeParts` | klucz złożony (`FanTypeId`, `CuttingPartId`), `IsDefault` | 38: `WP` 19 (12 wspólnych + 7 własnych), `WPM` 19, `WT` i `USLUGA` brak (części dla `WT` do uzupełnienia nową migracją) |
 | `ProductionStages` | `Id`, `Code` (unikalny), `Name`, `DisplayOrder` | 8: `W`, `Pst`, `Sp`, `Mal/Śr`, `Wy`, `Sil`, `M`, `GOT` |
-| `Orders` | `Id`, `OrderNumber`, `ModelOrService`, `FanTypeId` (FK, restrict), `Company`, `Quantity`, `Deadline` (`DateOnly`), `IsUrgent`, `MotorNote`, `Notes`, `ProductionMonth` (`RRRR-MM`), `IsArchived`, `CreatedAt`; indeks (`ProductionMonth`, `OrderNumber`) | brak |
+| `Orders` | `Id`, `OrderNumber`, `ModelOrService`, `FanTypeId` (FK, restrict), `MaterialId` (FK, restrict), `Company`, `Quantity`, `Deadline` (`DateOnly`), `IsUrgent`, `MotorNote`, `Notes`, `ProductionMonth` (`RRRR-MM`), `IsArchived`, `CreatedAt`; indeks (`ProductionMonth`, `OrderNumber`) | brak |
 | `OrderStages` | `Id`, `OrderId` (cascade), `ProductionStageId`, `Status` (string); unikalny indeks (`OrderId`, `ProductionStageId`) | brak |
 | `OrderCuttingParts` | `Id`, `OrderId` (cascade), `CuttingPartId`, `Status` (string); unikalny indeks (`OrderId`, `CuttingPartId`) | brak |
 
 `Status` to enum `ProductionTaskStatus` (`Todo`, `InProgress`, `Done`, `NotApplicable`), zapisywany w bazie jako tekst. Przy tworzeniu zamówienia powstają wiersze `OrderStages` dla wszystkich etapów (`Todo`) i `OrderCuttingParts` dla wszystkich części: `Todo`, gdy para (typ, część) ma `IsDefault = true` w `FanTypeParts`, w przeciwnym razie `NotApplicable`.
 
-Migracje: `backend/Migrations/` (`InitialDictionaries`, `AddOrders`). Nową migrację generuj w kontenerze SDK (lokalnie Smart App Control blokuje `dotnet ef`): `dotnet ef migrations add <Nazwa> --project backend --output-dir Migrations` z `dotnet-ef` w wersji 10.0.15. `DesignTimeDbContextFactory` pozwala narzędziu działać bez startu aplikacji.
+Migracje: `backend/Migrations/` (`InitialDictionaries`, `AddOrders`, `AddMaterialsAndTransportFans`). Ostatnia zmienia nazwy typów `WP` i `WPM`, dodaje typ `WT` i słownik materiałów oraz kolumnę `Orders.MaterialId` (istniejące zamówienia dostają stal czarną, co sprawdza test migracji). Nową migrację generuj w kontenerze SDK (lokalnie Smart App Control blokuje `dotnet ef`): `dotnet ef migrations add <Nazwa> --project backend --output-dir Migrations` z `dotnet-ef` w wersji 10.0.15. `DesignTimeDbContextFactory` pozwala narzędziu działać bez startu aplikacji.
 
 ## Widoki frontendu
 Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w Dockerze jest serwowany przez backend). Interfejs jest w całości po polsku, daty w formacie `dd.MM.yyyy` (locale `pl-PL`).
@@ -80,10 +82,10 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 
 **Zbiorcza tabela produkcji:**
 - Filtry: miesiąc (domyślnie bieżący), typ wentylatora, wyszukiwarka (debounce 300 ms), „Ukryj gotowe (GOT)”, „Pokaż zarchiwizowane”; przyciski „+ Nowe zamówienie” i „Drukuj”.
-- Kolumny: `LP`, `Typ / Model / Usługa`, `Firma`, `#`, `Termin`, etapy ze słownika `productionStages` (tooltip z pełną nazwą), akcje (Edytuj, Usuń). Przy etapie `Sil` widoczna `motorNote`.
+- Kolumny: `LP`, `Typ / Model / Usługa`, `Firma`, `#`, `Termin`, etapy ze słownika `productionStages` (tooltip z pełną nazwą), akcje (Edytuj, Usuń). Przy etapie `Sil` widoczna `motorNote`. Przy modelu mały znaczek materiału (`304`, `316`, tooltip z pełną nazwą), dla stali czarnej bez znaczka.
 - Kliknięcie komórki etapu zmienia status cyklicznie (`Todo` → `InProgress` → `Done` → `NotApplicable`), zapisuje przez `PATCH`, a przy błędzie cofa zmianę i pokazuje komunikat.
 - Wyróżnienie wiersza: `isUrgent` albo termin minął i etap `GOT` nie jest `Done`. Nagłówek i kolumny `LP`, `Typ / Model / Usługa`, `Firma` są `sticky`.
-- Modal zamówienia (`pages/order-form-modal`): dodawanie i edycja wszystkich pól `OrderRequest` (przy edycji także `isArchived`), walidacja po stronie klienta i komunikaty `400` z backendu pokazywane przy polach; usunięcie wymaga potwierdzenia.
+- Modal zamówienia (`pages/order-form-modal`): dodawanie i edycja wszystkich pól `OrderRequest` (w tym wybór materiału, domyślnie stal czarna; przy edycji także `isArchived`), walidacja po stronie klienta i komunikaty `400` z backendu pokazywane przy polach; usunięcie wymaga potwierdzenia.
 - Druk (`@media print`): ukryte menu, filtry i akcje, A4 poziomo (`@page`), tytuł „Zbiorcza tabela produkcji – <miesiąc>”.
 
 **Wspólne elementy:** `shared/status-cell` (komórka 4 stanów, używana też w tabeli CNC), `shared/status.ts` (cykl, symbole, etykiety), `shared/order-alert.ts` (wyróżnianie wierszy), serwisy `DictionariesService` (cache `GET /api/dictionaries`), `OrdersService`, `HealthService`, modele w `models/api.models.ts`.
@@ -109,12 +111,18 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 | Tabela detali CNC (RF-5) | planowane |
 | Panel słowników w UI i edycja słowników przez API (RF-6) | planowane |
 | Lista obecności (RF-7) | planowane |
+| Materiał zamówienia (stal czarna, 304, 316) i typ `WT` wentylator transportowy (RF-1, RF-3) | gotowe |
 | Stylowanie marki, sticky, druk (RNF-2) | planowane, realizowane wraz z widokami |
+
+## Pomysły na później (poza obecnym planem)
+- Sortowanie listy zamówień według terminów, m.in. dla zamówień przechodzących na następny miesiąc (obecnie: miesiąc produkcji, potem `LP`).
+- Lista części CNC dla wentylatorów transportowych `WT` (obecnie brak, wszystkie części startują jako `NotApplicable`).
+- Filtr zamówień po materiale.
 
 ## Plan podziału prac (małe, niezależne PR-y, wg `docs/REQUIREMENTS.md`)
 1. (gotowe) Słowniki + seed + API odczytu.
 2. (gotowe) Zamówienia: encja i CRUD, enum `ProductionTaskStatus`, automatyczne generowanie etapów i części CNC z `FanTypePart`, testy (RF-2, RF-3). UI listy zamówień (formularz, filtry) jest częścią kolejnych kroków z widokami.
 3. (gotowe) Zbiorcza tabela produkcji: widok, cykliczne przełączanie statusu przez PATCH, tooltipy, wyróżnienie pilnych, modal zamówienia, druk (RF-3, RF-4, RNF-2).
-4. Tabela detali CNC: widok generowany ze słowników, filtr WP/WPM/Wszystkie, legenda (RF-5, RNF-2).
+4. Tabela detali CNC: widok generowany ze słowników, filtr WP/WPM/Wszystkie (z uwzględnieniem typu `WT`), legenda (RF-5, RNF-2).
 5. Panel słowników w UI (RF-6).
 6. Lista obecności: pracownicy, widok miesięczny, statusy dnia, podsumowanie (RF-7).
