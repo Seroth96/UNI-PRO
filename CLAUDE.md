@@ -1,12 +1,32 @@
 # UNI-PRO: zasady pracy
 
+Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zamówienia, tabela produkcji, lista obecności).
+
 ## Strategia: trunk-based development
 - Jedyna długo żyjąca gałąź to `main`. Nie twórz gałęzi `develop`, `release` itp.
 - Pracuj na krótko żyjących gałęziach (`claude/...`), małe zmiany, jeden cel na PR.
 - Po zakończeniu pracy **od razu otwórz pull request do `main`** (`gh pr create --base main`), bez czekania na prośbę.
 - Tytuł PR: krótki i opisowy. W opisie podaj, co zmieniono i `Closes #<numer issue>`.
-- Nie pushuj bezpośrednio do `main` i nie merguj własnych PR-ów.
+- Nie pushuj bezpośrednio do `main` i nie merguj własnych PR-ów. `main` wymaga approve właściciela (CODEOWNERS).
 - Nie dodawaj martwego kodu ani flag na zapas; niedokończone funkcje chowaj za flagą, a nie na długiej gałęzi.
+
+## Stack
+- Backend: .NET (Web API), EF Core + SQLite, prosta architektura bez over-engineeringu. Kod w `backend/`, testy w `backend.Tests/`.
+- Frontend: Angular (standalone components, Signals: `signal()`, `computed()`, `input()`), ścisły TypeScript. Kod w `frontend/`.
+- Monorepo, rozwiązanie `UniPro.slnx` w katalogu głównym.
+
+## Konwencje kodu
+- Bez zbędnych komentarzy w kodzie.
+- C#: krótkie inicjalizatory kolekcji (`[]`).
+- TypeScript: zakaz używania `any` i `unknown`. Modele i odpowiedzi API opisuj typami.
+- Etapy produkcji i detale CNC mają 4 stany jako enum, nie `bool`: `Todo`, `InProgress`, `Done`, `NotApplicable`.
+
+## Weryfikacja przed otwarciem każdego PR
+- Uruchom: `dotnet build`, `dotnet test` oraz `npm run build` (i `npx ng test --watch=false`) we `frontend/`.
+- Każdy PR musi aktualizować `docs/PROJECT_STATE.md`.
+- W opisie PR zawsze podawaj: co zmieniono, jak przetestować ręcznie oraz wynik komend build/test.
+- CI (`.github/workflows/ci.yml`) powtarza build i testy backendu oraz frontendu na każdym PR do `main`.
+- Wyjątek: na komputerze właściciela Smart App Control blokuje uruchamianie lokalnie zbudowanych bibliotek .NET (błąd `0x800711C7`), więc `dotnet test` i uruchomienie backendu działają tam tylko w CI. W takim przypadku napisz w opisie PR, że wynik pochodzi z CI.
 
 ## Język
 - Komunikacja z użytkownikiem po polsku.
