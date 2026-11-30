@@ -235,4 +235,26 @@ describe('ProductionTablePage', () => {
 
     expect(root(fixture).querySelector('.print-title')?.textContent).toContain('Zbiorcza tabela produkcji –');
   });
+
+
+  it('przykleja kolumny LP, model, firma, # i termin po lewej bez nachodzenia', async () => {
+    const fixture = await setup();
+
+    const lefts = ['col-lp', 'col-model', 'col-company', 'col-qty', 'col-deadline'].map((name) => {
+      const style = getComputedStyle(root(fixture).querySelector<HTMLElement>('th.' + name) as HTMLElement);
+      return { position: style.position, left: parseFloat(style.left), width: parseFloat(style.minWidth) };
+    });
+
+    expect(lefts.map((item) => item.position)).toEqual(Array(5).fill('sticky'));
+    for (let i = 1; i < lefts.length; i++) {
+      expect(lefts[i].left).toBeCloseTo(lefts[i - 1].left + lefts[i - 1].width);
+    }
+  });
+
+  it('pokazuje stałą legendę z etapami ze słownika', async () => {
+    const fixture = await setup();
+
+    expect(root(fixture).querySelector('app-production-legend .legend')).not.toBeNull();
+    expect(root(fixture).querySelectorAll('app-production-legend .stages li')).toHaveLength(8);
+  });
 });

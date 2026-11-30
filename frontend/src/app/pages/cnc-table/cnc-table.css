@@ -46,7 +46,9 @@
 
 .col-lp,
 .col-model,
-.col-company {
+.col-company,
+.col-qty,
+.col-deadline {
   position: sticky;
   z-index: 1;
   overflow: hidden;
@@ -71,12 +73,26 @@
   min-width: 8rem;
   max-width: 8rem;
   text-align: left !important;
+}
+
+.col-qty {
+  left: 27.5rem;
+  min-width: 3rem;
+  max-width: 3rem;
+}
+
+.col-deadline {
+  left: 30.5rem;
+  min-width: 4.25rem;
+  max-width: 4.25rem;
   border-right: 2px solid var(--primary) !important;
 }
 
 .cnc-table thead th.col-lp,
 .cnc-table thead th.col-model,
-.cnc-table thead th.col-company {
+.cnc-table thead th.col-company,
+.cnc-table thead th.col-qty,
+.cnc-table thead th.col-deadline {
   z-index: 3;
 }
 

@@ -1,0 +1,53 @@
+.legend {
+  flex: none;
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.78rem;
+}
+
+.statuses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1.25rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.85rem;
+}
+
+.statuses strong {
+  color: var(--primary);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  --icon-size: 1.1rem;
+}
+
+.stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stages li {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.stages b {
+  color: var(--primary);
+}
+
+@media print {
+  .legend {
+    display: none;
+  }
+}

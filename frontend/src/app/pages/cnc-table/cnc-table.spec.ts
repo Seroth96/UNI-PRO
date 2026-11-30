@@ -269,4 +269,19 @@ describe('CncTablePage', () => {
 
     expect(root(fixture).querySelector('td.empty')?.textContent).toContain('Brak zamówień');
   });
+
+
+  it('przykleja kolumny LP, model, firma, # i termin po lewej bez nachodzenia', async () => {
+    const fixture = await setup();
+
+    const lefts = ['col-lp', 'col-model', 'col-company', 'col-qty', 'col-deadline'].map((name) => {
+      const style = getComputedStyle(root(fixture).querySelector<HTMLElement>('th.' + name) as HTMLElement);
+      return { position: style.position, left: parseFloat(style.left), width: parseFloat(style.minWidth) };
+    });
+
+    expect(lefts.map((item) => item.position)).toEqual(Array(5).fill('sticky'));
+    for (let i = 1; i < lefts.length; i++) {
+      expect(lefts[i].left).toBeCloseTo(lefts[i - 1].left + lefts[i - 1].width);
+    }
+  });
 });

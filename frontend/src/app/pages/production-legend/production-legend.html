@@ -1,0 +1,20 @@
+<section class="legend" aria-label="Legenda skrótów">
+  <div class="statuses">
+    <strong>Legenda:</strong>
+    @for (item of statuses; track item.status) {
+      <span class="status">
+        <app-status-icon [status]="item.status" />
+        {{ item.label }}
+      </span>
+    }
+  </div>
+
+  <ul class="stages">
+    @for (stage of orderedStages(); track stage.id) {
+      <li>
+        <b>{{ stage.code }}</b>
+        <span>{{ stage.name }}</span>
+      </li>
+    }
+  </ul>
+</section>

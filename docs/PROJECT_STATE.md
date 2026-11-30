@@ -83,7 +83,7 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 | Trasa | Widok |
 |---|---|
 | `/` | przekierowanie na `/produkcja` |
-| `/produkcja` | Zbiorcza tabela produkcji (`pages/production-table`) |
+| `/produkcja` | Zbiorcza tabela produkcji (`pages/production-table`, legenda stale widoczna w `pages/production-legend`) |
 | `/cnc` | Tabela detali CNC (`pages/cnc-table`, legenda stale widoczna w `pages/cnc-legend`) |
 | `/slowniki` | Panel słowników (`pages/dictionaries-admin`), pięć zakładek: **Przypisania** (typ → części CNC jako checkboxy, licznik „Wybrano X z Y”, „Zapisz przypisania”; dotyczy nowych zamówień, istniejące się nie zmieniają), **Części CNC**, **Typy wentylatorów**, **Materiały** (dodawanie, edycja w wierszu, usuwanie z potwierdzeniem; błędy 400/409 z serwera pokazywane po polsku) oraz **Etapy produkcji** (tylko odczyt). Po każdym udanym zapisie `DictionariesService.reload()` odświeża współdzielony cache słowników (`current`), więc pozostałe widoki widzą zmiany po wejściu na nie |
 | `/obecnosc` | placeholder „W przygotowaniu” (`pages/placeholder-page.ts`) |
@@ -97,9 +97,10 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 - Obie tabele (`/produkcja` i `/cnc`) są per miesiąc i przenoszą nieskończone zamówienia z wcześniejszych miesięcy (`includeCarryOver=true`): zamówienie oznaczone jako gotowe (`GOT = Done`) zostaje w tabeli miesiąca, w którym kliknięto „gotowe”, a w następnym przestaje się pojawiać. Przeniesione zamówienia mają znaczek `↪ <miesiąc>` (tooltip: miesiąc produkcji) i zachowują `LP` ze swojego miesiąca.
 - Kolumny: `LP`, `Typ / Model / Usługa`, `Firma`, `#`, `Termin` (dzień i miesiąc `dd.MM`, pełna data w tooltipie), etapy ze słownika `productionStages` (tooltip z pełną nazwą), akcje (Edytuj, Usuń). Przy etapie `Sil` widoczna `motorNote`. Przy modelu mały znaczek materiału (`304`, `316`, tooltip z pełną nazwą), dla stali czarnej bez znaczka.
 - Kliknięcie komórki etapu zmienia status cyklicznie (`Todo` → `InProgress` → `Done` → `NotApplicable`), zapisuje przez `PATCH`, a przy błędzie cofa zmianę i pokazuje komunikat.
-- Wyróżnienie wiersza: `isUrgent` albo termin minął i etap `GOT` nie jest `Done`. Nagłówek i kolumny `LP`, `Typ / Model / Usługa`, `Firma` są `sticky`.
+- Wyróżnienie wiersza: `isUrgent` albo termin minął i etap `GOT` nie jest `Done`. Nagłówek i kolumny `LP`, `Typ / Model / Usługa`, `Firma`, `#` i `Termin` są `sticky` (tak samo w `/cnc`; separator 2 px po `Termin`).
+- **Legenda stale widoczna na dole** (`pages/production-legend`, bez przycisku i bez okna): cztery ikony statusów (`Todo`, `InProgress` = „W trakcie”, `Done`, `NotApplicable`) oraz wszystkie etapy ze słownika `productionStages` (skrót i pełna nazwa). Układ strony wypełnia okno: tabela przewija się wewnątrz, legenda zostaje na dole; w druku jest ukryta.
 - Modal zamówienia (`pages/order-form-modal`): dodawanie i edycja wszystkich pól `OrderRequest` (w tym wybór materiału, domyślnie stal czarna; przy edycji także `isArchived`), walidacja po stronie klienta i komunikaty `400` z backendu pokazywane przy polach; usunięcie wymaga potwierdzenia i jest soft delete. Usunięty typ lub materiał edytowanego zamówienia widać jako nieaktywną opcję „… (usunięty)”.
-- Druk (`@media print`): ukryte menu, filtry i akcje, A4 poziomo (`@page`), tytuł „Zbiorcza tabela produkcji – <miesiąc>”.
+- Druk (`@media print`): ukryte menu, filtry, akcje i legenda, A4 poziomo z marginesami 7 mm (`@page`), `table-layout: fixed`, 6,5 pt, model i firma w jednej linii; 34 zamówienia mieszczą się na jednej stronie (wymagane min. 31), tytuł „Zbiorcza tabela produkcji – <miesiąc>”. Sprawdzone wydrukiem do PDF w Edge.
 
 **Tabela detali CNC (`/cnc`):**
 - Filtry identyczne jak w `/produkcja` (wspólny `shared/order-filter-bar` i `shared/order-filter-state`); przycisk „Drukuj”.
@@ -135,7 +136,7 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 | Zbiorcza tabela produkcji, lista i formularz zamówień w UI, layout z nawigacją (RF-3, RF-4, RNF-2) | gotowe |
 | Tabela detali CNC z legendą i drukiem (RF-5, RNF-2) | gotowe |
 | Panel słowników w UI i edycja słowników przez API (RF-6) | gotowe |
-| Dopracowanie `/produkcja`: legenda, sticky `#` i `Termin`, wydruk A4 (RF-4, RF-5, RNF-2) | planowane (krok 6) |
+| Dopracowanie `/produkcja`: legenda, sticky `#` i `Termin`, wydruk A4 (RF-4, RF-5, RNF-2) | gotowe |
 | Sztuki zamówienia `Quantity > 1`: backend i API (RF-2, RF-3) | planowane (krok 7) |
 | Sztuki zamówienia `Quantity > 1`: UI podwierszy i druk (RF-2, RF-4, RF-5) | planowane (krok 8) |
 | Lista obecności (RF-7) | planowane (krok 9) |
@@ -153,7 +154,7 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 3. (gotowe) Zbiorcza tabela produkcji: widok, cykliczne przełączanie statusu przez PATCH, tooltipy, wyróżnienie pilnych, modal zamówienia, druk (RF-3, RF-4, RNF-2).
 4. (gotowe) Tabela detali CNC: widok generowany ze słowników, filtr WP/WPM/Wszystkie (z uwzględnieniem typu `WT`), legenda (RF-5, RNF-2).
 5. (gotowe) Panel słowników w UI i edycja słowników przez API (RF-6).
-6. Dopracowanie `/produkcja`: stała legenda na dole (4 ikony statusów + etapy ze słownika `productionStages`, ukryta w druku), `sticky` kolumny `#` i `Termin` w obu tabelach (`/produkcja` i `/cnc`), wydruk A4 poziomo spójny z `/cnc`, min. 31 wierszy na stronie (RF-4, RF-5, RNF-2).
+6. (gotowe) Dopracowanie `/produkcja`: stała legenda na dole (4 ikony statusów + etapy ze słownika `productionStages`, ukryta w druku), `sticky` kolumny `#` i `Termin` w obu tabelach (`/produkcja` i `/cnc`), wydruk A4 poziomo spójny z `/cnc`, min. 31 wierszy na stronie (RF-4, RF-5, RNF-2).
 7. Sztuki zamówienia (`Quantity > 1`): backend, migracja i API, status per sztuka dla etapów i części CNC, przeliczanie wiersza głównego (`Done`/`NotApplicable`/`Todo` gdy wszystkie sztuki takie same, inaczej `InProgress`) (RF-2, RF-3).
 8. Sztuki zamówienia (`Quantity > 1`): UI rozwijanych podwierszy w `/produkcja` i `/cnc` (przycisk tylko dla `Quantity > 1`, klik w wierszu głównym ustawia wszystkie sztuki) oraz opcjonalny druk rozwiniętych sztuk, domyślnie tylko wiersze główne (RF-2, RF-4, RF-5).
 9. Lista obecności: pracownicy, widok miesięczny, statusy dnia, podsumowanie (RF-7).
