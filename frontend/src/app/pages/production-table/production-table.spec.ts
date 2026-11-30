@@ -66,7 +66,8 @@ describe('ProductionTablePage', () => {
     expect(row.querySelector('.col-lp')?.textContent?.trim()).toBe('7');
     expect(row.querySelector('.col-model')?.textContent).toContain('WP256/401RD90');
     expect(row.querySelector('.col-company')?.textContent?.trim()).toBe('BECZ');
-    expect(row.querySelector('.col-deadline')?.textContent?.trim()).toBe('15.12.2026');
+    expect(row.querySelector('.col-deadline')?.textContent?.trim()).toBe('15.12');
+    expect(row.querySelector<HTMLElement>('.col-deadline')?.title).toBe('15.12.2026');
     expect(row.querySelectorAll('.col-stage app-status-cell')).toHaveLength(8);
     expect(row.querySelector('.motor-note')?.textContent?.trim()).toBe('D');
   });
@@ -109,15 +110,15 @@ describe('ProductionTablePage', () => {
     stageButton(fixture, 0).click();
     fixture.detectChanges();
 
-    expect(stageButton(fixture, 0).textContent?.trim()).toBe('/');
+    expect(stageButton(fixture, 0).dataset['status']).toBe('InProgress');
     const request = http.expectOne('/api/orders/1/stages/1');
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({ status: 'InProgress' });
     request.flush({ stageId: 1, code: 'W', name: 'Etap W', displayOrder: 1, status: 'InProgress' });
     fixture.detectChanges();
 
-    expect(stageButton(fixture, 0).textContent?.trim()).toBe('/');
-    expect(root(fixture).querySelector('.error')).toBeNull();
+    expect(stageButton(fixture, 0).dataset['status']).toBe('InProgress');
+    expect(root(fixture).querySelector('.error-banner')).toBeNull();
   });
 
   it('cofa zmianę i pokazuje komunikat, gdy zapis statusu się nie powiedzie', async () => {
@@ -128,8 +129,8 @@ describe('ProductionTablePage', () => {
     http.expectOne('/api/orders/1/stages/3').flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(stageButton(fixture, 2).textContent?.trim()).toBe('☐');
-    expect(root(fixture).querySelector('.error')?.textContent).toContain('Nie udało się zapisać statusu etapu Sp');
+    expect(stageButton(fixture, 2).dataset['status']).toBe('Todo');
+    expect(root(fixture).querySelector('.error-banner')?.textContent).toContain('Nie udało się zapisać statusu etapu Sp');
   });
 
   it('przeładowuje listę z parametrem hideDone po zaznaczeniu filtra', async () => {

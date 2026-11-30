@@ -1,7 +1,14 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { OrderDto, OrderFilters, OrderRequest, OrderStageDto, ProductionTaskStatus } from '../models/api.models';
+import {
+  OrderCuttingPartDto,
+  OrderDto,
+  OrderFilters,
+  OrderRequest,
+  OrderStageDto,
+  ProductionTaskStatus,
+} from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
 export class OrdersService {
@@ -45,5 +52,9 @@ export class OrdersService {
 
   setStageStatus(orderId: number, stageId: number, status: ProductionTaskStatus): Observable<OrderStageDto> {
     return this.http.patch<OrderStageDto>(`/api/orders/${orderId}/stages/${stageId}`, { status });
+  }
+
+  setCuttingPartStatus(orderId: number, cuttingPartId: number, status: ProductionTaskStatus): Observable<OrderCuttingPartDto> {
+    return this.http.patch<OrderCuttingPartDto>(`/api/orders/${orderId}/cutting-parts/${cuttingPartId}`, { status });
   }
 }

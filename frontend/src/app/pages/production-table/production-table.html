@@ -1,44 +1,13 @@
 <section class="page">
   <h1 class="print-title">{{ printTitle() }}</h1>
 
-  <div class="filters">
-    <label>
-      Miesiąc
-      <input type="month" [value]="month()" (change)="onMonthChange($event)" />
-    </label>
-
-    <label>
-      Typ wentylatora
-      <select (change)="onFanTypeChange($event)">
-        <option value="">Wszystkie</option>
-        @for (fanType of fanTypes(); track fanType.id) {
-          <option [value]="fanType.code" [title]="fanType.name">{{ fanType.code }}</option>
-        }
-      </select>
-    </label>
-
-    <label class="search">
-      Szukaj
-      <input type="search" placeholder="Model, firma, notatka..." (input)="onSearchInput($event)" />
-    </label>
-
-    <label class="check">
-      <input type="checkbox" [checked]="hideDone()" (change)="onHideDoneChange($event)" />
-      Ukryj gotowe (GOT)
-    </label>
-
-    <label class="check">
-      <input type="checkbox" [checked]="includeArchived()" (change)="onIncludeArchivedChange($event)" />
-      Pokaż zarchiwizowane
-    </label>
-
-    <span class="spacer"></span>
+  <app-order-filter-bar [state]="filters" [fanTypes]="fanTypes()">
     <button type="button" class="secondary" (click)="print()">Drukuj</button>
     <button type="button" class="primary" (click)="openCreate()">+ Nowe zamówienie</button>
-  </div>
+  </app-order-filter-bar>
 
   @if (error(); as message) {
-    <p class="error" role="alert">{{ message }}</p>
+    <p class="error-banner" role="alert">{{ message }}</p>
   }
 
   <div class="table-wrap">
@@ -74,7 +43,7 @@
             </td>
             <td class="col-company">{{ row.order.company }}</td>
             <td class="col-qty">{{ row.order.quantity }}</td>
-            <td class="col-deadline">{{ row.order.deadline | date: 'dd.MM.yyyy' }}</td>
+            <td class="col-deadline" [title]="row.order.deadline | date: 'dd.MM.yyyy'">{{ row.order.deadline | date: 'dd.MM' }}</td>
             @for (cell of row.cells; track cell.stage.id) {
               <td class="col-stage">
                 @if (cell.status !== null) {
@@ -111,7 +80,7 @@
     [order]="editedOrder()"
     [fanTypes]="fanTypes()"
     [materials]="materials()"
-    [defaultMonth]="month()"
+    [defaultMonth]="filters.month()"
     (saved)="onOrderSaved($event)"
     (closed)="closeEditor()"
   />

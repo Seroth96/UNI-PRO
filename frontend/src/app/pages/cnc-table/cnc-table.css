@@ -1,0 +1,202 @@
+.print-title {
+  display: none;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 6.5rem);
+  min-height: 24rem;
+}
+
+.table-wrap {
+  flex: 1;
+  min-height: 8rem;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.cnc-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.cnc-table th,
+.cnc-table td {
+  padding: 0.3rem 0.35rem;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  text-align: center;
+}
+
+.cnc-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--primary);
+  color: #fff;
+  cursor: default;
+}
+
+.col-lp,
+.col-model,
+.col-company {
+  position: sticky;
+  z-index: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.col-lp {
+  left: 0;
+  min-width: 3.5rem;
+  max-width: 3.5rem;
+}
+
+.col-model {
+  left: 3.5rem;
+  min-width: 16rem;
+  max-width: 16rem;
+  text-align: left !important;
+}
+
+.col-company {
+  left: 19.5rem;
+  min-width: 8rem;
+  max-width: 8rem;
+  text-align: left !important;
+  border-right: 2px solid var(--primary) !important;
+}
+
+.cnc-table thead th.col-lp,
+.cnc-table thead th.col-model,
+.cnc-table thead th.col-company {
+  z-index: 3;
+}
+
+.col-part {
+  min-width: 3rem;
+}
+
+.material {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0 0.3rem;
+  border-radius: 3px;
+  background: #fff3cd;
+  color: #7a5b00;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: help;
+}
+
+.cnc-table tr.urgent td,
+.cnc-table tr.overdue td {
+  background: var(--alert-bg);
+}
+
+.cnc-table tr.overdue td.col-deadline {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.cnc-table tr.archived td {
+  opacity: 0.55;
+}
+
+.cnc-table td.empty {
+  padding: 2rem;
+  color: var(--muted);
+}
+
+@media print {
+  .print-title {
+    display: block;
+    margin: 0 0 2mm;
+    font-size: 11pt;
+  }
+
+  .error-banner {
+    display: none !important;
+  }
+
+  .page {
+    display: block;
+    height: auto;
+    min-height: 0;
+  }
+
+  .table-wrap {
+    overflow: visible;
+    border: none;
+  }
+
+  .cnc-table {
+    --icon-size: 8pt;
+    width: 100%;
+    table-layout: fixed;
+    font-size: 6pt;
+  }
+
+  .cnc-table thead {
+    display: table-header-group;
+  }
+
+  .cnc-table tr {
+    break-inside: avoid;
+  }
+
+  .cnc-table th,
+  .cnc-table td {
+    position: static !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 0.6pt 1pt;
+    overflow: hidden;
+    background: #fff !important;
+    color: #000 !important;
+    border: 0.5pt solid #000 !important;
+    white-space: normal;
+  }
+
+  .cnc-table th.col-lp {
+    width: 4mm;
+  }
+
+  .cnc-table th.col-model {
+    width: 42mm;
+  }
+
+  .cnc-table th.col-company {
+    width: 16mm;
+  }
+
+  .cnc-table th.col-qty {
+    width: 5mm;
+  }
+
+  .cnc-table th.col-deadline {
+    width: 9mm;
+  }
+
+  .cnc-table tr.urgent td,
+  .cnc-table tr.overdue td {
+    background: var(--alert-bg) !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .material {
+    padding: 0 1pt;
+    background: none;
+    border: 0.5pt solid #000;
+    color: #000;
+    font-size: 5.5pt;
+  }
+}

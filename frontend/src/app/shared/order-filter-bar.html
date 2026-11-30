@@ -1,0 +1,34 @@
+<div class="filters">
+  <label>
+    Miesiąc
+    <input type="month" [value]="state().month()" (change)="state().onMonthChange($event)" />
+  </label>
+
+  <label>
+    Typ wentylatora
+    <select (change)="state().onFanTypeChange($event)">
+      <option value="">Wszystkie</option>
+      @for (fanType of fanTypes(); track fanType.id) {
+        <option [value]="fanType.code" [title]="fanType.name">{{ fanType.code }}</option>
+      }
+    </select>
+  </label>
+
+  <label class="search">
+    Szukaj
+    <input type="search" placeholder="Model, firma, notatka..." (input)="state().onSearchInput($event)" />
+  </label>
+
+  <label class="check">
+    <input type="checkbox" [checked]="state().hideDone()" (change)="state().onHideDoneChange($event)" />
+    Ukryj gotowe (GOT)
+  </label>
+
+  <label class="check">
+    <input type="checkbox" [checked]="state().includeArchived()" (change)="state().onIncludeArchivedChange($event)" />
+    Pokaż zarchiwizowane
+  </label>
+
+  <span class="spacer"></span>
+  <ng-content />
+</div>

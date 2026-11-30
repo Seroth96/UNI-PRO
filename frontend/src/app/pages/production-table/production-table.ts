@@ -10,8 +10,10 @@ import {
 } from '../../models/api.models';
 import { DictionariesService } from '../../services/dictionaries.service';
 import { OrdersService } from '../../services/orders.service';
-import { currentMonth, monthLabel } from '../../shared/date-utils';
+import { monthLabel } from '../../shared/date-utils';
 import { OrderAlert, orderAlert } from '../../shared/order-alert';
+import { OrderFilterBar } from '../../shared/order-filter-bar';
+import { OrderFilterState } from '../../shared/order-filter-state';
 import { StatusCell } from '../../shared/status-cell';
 import { OrderFormModal } from '../order-form-modal/order-form-modal';
 
@@ -27,11 +29,9 @@ interface OrderRow {
   readonly material: MaterialDto | null;
 }
 
-const SEARCH_DEBOUNCE_MS = 300;
-
 @Component({
   selector: 'app-production-table',
-  imports: [DatePipe, StatusCell, OrderFormModal],
+  imports: [DatePipe, StatusCell, OrderFilterBar, OrderFormModal],
   templateUrl: './production-table.html',
   styleUrl: './production-table.css',
 })
@@ -40,13 +40,8 @@ export class ProductionTablePage {
   private readonly ordersService = inject(OrdersService);
   private readonly today = new Date();
   private requestSequence = 0;
-  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  protected readonly month = signal(currentMonth(this.today));
-  protected readonly fanTypeCode = signal('');
-  protected readonly search = signal('');
-  protected readonly hideDone = signal(false);
-  protected readonly includeArchived = signal(false);
+  protected readonly filters = new OrderFilterState();
   private readonly reloadTick = signal(0);
 
   protected readonly dictionary = signal<DictionaryDto | null>(null);
@@ -63,7 +58,7 @@ export class ProductionTablePage {
   protected readonly fanTypes = computed(() => this.dictionary()?.fanTypes ?? []);
   protected readonly materials = computed(() => this.dictionary()?.materials ?? []);
   protected readonly printTitle = computed(
-    () => `Zbiorcza tabela produkcji – ${this.month() ? monthLabel(this.month()) : 'wszystkie miesiące'}`,
+    () => `Zbiorcza tabela produkcji – ${this.filters.month() ? monthLabel(this.filters.month()) : 'wszystkie miesiące'}`,
   );
 
   protected readonly rows = computed<readonly OrderRow[]>(() => {
@@ -87,38 +82,10 @@ export class ProductionTablePage {
     });
 
     effect(() => {
-      const filters: OrderFilters = {
-        month: this.month(),
-        fanTypeCode: this.fanTypeCode(),
-        search: this.search(),
-        hideDone: this.hideDone(),
-        includeArchived: this.includeArchived(),
-      };
+      const filters = this.filters.value();
       this.reloadTick();
       untracked(() => this.loadOrders(filters));
     });
-  }
-
-  protected onMonthChange(event: Event): void {
-    this.month.set(this.inputValue(event));
-  }
-
-  protected onFanTypeChange(event: Event): void {
-    this.fanTypeCode.set(this.inputValue(event));
-  }
-
-  protected onSearchInput(event: Event): void {
-    const value = this.inputValue(event);
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.search.set(value), SEARCH_DEBOUNCE_MS);
-  }
-
-  protected onHideDoneChange(event: Event): void {
-    this.hideDone.set(this.isChecked(event));
-  }
-
-  protected onIncludeArchivedChange(event: Event): void {
-    this.includeArchived.set(this.isChecked(event));
   }
 
   protected print(): void {
@@ -159,8 +126,8 @@ export class ProductionTablePage {
 
   protected onOrderSaved(saved: OrderDto): void {
     this.closeEditor();
-    if (this.month() && saved.productionMonth !== this.month()) {
-      this.month.set(saved.productionMonth);
+    if (this.filters.month() && saved.productionMonth !== this.filters.month()) {
+      this.filters.month.set(saved.productionMonth);
     } else {
       this.reloadTick.update((tick) => tick + 1);
     }
@@ -225,13 +192,5 @@ export class ProductionTablePage {
           : order,
       ),
     );
-  }
-
-  private inputValue(event: Event): string {
-    return (event.target as HTMLInputElement | HTMLSelectElement).value;
-  }
-
-  private isChecked(event: Event): boolean {
-    return (event.target as HTMLInputElement).checked;
   }
 }

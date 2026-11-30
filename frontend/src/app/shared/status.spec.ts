@@ -1,5 +1,5 @@
 import { ProductionTaskStatus } from '../models/api.models';
-import { STATUS_SYMBOLS, nextStatus } from './status';
+import { PART_STATUS_LABELS, STATUS_LABELS, nextStatus, statusLabels } from './status';
 
 describe('nextStatus', () => {
   const transitions: readonly (readonly [ProductionTaskStatus, ProductionTaskStatus])[] = [
@@ -22,7 +22,18 @@ describe('nextStatus', () => {
     expect(status).toBe('Todo');
   });
 
-  it('używa symboli z papierowej tabeli', () => {
-    expect(STATUS_SYMBOLS).toEqual({ Todo: '☐', InProgress: '/', Done: 'X', NotApplicable: '—' });
+  it('dla detali zamienia tylko nazwę pośredniego statusu na „Przygotowane do wycięcia”', () => {
+    expect(PART_STATUS_LABELS).toEqual({ ...STATUS_LABELS, InProgress: 'Przygotowane do wycięcia' });
+    expect(statusLabels('part')).toBe(PART_STATUS_LABELS);
+    expect(statusLabels('stage')).toBe(STATUS_LABELS);
+  });
+
+  it('opisuje statusy po polsku', () => {
+    expect(STATUS_LABELS).toEqual({
+      Todo: 'Do zrobienia',
+      InProgress: 'W trakcie',
+      Done: 'Gotowe',
+      NotApplicable: 'Nie dotyczy',
+    });
   });
 });

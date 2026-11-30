@@ -74,7 +74,8 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 |---|---|
 | `/` | przekierowanie na `/produkcja` |
 | `/produkcja` | Zbiorcza tabela produkcji (`pages/production-table`) |
-| `/cnc`, `/slowniki`, `/obecnosc` | placeholder „W przygotowaniu” (`pages/placeholder-page.ts`) |
+| `/cnc` | Tabela detali CNC (`pages/cnc-table`, legenda stale widoczna w `pages/cnc-legend`) |
+| `/slowniki`, `/obecnosc` | placeholder „W przygotowaniu” (`pages/placeholder-page.ts`) |
 
 **Layout (`app.ts`):** górny pasek `#1B2A8F` z logo UNI-PRO (`frontend/public/logo.png`, serwowane jako `/logo.png`), zakładki `Produkcja`, `Detale CNC`, `Słowniki`, `Obecność` i kropka statusu API (`/api/health`, odświeżana co 30 s: zielona, żółta gdy baza niedostępna, czerwona gdy API nie odpowiada, tooltip z opisem).
 
@@ -82,13 +83,25 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 
 **Zbiorcza tabela produkcji:**
 - Filtry: miesiąc (domyślnie bieżący), typ wentylatora, wyszukiwarka (debounce 300 ms), „Ukryj gotowe (GOT)”, „Pokaż zarchiwizowane”; przyciski „+ Nowe zamówienie” i „Drukuj”.
-- Kolumny: `LP`, `Typ / Model / Usługa`, `Firma`, `#`, `Termin`, etapy ze słownika `productionStages` (tooltip z pełną nazwą), akcje (Edytuj, Usuń). Przy etapie `Sil` widoczna `motorNote`. Przy modelu mały znaczek materiału (`304`, `316`, tooltip z pełną nazwą), dla stali czarnej bez znaczka.
+- Kolumny: `LP`, `Typ / Model / Usługa`, `Firma`, `#`, `Termin` (dzień i miesiąc `dd.MM`, pełna data w tooltipie), etapy ze słownika `productionStages` (tooltip z pełną nazwą), akcje (Edytuj, Usuń). Przy etapie `Sil` widoczna `motorNote`. Przy modelu mały znaczek materiału (`304`, `316`, tooltip z pełną nazwą), dla stali czarnej bez znaczka.
 - Kliknięcie komórki etapu zmienia status cyklicznie (`Todo` → `InProgress` → `Done` → `NotApplicable`), zapisuje przez `PATCH`, a przy błędzie cofa zmianę i pokazuje komunikat.
 - Wyróżnienie wiersza: `isUrgent` albo termin minął i etap `GOT` nie jest `Done`. Nagłówek i kolumny `LP`, `Typ / Model / Usługa`, `Firma` są `sticky`.
 - Modal zamówienia (`pages/order-form-modal`): dodawanie i edycja wszystkich pól `OrderRequest` (w tym wybór materiału, domyślnie stal czarna; przy edycji także `isArchived`), walidacja po stronie klienta i komunikaty `400` z backendu pokazywane przy polach; usunięcie wymaga potwierdzenia.
 - Druk (`@media print`): ukryte menu, filtry i akcje, A4 poziomo (`@page`), tytuł „Zbiorcza tabela produkcji – <miesiąc>”.
 
-**Wspólne elementy:** `shared/status-cell` (komórka 4 stanów, używana też w tabeli CNC), `shared/status.ts` (cykl, symbole, etykiety), `shared/order-alert.ts` (wyróżnianie wierszy), serwisy `DictionariesService` (cache `GET /api/dictionaries`), `OrdersService`, `HealthService`, modele w `models/api.models.ts`.
+**Tabela detali CNC (`/cnc`):**
+- Filtry identyczne jak w `/produkcja` (wspólny `shared/order-filter-bar` i `shared/order-filter-state`); przycisk „Drukuj”.
+- Kolumny bazowe (sticky): `LP`, `Model / Usługa` (ze znaczkiem materiału `304`/`316`), `Firma`, a dalej `#` i `Termin` (`dd.MM`). Nie ma kolumny `Typ`, bo wynika z nazwy modelu.
+- Pośredni status części nazywa się „Przygotowane do wycięcia” (w bazie nadal `InProgress`); etapy produkcji zostają przy „W trakcie” (`kind` w `StatusCell`, `shared/status.ts`).
+- **Każda część ma własną kolumnę**, bez grupowania i bez slashy w nagłówkach (`shared/cnc-columns.ts`). Dla `Wszystkie` to wszystkie 26 części wg `displayOrder`. Po wybraniu typu z przypisanymi częściami w słowniku (`FanTypeParts`) widać tylko jego części, a typ bez przypisań pokazuje wszystkie. Dotyczy to też `WT`: gdy dostanie przypisania w słowniku (nowa migracja z seedem), tabela pokaże tylko jego części, bez zmian w kodzie widoku. Części niedotyczące typu zamówienia mają status „Nie dotyczy”.
+- Tooltipy: nagłówek i komórka pokazują pełną nazwę części (`S – Spirala (CNC)`), komórka dodatkowo status.
+- Kliknięcie komórki zmienia status cyklicznie i zapisuje przez `PATCH /api/orders/{id}/cutting-parts/{cuttingPartId}`, przy błędzie cofa zmianę i pokazuje komunikat. Wiersze pilne i po terminie są wyróżnione (`shared/order-alert.ts`).
+- **Legenda stale widoczna na dole** (`pages/cnc-legend`, bez przycisku i bez okna): cztery ikony statusów oraz wszystkie części ze słownika (skrót, pełna nazwa, znacznik CNC, w podpowiedzi typy domyślne). Układ strony wypełnia okno: tabela przewija się wewnątrz, a legenda zostaje na dole.
+- Druk: A4 poziomo, wszystkie 26 kolumn części mieści się na jednej stronie (`table-layout: fixed`, 6 pt, kolumna `LP` 4 mm, marginesy 7 mm), legenda nie jest drukowana, 31 zamówień mieści się na jednej stronie (tak samo w tabeli produkcji), tytuł „Zbiorcza tabela produkcji wentylatorów – detale CNC – <miesiąc>”. Wygląd wydruku sprawdzony w Edge z emulacją mediów `print`.
+
+**Ikony statusów:** `shared/status-icon` rysuje SVG, każdy status ma inny kształt i kolor: `Todo` pusty szary okrąg, `InProgress` bursztynowy półwypełniony okrąg, `Done` zielony okrąg ze znacznikiem wyboru, `NotApplicable` spokojna jasnoszara kreska. Kształty różnią się, więc statusy są czytelne także na wydruku czarno-białym. Te same ikony są w tabelach, w legendzie i w druku.
+
+**Wspólne elementy:** `shared/status-cell` (przycisk z ikoną statusu, opcjonalny tooltip z opisem części), `shared/status-icon`, `shared/status.ts` (cykl i polskie etykiety), `shared/order-alert.ts` (wyróżnianie wierszy), `shared/order-filter-bar` i `shared/order-filter-state` (filtry miesiąc, typ, szukaj, ukryj gotowe, zarchiwizowane), `shared/cnc-columns.ts` (kolumny i dobór części CNC), przyciski i baner błędu (`.error-banner`) w globalnym `styles.css`, serwisy `DictionariesService` (cache `GET /api/dictionaries`), `OrdersService`, `HealthService`, modele w `models/api.models.ts`.
 
 ## Uruchamianie lokalnie
 - Skille Claude Code: `/uni-pro-start` uruchamia aplikację w Dockerze, weryfikuje ją i podaje link; `/uni-pro-stop` zatrzymuje kontener i serwery dev (dane w `./data` zostają).
@@ -108,7 +121,7 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 | Słowniki + seed + API odczytu (RF-1, RNF-1) | gotowe |
 | Zamówienia: model, CRUD, generowanie etapów i części (RF-2, RF-3; API) | gotowe |
 | Zbiorcza tabela produkcji, lista i formularz zamówień w UI, layout z nawigacją (RF-3, RF-4, RNF-2) | gotowe |
-| Tabela detali CNC (RF-5) | planowane |
+| Tabela detali CNC z legendą i drukiem (RF-5, RNF-2) | gotowe |
 | Panel słowników w UI i edycja słowników przez API (RF-6) | planowane |
 | Lista obecności (RF-7) | planowane |
 | Materiał zamówienia (stal czarna, 304, 316) i typ `WT` wentylator transportowy (RF-1, RF-3) | gotowe |
@@ -123,6 +136,6 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 1. (gotowe) Słowniki + seed + API odczytu.
 2. (gotowe) Zamówienia: encja i CRUD, enum `ProductionTaskStatus`, automatyczne generowanie etapów i części CNC z `FanTypePart`, testy (RF-2, RF-3). UI listy zamówień (formularz, filtry) jest częścią kolejnych kroków z widokami.
 3. (gotowe) Zbiorcza tabela produkcji: widok, cykliczne przełączanie statusu przez PATCH, tooltipy, wyróżnienie pilnych, modal zamówienia, druk (RF-3, RF-4, RNF-2).
-4. Tabela detali CNC: widok generowany ze słowników, filtr WP/WPM/Wszystkie (z uwzględnieniem typu `WT`), legenda (RF-5, RNF-2).
+4. (gotowe) Tabela detali CNC: widok generowany ze słowników, filtr WP/WPM/Wszystkie (z uwzględnieniem typu `WT`), legenda (RF-5, RNF-2).
 5. Panel słowników w UI (RF-6).
 6. Lista obecności: pracownicy, widok miesięczny, statusy dnia, podsumowanie (RF-7).
