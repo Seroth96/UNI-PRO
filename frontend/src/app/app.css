@@ -9,17 +9,15 @@
 }
 
 .brand {
+  display: flex;
+  align-items: center;
   text-decoration: none;
 }
 
-.badge {
-  display: inline-block;
-  padding: 0.2rem 0.65rem;
-  background: var(--accent);
-  color: var(--primary-dark);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  border-radius: 4px;
+.logo {
+  display: block;
+  height: 2.25rem;
+  width: auto;
 }
 
 nav {
@@ -32,6 +30,7 @@ nav a {
   display: flex;
   align-items: center;
   padding: 0 0.9rem;
+  white-space: nowrap;
   color: #fff;
   text-decoration: none;
   border-bottom: 3px solid transparent;

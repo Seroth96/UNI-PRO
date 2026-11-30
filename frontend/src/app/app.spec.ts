@@ -29,7 +29,9 @@ describe('App', () => {
     http.expectOne('/api/health').flush({ status: 'ok', database: true });
     fixture.detectChanges();
 
-    expect(root(fixture).querySelector('.badge')?.textContent?.trim()).toBe('UNI-PRO');
+    const logo = root(fixture).querySelector('img.logo') as HTMLImageElement;
+    expect(logo.getAttribute('src')).toBe('logo.png');
+    expect(logo.alt).toBe('UNI-PRO Radom Poland');
     const tabs = Array.from(root(fixture).querySelectorAll('nav a'));
     expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['Produkcja', 'Detale CNC', 'Słowniki', 'Obecność']);
     expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(['/produkcja', '/cnc', '/slowniki', '/obecnosc']);

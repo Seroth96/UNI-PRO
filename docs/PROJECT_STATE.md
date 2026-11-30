@@ -74,7 +74,7 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 | `/produkcja` | Zbiorcza tabela produkcji (`pages/production-table`) |
 | `/cnc`, `/slowniki`, `/obecnosc` | placeholder „W przygotowaniu” (`pages/placeholder-page.ts`) |
 
-**Layout (`app.ts`):** górny pasek `#1B2A8F` z żółtym (`#F7E600`) badge UNI-PRO, zakładki `Produkcja`, `Detale CNC`, `Słowniki`, `Obecność` i kropka statusu API (`/api/health`, odświeżana co 30 s: zielona, żółta gdy baza niedostępna, czerwona gdy API nie odpowiada, tooltip z opisem).
+**Layout (`app.ts`):** górny pasek `#1B2A8F` z logo UNI-PRO Radom (`frontend/public/logo.png`, serwowane jako `/logo.png`), zakładki `Produkcja`, `Detale CNC`, `Słowniki`, `Obecność` i kropka statusu API (`/api/health`, odświeżana co 30 s: zielona, żółta gdy baza niedostępna, czerwona gdy API nie odpowiada, tooltip z opisem).
 
 **Zbiorcza tabela produkcji:**
 - Filtry: miesiąc (domyślnie bieżący), typ wentylatora, wyszukiwarka (debounce 300 ms), „Ukryj gotowe (GOT)”, „Pokaż zarchiwizowane”; przyciski „+ Nowe zamówienie” i „Drukuj”.
