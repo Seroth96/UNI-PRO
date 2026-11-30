@@ -1,6 +1,8 @@
 using System.Data.Common;
+using System.Text.Json.Serialization;
 using Backend.Data;
 using Backend.Dictionaries;
+using Backend.Orders;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +12,7 @@ var connectionString = builder.Configuration.GetConnectionString("Default");
 EnsureSqliteDirectory(connectionString);
 
 builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 var app = builder.Build();
 
@@ -25,6 +28,7 @@ app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
     Results.Ok(new HealthResponse("ok", await IsDatabaseReachable(db, ct))));
 
 app.MapDictionaryEndpoints();
+app.MapOrderEndpoints();
 
 app.MapFallback("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");

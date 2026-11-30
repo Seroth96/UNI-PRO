@@ -1,0 +1,49 @@
+namespace Backend.Data;
+
+public enum ProductionTaskStatus
+{
+    Todo,
+    InProgress,
+    Done,
+    NotApplicable,
+}
+
+public class Order
+{
+    public int Id { get; set; }
+    public int OrderNumber { get; set; }
+    public required string ModelOrService { get; set; }
+    public int FanTypeId { get; set; }
+    public FanType FanType { get; set; } = null!;
+    public required string Company { get; set; }
+    public int Quantity { get; set; }
+    public DateOnly Deadline { get; set; }
+    public bool IsUrgent { get; set; }
+    public string? MotorNote { get; set; }
+    public string? Notes { get; set; }
+    public required string ProductionMonth { get; set; }
+    public bool IsArchived { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public List<OrderStage> Stages { get; set; } = [];
+    public List<OrderCuttingPart> CuttingParts { get; set; } = [];
+}
+
+public class OrderStage
+{
+    public int Id { get; set; }
+    public int OrderId { get; set; }
+    public Order Order { get; set; } = null!;
+    public int ProductionStageId { get; set; }
+    public ProductionStage ProductionStage { get; set; } = null!;
+    public ProductionTaskStatus Status { get; set; }
+}
+
+public class OrderCuttingPart
+{
+    public int Id { get; set; }
+    public int OrderId { get; set; }
+    public Order Order { get; set; } = null!;
+    public int CuttingPartId { get; set; }
+    public CuttingPart CuttingPart { get; set; } = null!;
+    public ProductionTaskStatus Status { get; set; }
+}

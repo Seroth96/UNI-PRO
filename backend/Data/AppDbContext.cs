@@ -8,6 +8,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CuttingPart> CuttingParts => Set<CuttingPart>();
     public DbSet<FanTypePart> FanTypeParts => Set<FanTypePart>();
     public DbSet<ProductionStage> ProductionStages => Set<ProductionStage>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderStage> OrderStages => Set<OrderStage>();
+    public DbSet<OrderCuttingPart> OrderCuttingParts => Set<OrderCuttingPart>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -42,6 +45,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(x => x.Code).HasMaxLength(32);
             entity.Property(x => x.Name).HasMaxLength(128);
             entity.HasData(DictionarySeedData.ProductionStages);
+        });
+
+        modelBuilder.Entity<Order>(entity =>
+        {
+            entity.Property(x => x.ModelOrService).HasMaxLength(200);
+            entity.Property(x => x.Company).HasMaxLength(100);
+            entity.Property(x => x.MotorNote).HasMaxLength(100);
+            entity.Property(x => x.Notes).HasMaxLength(2000);
+            entity.Property(x => x.ProductionMonth).HasMaxLength(7);
+            entity.HasIndex(x => new { x.ProductionMonth, x.OrderNumber });
+            entity.HasOne(x => x.FanType).WithMany().HasForeignKey(x => x.FanTypeId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OrderStage>(entity =>
+        {
+            entity.HasIndex(x => new { x.OrderId, x.ProductionStageId }).IsUnique();
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.HasOne(x => x.Order).WithMany(x => x.Stages).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.ProductionStage).WithMany().HasForeignKey(x => x.ProductionStageId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OrderCuttingPart>(entity =>
+        {
+            entity.HasIndex(x => new { x.OrderId, x.CuttingPartId }).IsUnique();
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.HasOne(x => x.Order).WithMany(x => x.CuttingParts).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(x => x.CuttingPart).WithMany().HasForeignKey(x => x.CuttingPartId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
