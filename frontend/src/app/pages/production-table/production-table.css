@@ -1,0 +1,288 @@
+.print-title {
+  display: none;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.filters label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.filters input,
+.filters select {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.filters label.search input {
+  min-width: 15rem;
+}
+
+.spacer {
+  flex: 1;
+}
+
+button.primary,
+button.secondary,
+button.danger-button {
+  padding: 0.45rem 0.9rem;
+  border-radius: 4px;
+  border: 1px solid var(--primary);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+button.primary {
+  background: var(--primary);
+  color: #fff;
+}
+
+button.primary:hover {
+  background: var(--primary-dark);
+}
+
+button.secondary {
+  background: #fff;
+  color: var(--primary);
+}
+
+button.danger-button {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+button.link {
+  border: none;
+  background: none;
+  color: var(--primary);
+  cursor: pointer;
+  padding: 0 0.3rem;
+  text-decoration: underline;
+}
+
+button.link.danger {
+  color: var(--danger);
+}
+
+.error {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #fdecea;
+  border: 1px solid #f5c2c0;
+  border-radius: 4px;
+  color: var(--danger);
+}
+
+.table-wrap {
+  overflow: auto;
+  max-height: calc(100vh - 12rem);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.production-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.production-table th,
+.production-table td {
+  padding: 0.35rem 0.5rem;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  text-align: center;
+}
+
+.production-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--primary);
+  color: #fff;
+  cursor: default;
+}
+
+.col-lp {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 3.5rem;
+  max-width: 3.5rem;
+}
+
+.col-model {
+  position: sticky;
+  left: 3.5rem;
+  z-index: 1;
+  min-width: 18rem;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left !important;
+}
+
+.col-company {
+  position: sticky;
+  left: 21.5rem;
+  z-index: 1;
+  min-width: 8rem;
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left !important;
+  border-right: 2px solid var(--primary) !important;
+}
+
+.production-table thead th.col-lp,
+.production-table thead th.col-model,
+.production-table thead th.col-company {
+  z-index: 3;
+}
+
+.fan-type {
+  display: inline-block;
+  min-width: 2.2rem;
+  margin-right: 0.35rem;
+  padding: 0 0.3rem;
+  border-radius: 3px;
+  background: #e8ebfa;
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.motor-note {
+  margin-left: 0.35rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.production-table tr.urgent td,
+.production-table tr.overdue td {
+  background: var(--alert-bg);
+}
+
+.production-table tr.overdue td.col-deadline {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.production-table tr.archived td {
+  opacity: 0.55;
+}
+
+.production-table td.empty {
+  padding: 2rem;
+  color: var(--muted);
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 33, 112, 0.45);
+}
+
+.dialog {
+  max-width: 28rem;
+  padding: 1.25rem 1.5rem;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.dialog h2 {
+  margin-top: 0;
+  color: var(--primary);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+@media print {
+  .print-title {
+    display: block;
+    margin: 0 0 0.5rem;
+    font-size: 16pt;
+    text-transform: capitalize;
+  }
+
+  .filters,
+  .error,
+  .col-actions,
+  .backdrop {
+    display: none !important;
+  }
+
+  .table-wrap {
+    overflow: visible;
+    max-height: none;
+    border: none;
+  }
+
+  .production-table {
+    width: 100%;
+    font-size: 9pt;
+  }
+
+  .production-table th,
+  .production-table td {
+    position: static !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 2pt 4pt;
+    background: #fff !important;
+    color: #000 !important;
+    border: 1px solid #000 !important;
+    white-space: normal;
+  }
+
+  .production-table tr.urgent td,
+  .production-table tr.overdue td {
+    background: var(--alert-bg) !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .fan-type {
+    background: none;
+    color: #000;
+  }
+}

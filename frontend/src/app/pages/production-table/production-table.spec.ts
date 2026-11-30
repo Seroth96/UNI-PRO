@@ -1,0 +1,177 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { OrderDto } from '../../models/api.models';
+import { currentMonth } from '../../shared/date-utils';
+import { DICTIONARY, makeOrder, withStageStatus } from '../../testing/fixtures';
+import { ProductionTablePage } from './production-table';
+
+describe('ProductionTablePage', () => {
+  let http: HttpTestingController;
+
+  const isOrdersList = (request: { url: string }): boolean => request.url === '/api/orders';
+
+  async function setup(orders: readonly OrderDto[] = [makeOrder()]): Promise<ComponentFixture<ProductionTablePage>> {
+    await TestBed.configureTestingModule({
+      imports: [ProductionTablePage],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+
+    const fixture = TestBed.createComponent(ProductionTablePage);
+    fixture.detectChanges();
+    http.expectOne('/api/dictionaries').flush(DICTIONARY);
+    http.expectOne(isOrdersList).flush(orders);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const root = (fixture: ComponentFixture<ProductionTablePage>): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  const stageButton = (fixture: ComponentFixture<ProductionTablePage>, index: number): HTMLButtonElement =>
+    root(fixture).querySelectorAll<HTMLButtonElement>('tbody app-status-cell button')[index];
+
+  afterEach(() => http.verify());
+
+  it('pobiera zamówienia bieżącego miesiąca', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProductionTablePage],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    TestBed.createComponent(ProductionTablePage).detectChanges();
+
+    http.expectOne('/api/dictionaries').flush(DICTIONARY);
+    const request = http.expectOne(isOrdersList);
+
+    expect(request.request.params.get('month')).toBe(currentMonth(new Date()));
+    request.flush([]);
+  });
+
+  it('pokazuje nagłówki etapów ze słownika z pełną nazwą w tooltipie', async () => {
+    const fixture = await setup();
+
+    const headers = Array.from(root(fixture).querySelectorAll<HTMLElement>('th.col-stage'));
+
+    expect(headers.map((header) => header.textContent?.trim())).toEqual(['W', 'Pst', 'Sp', 'Mal/Śr', 'Wy', 'Sil', 'M', 'GOT']);
+    expect(headers[3].title).toBe('Etap Mal/Śr');
+  });
+
+  it('pokazuje dane zamówienia z polskim formatem terminu i notatką przy silniku', async () => {
+    const fixture = await setup([makeOrder({ deadline: '2026-12-15', motorNote: 'D', orderNumber: 7 })]);
+
+    const row = root(fixture).querySelector('tbody tr') as HTMLElement;
+
+    expect(row.querySelector('.col-lp')?.textContent?.trim()).toBe('7');
+    expect(row.querySelector('.col-model')?.textContent).toContain('WP256/401RD90');
+    expect(row.querySelector('.col-company')?.textContent?.trim()).toBe('BECZ');
+    expect(row.querySelector('.col-deadline')?.textContent?.trim()).toBe('15.12.2026');
+    expect(row.querySelectorAll('.col-stage app-status-cell')).toHaveLength(8);
+    expect(row.querySelector('.motor-note')?.textContent?.trim()).toBe('D');
+  });
+
+  it('wyróżnia wiersze pilne i po terminie, ale nie zakończone', async () => {
+    const finishedOverdue = withStageStatus(makeOrder({ id: 3, deadline: '2020-01-01' }), 'GOT', 'Done');
+    const fixture = await setup([
+      makeOrder({ id: 1, isUrgent: true }),
+      makeOrder({ id: 2, deadline: '2020-01-01' }),
+      finishedOverdue,
+      makeOrder({ id: 4 }),
+    ]);
+
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr'));
+
+    expect(rows.map((row) => row.classList.contains('urgent'))).toEqual([true, false, false, false]);
+    expect(rows.map((row) => row.classList.contains('overdue'))).toEqual([false, true, false, false]);
+  });
+
+  it('po kliknięciu zmienia status etapu od razu i zapisuje go przez PATCH', async () => {
+    const fixture = await setup();
+
+    stageButton(fixture, 0).click();
+    fixture.detectChanges();
+
+    expect(stageButton(fixture, 0).textContent?.trim()).toBe('/');
+    const request = http.expectOne('/api/orders/1/stages/1');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ status: 'InProgress' });
+    request.flush({ stageId: 1, code: 'W', name: 'Etap W', displayOrder: 1, status: 'InProgress' });
+    fixture.detectChanges();
+
+    expect(stageButton(fixture, 0).textContent?.trim()).toBe('/');
+    expect(root(fixture).querySelector('.error')).toBeNull();
+  });
+
+  it('cofa zmianę i pokazuje komunikat, gdy zapis statusu się nie powiedzie', async () => {
+    const fixture = await setup();
+
+    stageButton(fixture, 2).click();
+    fixture.detectChanges();
+    http.expectOne('/api/orders/1/stages/3').flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(stageButton(fixture, 2).textContent?.trim()).toBe('☐');
+    expect(root(fixture).querySelector('.error')?.textContent).toContain('Nie udało się zapisać statusu etapu Sp');
+  });
+
+  it('przeładowuje listę z parametrem hideDone po zaznaczeniu filtra', async () => {
+    const fixture = await setup();
+    const checkbox = root(fixture).querySelectorAll<HTMLInputElement>('.filters input[type="checkbox"]')[0];
+
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const request = http.expectOne((req) => isOrdersList(req) && req.params.get('hideDone') === 'true');
+    request.flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(root(fixture).querySelector('td.empty')?.textContent).toContain('Brak zamówień');
+  });
+
+  it('usuwa zamówienie dopiero po potwierdzeniu', async () => {
+    const fixture = await setup();
+
+    root(fixture).querySelector<HTMLButtonElement>('button.link.danger')?.click();
+    fixture.detectChanges();
+    expect(root(fixture).querySelector('[role="alertdialog"]')?.textContent).toContain('Usunąć zamówienie?');
+    http.expectNone('/api/orders/1');
+
+    root(fixture).querySelector<HTMLButtonElement>('.danger-button')?.click();
+    const request = http.expectOne('/api/orders/1');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+
+    http.expectOne(isOrdersList).flush([]);
+  });
+
+  it('nie usuwa zamówienia po anulowaniu', async () => {
+    const fixture = await setup();
+
+    root(fixture).querySelector<HTMLButtonElement>('button.link.danger')?.click();
+    fixture.detectChanges();
+    root(fixture).querySelector<HTMLButtonElement>('.dialog .secondary')?.click();
+    fixture.detectChanges();
+
+    expect(root(fixture).querySelector('[role="alertdialog"]')).toBeNull();
+    http.expectNone('/api/orders/1');
+  });
+
+  it('otwiera formularz nowego zamówienia', async () => {
+    const fixture = await setup();
+
+    root(fixture).querySelector<HTMLButtonElement>('button.primary')?.click();
+    fixture.detectChanges();
+
+    expect(root(fixture).querySelector('app-order-form-modal h2')?.textContent).toContain('Nowe zamówienie');
+  });
+
+  it('ustawia tytuł wydruku z nazwą miesiąca', async () => {
+    const fixture = await setup();
+
+    expect(root(fixture).querySelector('.print-title')?.textContent).toContain('Zbiorcza tabela produkcji –');
+  });
+});

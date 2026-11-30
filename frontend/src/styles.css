@@ -1,1 +1,43 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  --primary: #1b2a8f;
+  --primary-dark: #142170;
+  --accent: #f7e600;
+  --bg: #f8f9fa;
+  --surface: #ffffff;
+  --border: #dee2e6;
+  --text: #212529;
+  --muted: #6c757d;
+  --danger: #b3261e;
+  --alert-bg: #ffd6e0;
+  --status-todo: #6c757d;
+  --status-in-progress: #1b5fd9;
+  --status-done: #2e7d32;
+  --status-na: #adb5bd;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 0.95rem;
+}
+
+button {
+  font: inherit;
+}
+
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+}

@@ -1,0 +1,105 @@
+export const PRODUCTION_TASK_STATUSES = ['Todo', 'InProgress', 'Done', 'NotApplicable'] as const;
+
+export type ProductionTaskStatus = (typeof PRODUCTION_TASK_STATUSES)[number];
+
+export interface FanTypeDto {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+  readonly displayOrder: number;
+}
+
+export interface CuttingPartDto {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+  readonly isCnc: boolean;
+  readonly displayOrder: number;
+  readonly columnGroup: string | null;
+}
+
+export interface FanTypePartDto {
+  readonly fanTypeId: number;
+  readonly fanTypeCode: string;
+  readonly cuttingPartId: number;
+  readonly cuttingPartCode: string;
+  readonly isDefault: boolean;
+}
+
+export interface ProductionStageDto {
+  readonly id: number;
+  readonly code: string;
+  readonly name: string;
+  readonly displayOrder: number;
+}
+
+export interface DictionaryDto {
+  readonly fanTypes: readonly FanTypeDto[];
+  readonly cuttingParts: readonly CuttingPartDto[];
+  readonly fanTypeParts: readonly FanTypePartDto[];
+  readonly productionStages: readonly ProductionStageDto[];
+}
+
+export interface OrderStageDto {
+  readonly stageId: number;
+  readonly code: string;
+  readonly name: string;
+  readonly displayOrder: number;
+  readonly status: ProductionTaskStatus;
+}
+
+export interface OrderCuttingPartDto {
+  readonly cuttingPartId: number;
+  readonly code: string;
+  readonly name: string;
+  readonly isCnc: boolean;
+  readonly displayOrder: number;
+  readonly columnGroup: string | null;
+  readonly status: ProductionTaskStatus;
+}
+
+export interface OrderDto {
+  readonly id: number;
+  readonly orderNumber: number;
+  readonly modelOrService: string;
+  readonly fanTypeId: number;
+  readonly fanTypeCode: string;
+  readonly company: string;
+  readonly quantity: number;
+  readonly deadline: string;
+  readonly isUrgent: boolean;
+  readonly motorNote: string | null;
+  readonly notes: string | null;
+  readonly productionMonth: string;
+  readonly isArchived: boolean;
+  readonly createdAt: string;
+  readonly stages: readonly OrderStageDto[];
+  readonly cuttingParts: readonly OrderCuttingPartDto[];
+}
+
+export interface OrderRequest {
+  readonly orderNumber: number | null;
+  readonly modelOrService: string;
+  readonly fanTypeId: number;
+  readonly company: string;
+  readonly quantity: number;
+  readonly deadline: string;
+  readonly isUrgent: boolean;
+  readonly motorNote: string | null;
+  readonly notes: string | null;
+  readonly productionMonth: string;
+  readonly isArchived: boolean;
+}
+
+export interface OrderFilters {
+  readonly month: string;
+  readonly fanTypeCode: string;
+  readonly search: string;
+  readonly hideDone: boolean;
+  readonly includeArchived: boolean;
+}
+
+export interface ValidationProblem {
+  readonly title?: string;
+  readonly errors?: Readonly<Record<string, readonly string[]>>;
+}

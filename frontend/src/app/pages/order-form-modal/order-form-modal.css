@@ -1,0 +1,119 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(20, 33, 112, 0.45);
+}
+
+.modal {
+  width: min(42rem, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 1.25rem 1.5rem;
+  background: #fff;
+  border-radius: 8px;
+}
+
+h2 {
+  margin: 0 0 1rem;
+  color: var(--primary);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem 1rem;
+}
+
+.grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.grid label.wide {
+  grid-column: 1 / -1;
+}
+
+.grid label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+input[type='text'],
+input[type='number'],
+input[type='date'],
+input[type='month'],
+select,
+textarea {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  color: var(--text);
+}
+
+.field-error,
+.form-error {
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+.form-error {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  background: #fdecea;
+  border: 1px solid #f5c2c0;
+  border-radius: 4px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+button {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--primary);
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+button.primary {
+  background: var(--primary);
+  color: #fff;
+}
+
+button.secondary {
+  background: #fff;
+  color: var(--primary);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+@media (max-width: 600px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .backdrop {
+    display: none;
+  }
+}

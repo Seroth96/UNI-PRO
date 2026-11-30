@@ -1,0 +1,108 @@
+<div class="backdrop" (click)="cancel()">
+  <form
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="order-form-title"
+    [formGroup]="form"
+    novalidate
+    (click)="$event.stopPropagation()"
+    (ngSubmit)="submit()"
+  >
+    <h2 id="order-form-title">{{ isEdit() ? 'Edycja zamówienia' : 'Nowe zamówienie' }}</h2>
+
+    <div class="grid">
+      <label class="wide">
+        Typ / Model / Usługa
+        <input type="text" formControlName="modelOrService" />
+        @if (fieldError('modelOrService'); as message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+
+      <label>
+        Typ wentylatora
+        <select formControlName="fanTypeId">
+          <option [ngValue]="null" disabled>Wybierz typ</option>
+          @for (fanType of fanTypes(); track fanType.id) {
+            <option [ngValue]="fanType.id">{{ fanType.code }} – {{ fanType.name }}</option>
+          }
+        </select>
+        @if (fieldError('fanTypeId'); as message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+
+      <label>
+        Firma
+        <input type="text" formControlName="company" />
+        @if (fieldError('company'); as message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+
+      <label>
+        Ilość (#)
+        <input type="number" min="1" formControlName="quantity" />
+        @if (fieldError('quantity'); as message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+
+      <label>
+        Termin
+        <input type="date" formControlName="deadline" />
+        @if (fieldError('deadline'); as message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+
+      <label>
+        Miesiąc produkcji
+        <input type="month" formControlName="productionMonth" />
+        @if (fieldError('productionMonth'); as message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+
+      <label>
+        LP (opcjonalnie)
+        <input type="number" min="1" formControlName="orderNumber" placeholder="automatycznie" />
+        @if (fieldError('orderNumber'); as message) {
+          <span class="field-error">{{ message }}</span>
+        }
+      </label>
+
+      <label>
+        Notatka do silnika
+        <input type="text" formControlName="motorNote" placeholder="np. D, P, E" />
+      </label>
+
+      <label class="wide">
+        Uwagi
+        <textarea rows="3" formControlName="notes"></textarea>
+      </label>
+
+      <label class="check">
+        <input type="checkbox" formControlName="isUrgent" />
+        Pilne (wyróżnij w tabeli)
+      </label>
+
+      @if (isEdit()) {
+        <label class="check">
+          <input type="checkbox" formControlName="isArchived" />
+          Zarchiwizowane
+        </label>
+      }
+    </div>
+
+    @if (formError(); as message) {
+      <p class="form-error" role="alert">{{ message }}</p>
+    }
+
+    <div class="actions">
+      <button type="button" class="secondary" (click)="cancel()">Anuluj</button>
+      <button type="submit" class="primary" [disabled]="submitting()">{{ isEdit() ? 'Zapisz zmiany' : 'Dodaj zamówienie' }}</button>
+    </div>
+  </form>
+</div>

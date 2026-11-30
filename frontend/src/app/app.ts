@@ -1,37 +1,25 @@
-import { HttpClient } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { HealthResponse } from './health.model';
+import { Component, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { HealthService } from './services/health.service';
 
-type HealthState = 'loading' | 'ok' | 'error';
+interface NavItem {
+  readonly path: string;
+  readonly label: string;
+}
 
 @Component({
   selector: 'app-root',
-  styleUrl: './app.css',
+  imports: [RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './app.html',
+  styleUrl: './app.css',
 })
 export class App {
-  private readonly http = inject(HttpClient);
+  protected readonly healthService = inject(HealthService);
 
-  protected readonly state = signal<HealthState>('loading');
-  protected readonly health = signal<HealthResponse | null>(null);
-  protected readonly label = computed(() => {
-    switch (this.state()) {
-      case 'loading':
-        return 'Sprawdzam połączenie z API...';
-      case 'ok':
-        return `API działa, baza danych: ${this.health()?.database ? 'dostępna' : 'niedostępna'}`;
-      case 'error':
-        return 'Brak połączenia z API';
-    }
-  });
-
-  constructor() {
-    this.http.get<HealthResponse>('/api/health').subscribe({
-      next: (response) => {
-        this.health.set(response);
-        this.state.set('ok');
-      },
-      error: () => this.state.set('error'),
-    });
-  }
+  protected readonly navItems: readonly NavItem[] = [
+    { path: '/produkcja', label: 'Produkcja' },
+    { path: '/cnc', label: 'Detale CNC' },
+    { path: '/slowniki', label: 'Słowniki' },
+    { path: '/obecnosc', label: 'Obecność' },
+  ];
 }
