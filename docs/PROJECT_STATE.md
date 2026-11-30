@@ -40,7 +40,7 @@ Lokalnie w trybie dev backend nasłuchuje na `http://localhost:5241`, w Dockerze
 ## Modele bazy
 Baza SQLite: `Data Source=unipro.db` (`ConnectionStrings:Default`), w Dockerze `Data Source=/app/data/unipro.db`. Katalog pliku bazy jest tworzony przy starcie, jeśli nie istnieje.
 
-Przy starcie aplikacja wykonuje `Database.Migrate()` i idempotentny seed słowników (`backend/Data/DictionarySeeder.cs`, uzupełnia brakujące rekordy po `Code`, nie duplikuje).
+Przy starcie aplikacja wykonuje `Database.Migrate()`. Seed słowników jest częścią migracji `InitialDictionaries` (dane w `backend/Data/DictionarySeedData.cs`, podpięte przez `HasData`), więc wykonuje się dokładnie raz na bazę i nie nadpisuje późniejszych zmian w danych. Zmiana seeda w przyszłości = zmiana w `DictionarySeedData.cs` i nowa migracja (EF wygeneruje w niej insert/update/delete różnicy).
 
 | Tabela | Pola | Seed |
 |---|---|---|
