@@ -16,9 +16,17 @@ button.link.danger {
 }
 
 
+.page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 6.5rem);
+  min-height: 24rem;
+}
+
 .table-wrap {
+  flex: 1;
+  min-height: 8rem;
   overflow: auto;
-  max-height: calc(100vh - 12rem);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -50,40 +58,55 @@ button.link.danger {
   cursor: default;
 }
 
-.col-lp {
+.col-lp,
+.col-model,
+.col-company,
+.col-qty,
+.col-deadline {
   position: sticky;
-  left: 0;
   z-index: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.col-lp {
+  left: 0;
   min-width: 3.5rem;
   max-width: 3.5rem;
 }
 
 .col-model {
-  position: sticky;
   left: 3.5rem;
-  z-index: 1;
   min-width: 18rem;
   max-width: 18rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
   text-align: left !important;
 }
 
 .col-company {
-  position: sticky;
   left: 21.5rem;
-  z-index: 1;
   min-width: 8rem;
   max-width: 8rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
   text-align: left !important;
+}
+
+.col-qty {
+  left: 29.5rem;
+  min-width: 3rem;
+  max-width: 3rem;
+}
+
+.col-deadline {
+  left: 32.5rem;
+  min-width: 4.25rem;
+  max-width: 4.25rem;
   border-right: 2px solid var(--primary) !important;
 }
 
 .production-table thead th.col-lp,
 .production-table thead th.col-model,
-.production-table thead th.col-company {
+.production-table thead th.col-company,
+.production-table thead th.col-qty,
+.production-table thead th.col-deadline {
   z-index: 3;
 }
 
@@ -180,8 +203,8 @@ button.link.danger {
 @media print {
   .print-title {
     display: block;
-    margin: 0 0 0.5rem;
-    font-size: 16pt;
+    margin: 0 0 2mm;
+    font-size: 11pt;
   }
 
   .error-banner,
@@ -190,24 +213,30 @@ button.link.danger {
     display: none !important;
   }
 
+  .page {
+    display: block;
+    height: auto;
+    min-height: 0;
+  }
+
   .table-wrap {
     overflow: visible;
-    max-height: none;
     border: none;
   }
 
   .production-table {
-    --icon-size: 9pt;
+    --icon-size: 8pt;
     width: 100%;
-    font-size: 7.5pt;
+    table-layout: fixed;
+    font-size: 6.5pt;
   }
 
-  .production-table th.col-lp {
-    width: 5mm;
+  .production-table thead {
+    display: table-header-group;
   }
 
-  .production-table th.col-deadline {
-    width: 11mm;
+  .production-table tr {
+    break-inside: avoid;
   }
 
   .production-table th,
@@ -215,11 +244,38 @@ button.link.danger {
     position: static !important;
     min-width: 0 !important;
     max-width: none !important;
-    padding: 1pt 3pt;
+    padding: 0.6pt 1pt;
+    overflow: hidden;
     background: #fff !important;
     color: #000 !important;
-    border: 1px solid #000 !important;
+    border: 0.5pt solid #000 !important;
     white-space: normal;
+  }
+
+  .production-table td.col-model,
+  .production-table td.col-company {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .production-table th.col-lp {
+    width: 5mm;
+  }
+
+  .production-table th.col-model {
+    width: 62mm;
+  }
+
+  .production-table th.col-company {
+    width: 28mm;
+  }
+
+  .production-table th.col-qty {
+    width: 6mm;
+  }
+
+  .production-table th.col-deadline {
+    width: 10mm;
   }
 
   .production-table tr.urgent td,

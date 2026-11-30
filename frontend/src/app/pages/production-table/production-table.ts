@@ -16,6 +16,7 @@ import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
 import { StatusCell } from '../../shared/status-cell';
 import { OrderFormModal } from '../order-form-modal/order-form-modal';
+import { ProductionLegend } from '../production-legend/production-legend';
 
 interface StageCell {
   readonly stage: ProductionStageDto;
@@ -32,7 +33,7 @@ interface OrderRow {
 
 @Component({
   selector: 'app-production-table',
-  imports: [DatePipe, StatusCell, OrderFilterBar, OrderFormModal],
+  imports: [DatePipe, StatusCell, OrderFilterBar, OrderFormModal, ProductionLegend],
   templateUrl: './production-table.html',
   styleUrl: './production-table.css',
 })
