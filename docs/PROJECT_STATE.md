@@ -7,6 +7,8 @@
 .github/workflows/claude.yml   akcja @claude (issue, komentarze, PR)
 .github/workflows/ci.yml       build i testy backendu i frontendu, smoke test obrazu Dockera
 .github/CODEOWNERS             właściciel: @Seroth96
+.claude/skills/uni-pro-start/  skill: uruchom aplikację w Dockerze i podaj link
+.claude/skills/uni-pro-stop/   skill: zatrzymaj Dockera i serwery dev
 backend/                       .NET Web API (EF Core + SQLite)
 backend.Tests/                 testy xunit (WebApplicationFactory)
 frontend/                      Angular (standalone, Signals)
@@ -36,6 +38,7 @@ Brak. `AppDbContext` jest pusty, baza SQLite: `Data Source=unipro.db` (`Connecti
 - Ekran startowy: sprawdza `/api/health` i pokazuje stan API. Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241`.
 
 ## Uruchamianie lokalnie
+- Skille Claude Code: `/uni-pro-start` uruchamia aplikację w Dockerze, weryfikuje ją i podaje link; `/uni-pro-stop` zatrzymuje kontener i serwery dev (dane w `./data` zostają).
 - Docker: `docker compose up --build`, potem `http://localhost:8080`; zatrzymanie `docker compose down`. Baza w `./data`.
 - Backend (dev): `dotnet run --project backend --urls http://localhost:5241`
 - Frontend (dev): `cd frontend; npm start`
