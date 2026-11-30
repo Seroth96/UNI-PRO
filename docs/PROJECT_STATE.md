@@ -11,6 +11,7 @@ backend/                       .NET Web API (EF Core + SQLite)
 backend.Tests/                 testy xunit (WebApplicationFactory)
 frontend/                      Angular (standalone, Signals)
 docs/PROJECT_STATE.md          ten plik
+docs/REQUIREMENTS.md           specyfikacja wymagań (RF i RNF)
 CLAUDE.md                      zasady pracy
 UniPro.slnx                    rozwiązanie .NET
 ```
@@ -36,14 +37,20 @@ Brak. `AppDbContext` jest pusty, baza SQLite: `Data Source=unipro.db` (`Connecti
 ## Status modułów
 | Moduł | Status |
 |---|---|
-| Szkielet monorepo, `/api/health`, CI | gotowe (PR #1 MVP) |
-| Modele bazy + CRUD zamówień | planowane |
-| UI listy zamówień i etapów głównych | planowane |
-| Tabela detali CNC | planowane |
-| Moduł listy obecności | planowane |
+| Szkielet monorepo, `/api/health`, CI | gotowe |
+| Specyfikacja wymagań (`docs/REQUIREMENTS.md`) | gotowe |
+| Słowniki + seed + API (RF-1, RF-6 część API) | planowane |
+| Zamówienia: model, CRUD, generowanie etapów i części (RF-2, RF-3) | planowane |
+| Zbiorcza tabela produkcji (RF-4) | planowane |
+| Tabela detali CNC (RF-5) | planowane |
+| Panel słowników w UI (RF-6) | planowane |
+| Lista obecności (RF-7) | planowane |
+| Stylowanie marki, sticky, druk (RNF-2) | planowane, realizowane wraz z widokami |
 
-## Plan podziału prac (małe, niezależne PR-y)
-1. Modele bazy + CRUD zamówień: encja zamówienia (LP, Typ/Model/Usługa, Wariant WP/WPM/Usługa, Firma, Ilość, Termin, Priorytet, Notatka do silnika), enum stanu (`Todo`, `InProgress`, `Done`, `NotApplicable`), etapy główne (W, Pst, Sp, Mal/Śr, Wy, Sil, M, GOT), migracja EF, endpointy CRUD, testy.
-2. UI listy zamówień i etapów głównych: tabela zbiorcza, cykliczne przełączanie stanu etapu po kliknięciu.
-3. Tabela detali CNC: encja detalu podpięta do zamówienia, pełna legenda skrótów dla WP/WPM, endpointy, UI.
-4. Moduł listy obecności: pracownicy, widok miesięczny, statusy dnia (Obecny, Urlop, L4, Nieobecny, godziny/nadgodziny).
+## Plan podziału prac (małe, niezależne PR-y, wg `docs/REQUIREMENTS.md`)
+1. Słowniki + seed + API: `FanType`, `CuttingPart`, `FanTypePart`, `ProductionStage`, migracje, idempotentny seed, endpointy odczytu, testy (RF-1, RNF-1).
+2. Zamówienia: encja i CRUD, enum `TaskStatus`, automatyczne generowanie etapów i części CNC z `FanTypePart`, testy (RF-2, RF-3).
+3. Zbiorcza tabela produkcji: widok, cykliczne przełączanie statusu przez PATCH, tooltipy, wyróżnienie pilnych (RF-4, RNF-2).
+4. Tabela detali CNC: widok generowany ze słowników, filtr WP/WPM/Wszystkie, legenda (RF-5, RNF-2).
+5. Panel słowników w UI (RF-6).
+6. Lista obecności: pracownicy, widok miesięczny, statusy dnia, podsumowanie (RF-7).
