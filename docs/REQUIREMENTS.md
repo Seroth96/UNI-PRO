@@ -75,6 +75,10 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
   - `NotApplicable` – Nie dotyczy (wizualnie: spokojna jasnoszara kreska)
   - Każdy status ma inny kształt i kolor, więc jest czytelny także na wydruku czarno-białym.
 - Przy tworzeniu nowego zamówienia aplikacja automatycznie generuje rekordy etapów głównych (domyślnie `Todo`) oraz rekordy części CNC na podstawie słownika `FanTypePart` (przypisane do typu -> `Todo`, nieprzypisane -> `NotApplicable`).
+- **Zamówienia wielosztukowe (`Quantity > 1`):** postęp można śledzić **per sztuka** (np. wycięte 5 z 12). Dla każdego etapu głównego i każdej części CNC zamówienia z `Quantity > 1` istnieje status wiersza głównego oraz status każdej sztuki `1..Quantity`.
+  - Dla `Quantity == 1` nie ma podziału na sztuki, zachowanie jak dotychczas.
+  - Status wiersza głównego jest przeliczany ze statusów sztuk: `Done`, gdy wszystkie sztuki są `Done`; `NotApplicable`, gdy wszystkie są `NotApplicable`; `Todo`, gdy wszystkie są `Todo`; w pozostałych przypadkach `InProgress`.
+  - Ustawienie statusu wiersza głównego ustawia ten status dla wszystkich sztuk naraz; ustawienie statusu pojedynczej sztuki aktualizuje ją i przelicza wiersz główny.
 
 ### RF-3. Moduł: Lista zamówień
 - Tworzenie, edycja, archiwizacja i usuwanie zamówień.
@@ -104,6 +108,10 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 - **Tooltip:** Najechanie na skrót w nagłówku kolumny wyświetla pełną nazwę etapu ze słownika.
 - Wyróżnienie wizualne wierszy z `IsUrgent = true` lub przekroczonym terminem (gdy `GOT != Done`).
 - Materiał jest pokazany jako mały znaczek przy modelu (`304`, `316`), z pełną nazwą w tooltipie. Dla stali czarnej (domyślnej) znaczka nie ma.
+- **Stała legenda na dole ekranu** (jak w `/cnc`, bez przycisku i bez okna): cztery ikony statusów oraz etapy ze słownika `productionStages` (skrót i pełna nazwa), generowana ze słownika. Legenda jest ukryta w druku.
+- Kolumny `#` i `Termin` są przyklejone (`sticky`) po lewej stronie, razem z `LP`, `Typ / Model / Usługa` i `Firma`; to samo w tabeli `/cnc`.
+- **Druk:** spójny z `/cnc`: A4 poziomo, zwarty układ, co najmniej 31 wierszy na stronie, tytuł „Zbiorcza tabela produkcji – <miesiąc>”.
+- **Zamówienia wielosztukowe (`Quantity > 1`):** wiersz główny ma przycisk rozwijania podwierszy (po jednym na każdą sztukę `1..Quantity`) ze statusami etapów per sztuka. Dla `Quantity == 1` przycisku nie ma. Kliknięcie komórki w wierszu głównym ustawia status dla wszystkich sztuk naraz, kliknięcie komórki podwiersza zmienia tylko tę sztukę i przelicza wiersz główny (reguły w RF-2). Domyślnie wydruk pokazuje wyłącznie wiersze główne; podwiersze są drukowane tylko wtedy, gdy użytkownik włączy taką opcję.
 
 ### RF-5. Moduł: Tabela detali CNC (wycinanie)
 - Widok tabelaryczny generowany dynamicznie na podstawie słowników `CuttingPart` i `FanTypePart`.
@@ -113,6 +121,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
   - Gdy typ ma przypisane części w słowniku `FanTypePart`, pokazujemy tylko kolumny przypisane do tego typu. Dotyczy to także `WT`: jego części pochodzą ze słowników tak samo jak dla pozostałych typów.
   - Dla `Wszystkie` oraz typu bez przypisań w słowniku pokazujemy wszystkie części.
 - Kliknięcie w komórkę przełącza 4-stanowy status identycznie jak w tabeli głównej.
+- **Zamówienia wielosztukowe (`Quantity > 1`):** wiersz główny ma przycisk rozwijania podwierszy (po jednym na każdą sztukę `1..Quantity`) ze statusami części CNC per sztuka (np. wycięte 5 z 12). Dla `Quantity == 1` przycisku nie ma. Kliknięcie w wierszu głównym ustawia status dla wszystkich sztuk naraz, kliknięcie sztuki zmienia tylko ją i przelicza wiersz główny (reguły w RF-2). Domyślnie wydruk pokazuje wyłącznie wiersze główne; podwiersze są drukowane tylko wtedy, gdy użytkownik włączy taką opcję.
 - **Tooltip:** Najechanie na każdy skrót (`Ł`, `TW`, `PNK` itd.) wyświetla jego pełną nazwę z legendy.
 - **Legenda skrótów jest cały czas widoczna na dole widoku** (bez przycisku i bez okna), generowana w 100% ze słownika z bazy. Zawiera cztery ikony statusów oraz wszystkie części (skrót, pełna nazwa, oznaczenie CNC, w podpowiedzi typy domyślne). Legenda nie jest drukowana, bo przy długiej liście zaśmiecałaby wydruk.
 - **Druk:** A4 poziomo, wszystkie kolumny części mieszczą się na jednej stronie (zwarty układ, wąska kolumna `LP`, wąskie marginesy), tytuł „Zbiorcza tabela produkcji wentylatorów – detale CNC – <miesiąc>”. Przy około 30 zamówieniach tabela mieści się na jednej stronie.
@@ -144,8 +153,9 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
   - Tło i powierzchnie: jasne, czyste tło robocze (`#F8F9FA` / `#FFFFFF`) z wyraźnymi krawędziami komórek (`#DEE2E6`) dla maksymalnej czytelności gęstych tabel produkcyjnych.
   - Kolory semantyczne statusów: `Done` (stonowana zieleń), `InProgress` (bursztyn/niebieski), `Todo` (neutralny), `NotApplicable` (jasnoszary/wyszarzony), pilne/po terminie (wyraźny czerwony/różowy akcent jak zakreślacz na wydruku).
 - **Ergonomia pracy na hali / w biurze:**
-  - Przyklejone (sticky) nagłówki tabel i pierwsze kolumny (`LP`, `Typ / Model`, `Firma`) przy przewijaniu poziomym szerokiej tabeli CNC.
-  - Tryb przyjazny do druku (`@media print`) dla tabeli produkcji i tabeli CNC (ukrycie nawigacji i przycisków akcji, dopasowanie do strony A4 poziomo).
+  - Przyklejone (sticky) nagłówki tabel i pierwsze kolumny (`LP`, `Typ / Model`, `Firma`, `#`, `Termin`) przy przewijaniu poziomym, w tabeli produkcji i w szerokiej tabeli CNC.
+  - Stała legenda na dole ekranu w `/produkcja` (4 ikony statusów + etapy ze słownika `productionStages`), tak jak w `/cnc`; ukryta w druku.
+  - Tryb przyjazny do druku (`@media print`) dla tabeli produkcji i tabeli CNC (ukrycie nawigacji, przycisków akcji i legendy, dopasowanie do strony A4 poziomo, co najmniej 31 wierszy na stronie w obu tabelach). Podwiersze sztuk zamówień wielosztukowych są drukowane tylko po włączeniu opcji przez użytkownika.
 
 ### RNF-3. Proces pracy i weryfikacja
 - Małe, niezależne PR-y (jeden cel na PR).

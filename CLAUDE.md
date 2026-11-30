@@ -10,6 +10,7 @@ Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zam�
 - Jedyna długo żyjąca gałąź to `main`. Nie twórz gałęzi `develop`, `release` itp.
 - Pracuj na krótko żyjących gałęziach (`claude/...`), małe zmiany, jeden cel na PR.
 - Po zakończeniu pracy **od razu otwórz pull request do `main`** (`gh pr create --base main`), bez czekania na prośbę.
+- PR-y są mergowane przez **Squash and merge**, więc tytuł PR-a staje się docelowym komunikatem commita na `main`: musi być zwięzły i opisowy.
 - Tytuł PR: krótki i opisowy. W opisie podaj, co zmieniono i `Closes #<numer issue>`.
 - Nie pushuj bezpośrednio do `main` i nie merguj własnych PR-ów. `main` wymaga PR-a i zielonych checków `backend` i `frontend`; approve nie jest wymagany.
 - Nie dodawaj martwego kodu ani flag na zapas; niedokończone funkcje chowaj za flagą, a nie na długiej gałęzi.
