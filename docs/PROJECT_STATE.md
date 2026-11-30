@@ -66,7 +66,25 @@ Przy starcie aplikacja wykonuje `Database.Migrate()`. Seed słowników jest czę
 Migracje: `backend/Migrations/` (`InitialDictionaries`, `AddOrders`). Nową migrację generuj w kontenerze SDK (lokalnie Smart App Control blokuje `dotnet ef`): `dotnet ef migrations add <Nazwa> --project backend --output-dir Migrations` z `dotnet-ef` w wersji 10.0.15. `DesignTimeDbContextFactory` pozwala narzędziu działać bez startu aplikacji.
 
 ## Widoki frontendu
-- Ekran startowy: sprawdza `/api/health` i pokazuje stan API. Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241`.
+Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w Dockerze jest serwowany przez backend). Interfejs jest w całości po polsku, daty w formacie `dd.MM.yyyy` (locale `pl-PL`).
+
+| Trasa | Widok |
+|---|---|
+| `/` | przekierowanie na `/produkcja` |
+| `/produkcja` | Zbiorcza tabela produkcji (`pages/production-table`) |
+| `/cnc`, `/slowniki`, `/obecnosc` | placeholder „W przygotowaniu” (`pages/placeholder-page.ts`) |
+
+**Layout (`app.ts`):** górny pasek `#1B2A8F` z żółtym (`#F7E600`) badge UNI-PRO, zakładki `Produkcja`, `Detale CNC`, `Słowniki`, `Obecność` i kropka statusu API (`/api/health`, odświeżana co 30 s: zielona, żółta gdy baza niedostępna, czerwona gdy API nie odpowiada, tooltip z opisem).
+
+**Zbiorcza tabela produkcji:**
+- Filtry: miesiąc (domyślnie bieżący), typ wentylatora, wyszukiwarka (debounce 300 ms), „Ukryj gotowe (GOT)”, „Pokaż zarchiwizowane”; przyciski „+ Nowe zamówienie” i „Drukuj”.
+- Kolumny: `LP`, `Typ / Model / Usługa`, `Firma`, `#`, `Termin`, etapy ze słownika `productionStages` (tooltip z pełną nazwą), akcje (Edytuj, Usuń). Przy etapie `Sil` widoczna `motorNote`.
+- Kliknięcie komórki etapu zmienia status cyklicznie (`Todo` → `InProgress` → `Done` → `NotApplicable`), zapisuje przez `PATCH`, a przy błędzie cofa zmianę i pokazuje komunikat.
+- Wyróżnienie wiersza: `isUrgent` albo termin minął i etap `GOT` nie jest `Done`. Nagłówek i kolumny `LP`, `Typ / Model / Usługa`, `Firma` są `sticky`.
+- Modal zamówienia (`pages/order-form-modal`): dodawanie i edycja wszystkich pól `OrderRequest` (przy edycji także `isArchived`), walidacja po stronie klienta i komunikaty `400` z backendu pokazywane przy polach; usunięcie wymaga potwierdzenia.
+- Druk (`@media print`): ukryte menu, filtry i akcje, A4 poziomo (`@page`), tytuł „Zbiorcza tabela produkcji – <miesiąc>”.
+
+**Wspólne elementy:** `shared/status-cell` (komórka 4 stanów, używana też w tabeli CNC), `shared/status.ts` (cykl, symbole, etykiety), `shared/order-alert.ts` (wyróżnianie wierszy), serwisy `DictionariesService` (cache `GET /api/dictionaries`), `OrdersService`, `HealthService`, modele w `models/api.models.ts`.
 
 ## Uruchamianie lokalnie
 - Skille Claude Code: `/uni-pro-start` uruchamia aplikację w Dockerze, weryfikuje ją i podaje link; `/uni-pro-stop` zatrzymuje kontener i serwery dev (dane w `./data` zostają).
@@ -85,7 +103,7 @@ Migracje: `backend/Migrations/` (`InitialDictionaries`, `AddOrders`). Nową migr
 | Docker (obraz multi-stage, compose, smoke test w CI) | gotowe |
 | Słowniki + seed + API odczytu (RF-1, RNF-1) | gotowe |
 | Zamówienia: model, CRUD, generowanie etapów i części (RF-2, RF-3; API) | gotowe |
-| Zbiorcza tabela produkcji (RF-4) | planowane |
+| Zbiorcza tabela produkcji, lista i formularz zamówień w UI, layout z nawigacją (RF-3, RF-4, RNF-2) | gotowe |
 | Tabela detali CNC (RF-5) | planowane |
 | Panel słowników w UI i edycja słowników przez API (RF-6) | planowane |
 | Lista obecności (RF-7) | planowane |
@@ -94,7 +112,7 @@ Migracje: `backend/Migrations/` (`InitialDictionaries`, `AddOrders`). Nową migr
 ## Plan podziału prac (małe, niezależne PR-y, wg `docs/REQUIREMENTS.md`)
 1. (gotowe) Słowniki + seed + API odczytu.
 2. (gotowe) Zamówienia: encja i CRUD, enum `ProductionTaskStatus`, automatyczne generowanie etapów i części CNC z `FanTypePart`, testy (RF-2, RF-3). UI listy zamówień (formularz, filtry) jest częścią kolejnych kroków z widokami.
-3. Zbiorcza tabela produkcji: widok, cykliczne przełączanie statusu przez PATCH, tooltipy, wyróżnienie pilnych (RF-4, RNF-2).
+3. (gotowe) Zbiorcza tabela produkcji: widok, cykliczne przełączanie statusu przez PATCH, tooltipy, wyróżnienie pilnych, modal zamówienia, druk (RF-3, RF-4, RNF-2).
 4. Tabela detali CNC: widok generowany ze słowników, filtr WP/WPM/Wszystkie, legenda (RF-5, RNF-2).
 5. Panel słowników w UI (RF-6).
 6. Lista obecności: pracownicy, widok miesięczny, statusy dnia, podsumowanie (RF-7).

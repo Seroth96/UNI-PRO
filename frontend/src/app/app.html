@@ -1,4 +1,22 @@
+<header class="topbar">
+  <a class="brand" routerLink="/produkcja" aria-label="UNI-PRO">
+    <span class="badge">UNI-PRO</span>
+  </a>
+
+  <nav aria-label="Główna nawigacja">
+    @for (item of navItems; track item.path) {
+      <a [routerLink]="item.path" routerLinkActive="active">{{ item.label }}</a>
+    }
+  </nav>
+
+  <span
+    role="status"
+    [class]="'health ' + healthService.state()"
+    [title]="healthService.label()"
+    [attr.aria-label]="healthService.label()"
+  ></span>
+</header>
+
 <main>
-  <h1>UNI-PRO</h1>
-  <p [class]="state()" data-testid="health">{{ label() }}</p>
+  <router-outlet />
 </main>

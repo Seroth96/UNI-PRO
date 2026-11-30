@@ -1,0 +1,153 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { OrderDto } from '../../models/api.models';
+import { DICTIONARY, makeOrder } from '../../testing/fixtures';
+import { OrderFormModal } from './order-form-modal';
+
+describe('OrderFormModal', () => {
+  let http: HttpTestingController;
+
+  async function setup(order: OrderDto | null = null): Promise<ComponentFixture<OrderFormModal>> {
+    await TestBed.configureTestingModule({
+      imports: [OrderFormModal],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+
+    const fixture = TestBed.createComponent(OrderFormModal);
+    fixture.componentRef.setInput('order', order);
+    fixture.componentRef.setInput('fanTypes', DICTIONARY.fanTypes);
+    fixture.componentRef.setInput('defaultMonth', '2026-11');
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const root = (fixture: ComponentFixture<OrderFormModal>): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  const submit = (fixture: ComponentFixture<OrderFormModal>): void => {
+    root(fixture).querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    fixture.detectChanges();
+  };
+
+  afterEach(() => http.verify());
+
+  it('podpowiada bieżący miesiąc filtra przy nowym zamówieniu', async () => {
+    const fixture = await setup();
+
+    expect(fixture.componentInstance.form.controls.productionMonth.value).toBe('2026-11');
+    expect(root(fixture).querySelector('h2')?.textContent).toContain('Nowe zamówienie');
+    expect(root(fixture).textContent).not.toContain('Zarchiwizowane');
+  });
+
+  it('nie wysyła pustego formularza i pokazuje polskie komunikaty walidacji', async () => {
+    const fixture = await setup();
+
+    submit(fixture);
+
+    const messages = Array.from(root(fixture).querySelectorAll('.field-error')).map((element) => element.textContent?.trim());
+    expect(messages).toContain('To pole jest wymagane.');
+    expect(messages.length).toBeGreaterThanOrEqual(4);
+    http.expectNone('/api/orders');
+  });
+
+  it('odrzuca ilość mniejszą niż 1', async () => {
+    const fixture = await setup();
+    fixture.componentInstance.form.patchValue({ quantity: 0 });
+
+    submit(fixture);
+
+    expect(root(fixture).textContent).toContain('Ilość musi być większa lub równa 1.');
+    http.expectNone('/api/orders');
+  });
+
+  it('wysyła poprawne zamówienie przez POST i emituje zapisane dane', async () => {
+    const fixture = await setup();
+    const saved: OrderDto[] = [];
+    fixture.componentInstance.saved.subscribe((order) => saved.push(order));
+    fixture.componentInstance.form.patchValue({
+      modelOrService: '  WP256/401RD90 ',
+      fanTypeId: 1,
+      company: 'BECZ',
+      quantity: 2,
+      deadline: '2026-12-15',
+      isUrgent: true,
+      motorNote: ' D ',
+    });
+
+    submit(fixture);
+
+    const request = http.expectOne('/api/orders');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      orderNumber: null,
+      modelOrService: 'WP256/401RD90',
+      fanTypeId: 1,
+      company: 'BECZ',
+      quantity: 2,
+      deadline: '2026-12-15',
+      isUrgent: true,
+      motorNote: 'D',
+      notes: null,
+      productionMonth: '2026-11',
+      isArchived: false,
+    });
+    request.flush(makeOrder({ id: 5 }));
+    expect(saved.map((order) => order.id)).toEqual([5]);
+  });
+
+  it('pokazuje komunikaty walidacji z backendu przy odpowiedzi 400', async () => {
+    const fixture = await setup();
+    fixture.componentInstance.form.patchValue({
+      modelOrService: 'WP',
+      fanTypeId: 1,
+      company: 'BECZ',
+      deadline: '2026-12-15',
+    });
+
+    submit(fixture);
+    http
+      .expectOne('/api/orders')
+      .flush({ errors: { company: ['Firma jest wymagana.'] } }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+
+    expect(root(fixture).textContent).toContain('Firma jest wymagana.');
+  });
+
+  it('pokazuje ogólny komunikat, gdy zapis zamówienia się nie powiedzie', async () => {
+    const fixture = await setup();
+    fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'BECZ', deadline: '2026-12-15' });
+
+    submit(fixture);
+    http.expectOne('/api/orders').flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(root(fixture).querySelector('.form-error')?.textContent).toContain('Nie udało się zapisać zamówienia');
+  });
+
+  it('w trybie edycji wczytuje dane i zapisuje zmiany przez PUT, razem z archiwizacją', async () => {
+    const fixture = await setup(makeOrder({ id: 9, company: 'PIECO', motorNote: 'P', orderNumber: 4 }));
+
+    expect(root(fixture).querySelector('h2')?.textContent).toContain('Edycja zamówienia');
+    expect(root(fixture).textContent).toContain('Zarchiwizowane');
+    expect(fixture.componentInstance.form.controls.company.value).toBe('PIECO');
+
+    fixture.componentInstance.form.patchValue({ isArchived: true });
+    submit(fixture);
+
+    const request = http.expectOne('/api/orders/9');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toMatchObject({ orderNumber: 4, company: 'PIECO', motorNote: 'P', isArchived: true });
+    request.flush(makeOrder({ id: 9 }));
+  });
+
+  it('emituje zamknięcie po anulowaniu', async () => {
+    const fixture = await setup();
+    let closed = 0;
+    fixture.componentInstance.closed.subscribe(() => closed++);
+
+    root(fixture).querySelector<HTMLButtonElement>('button.secondary')?.click();
+
+    expect(closed).toBe(1);
+  });
+});

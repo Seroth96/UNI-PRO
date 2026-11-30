@@ -1,34 +1,71 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { App } from './app';
+import { routes } from './app.routes';
 
 describe('App', () => {
   let http: HttpTestingController;
 
-  beforeEach(async () => {
+  async function setup(): Promise<ComponentFixture<App>> {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
-  });
-
-  it('shows that the API works when /api/health succeeds', async () => {
     const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const root = (fixture: ComponentFixture<App>): HTMLElement => fixture.nativeElement as HTMLElement;
+  const indicator = (fixture: ComponentFixture<App>): HTMLElement => root(fixture).querySelector('.health') as HTMLElement;
+
+  afterEach(() => http.verify());
+
+  it('pokazuje logo UNI-PRO i polskie zakładki nawigacji', async () => {
+    const fixture = await setup();
     http.expectOne('/api/health').flush({ status: 'ok', database: true });
-    await fixture.whenStable();
+    fixture.detectChanges();
 
-    const text = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="health"]')?.textContent;
-    expect(text).toContain('API działa');
+    expect(root(fixture).querySelector('.badge')?.textContent?.trim()).toBe('UNI-PRO');
+    const tabs = Array.from(root(fixture).querySelectorAll('nav a'));
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['Produkcja', 'Detale CNC', 'Słowniki', 'Obecność']);
+    expect(tabs.map((tab) => tab.getAttribute('href'))).toEqual(['/produkcja', '/cnc', '/slowniki', '/obecnosc']);
   });
 
-  it('shows an error when /api/health fails', async () => {
-    const fixture = TestBed.createComponent(App);
-    http.expectOne('/api/health').flush(null, { status: 500, statusText: 'Server Error' });
-    await fixture.whenStable();
+  it('pokazuje zieloną kropkę, gdy API i baza działają', async () => {
+    const fixture = await setup();
+    http.expectOne('/api/health').flush({ status: 'ok', database: true });
+    fixture.detectChanges();
 
-    const text = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="health"]')?.textContent;
-    expect(text).toContain('Brak połączenia');
+    expect(indicator(fixture).classList.contains('ok')).toBe(true);
+    expect(indicator(fixture).title).toBe('API działa, baza danych dostępna');
+  });
+
+  it('ostrzega, gdy baza danych jest niedostępna', async () => {
+    const fixture = await setup();
+    http.expectOne('/api/health').flush({ status: 'ok', database: false });
+    fixture.detectChanges();
+
+    expect(indicator(fixture).classList.contains('database-down')).toBe(true);
+    expect(indicator(fixture).title).toBe('API działa, baza danych niedostępna');
+  });
+
+  it('pokazuje czerwoną kropkę, gdy API nie odpowiada', async () => {
+    const fixture = await setup();
+    http.expectOne('/api/health').flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(indicator(fixture).classList.contains('error')).toBe(true);
+    expect(indicator(fixture).title).toBe('Brak połączenia z API');
+  });
+});
+
+describe('routes', () => {
+  it('przekierowuje domyślną ścieżkę na produkcję i definiuje zakładki', () => {
+    expect(routes[0]).toMatchObject({ path: '', redirectTo: 'produkcja' });
+    expect(routes.map((route) => route.path)).toEqual(['', 'produkcja', 'cnc', 'slowniki', 'obecnosc', '**']);
   });
 });

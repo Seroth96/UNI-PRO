@@ -1,0 +1,130 @@
+<section class="page">
+  <h1 class="print-title">{{ printTitle() }}</h1>
+
+  <div class="filters">
+    <label>
+      Miesiąc
+      <input type="month" [value]="month()" (change)="onMonthChange($event)" />
+    </label>
+
+    <label>
+      Typ wentylatora
+      <select (change)="onFanTypeChange($event)">
+        <option value="">Wszystkie</option>
+        @for (fanType of fanTypes(); track fanType.id) {
+          <option [value]="fanType.code" [title]="fanType.name">{{ fanType.code }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="search">
+      Szukaj
+      <input type="search" placeholder="Model, firma, notatka..." (input)="onSearchInput($event)" />
+    </label>
+
+    <label class="check">
+      <input type="checkbox" [checked]="hideDone()" (change)="onHideDoneChange($event)" />
+      Ukryj gotowe (GOT)
+    </label>
+
+    <label class="check">
+      <input type="checkbox" [checked]="includeArchived()" (change)="onIncludeArchivedChange($event)" />
+      Pokaż zarchiwizowane
+    </label>
+
+    <span class="spacer"></span>
+    <button type="button" class="secondary" (click)="print()">Drukuj</button>
+    <button type="button" class="primary" (click)="openCreate()">+ Nowe zamówienie</button>
+  </div>
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  <div class="table-wrap">
+    <table class="production-table">
+      <thead>
+        <tr>
+          <th class="col-lp">LP</th>
+          <th class="col-model">Typ / Model / Usługa</th>
+          <th class="col-company">Firma</th>
+          <th class="col-qty">#</th>
+          <th class="col-deadline">Termin</th>
+          @for (stage of stages(); track stage.id) {
+            <th class="col-stage" [title]="stage.name">{{ stage.code }}</th>
+          }
+          <th class="col-actions">Akcje</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.order.id) {
+          <tr
+            [class.urgent]="row.alert === 'urgent'"
+            [class.overdue]="row.alert === 'overdue'"
+            [class.archived]="row.order.isArchived"
+            [attr.title]="row.alert === 'urgent' ? 'Pilne zamówienie' : row.alert === 'overdue' ? 'Termin minął' : null"
+          >
+            <td class="col-lp">{{ row.order.orderNumber }}</td>
+            <td class="col-model">
+              <span class="fan-type">{{ row.order.fanTypeCode }}</span>
+              {{ row.order.modelOrService }}
+            </td>
+            <td class="col-company">{{ row.order.company }}</td>
+            <td class="col-qty">{{ row.order.quantity }}</td>
+            <td class="col-deadline">{{ row.order.deadline | date: 'dd.MM.yyyy' }}</td>
+            @for (cell of row.cells; track cell.stage.id) {
+              <td class="col-stage">
+                @if (cell.status !== null) {
+                  <app-status-cell
+                    [status]="cell.status"
+                    [label]="'Zamówienie ' + row.order.orderNumber + ', etap ' + cell.stage.code"
+                    (changed)="onStatusChange(row.order, cell.stage, $event)"
+                  />
+                }
+                @if (cell.stage.code === 'Sil' && row.order.motorNote) {
+                  <span class="motor-note">{{ row.order.motorNote }}</span>
+                }
+              </td>
+            }
+            <td class="col-actions">
+              <button type="button" class="link" (click)="openEdit(row.order)">Edytuj</button>
+              <button type="button" class="link danger" (click)="askDelete(row.order)">Usuń</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td class="empty" [attr.colspan]="stages().length + 6">
+              {{ loading() ? 'Ładowanie...' : 'Brak zamówień dla wybranych filtrów.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+@if (editorOpen()) {
+  <app-order-form-modal
+    [order]="editedOrder()"
+    [fanTypes]="fanTypes()"
+    [defaultMonth]="month()"
+    (saved)="onOrderSaved($event)"
+    (closed)="closeEditor()"
+  />
+}
+
+@if (orderToDelete(); as order) {
+  <div class="backdrop" (click)="cancelDelete()">
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" (click)="$event.stopPropagation()">
+      <h2 id="delete-title">Usunąć zamówienie?</h2>
+      <p>
+        Zamówienie LP {{ order.orderNumber }} ({{ order.modelOrService }}, {{ order.company }}) zostanie usunięte razem z
+        etapami i detalami. Tej operacji nie można cofnąć.
+      </p>
+      <div class="dialog-actions">
+        <button type="button" class="secondary" (click)="cancelDelete()">Anuluj</button>
+        <button type="button" class="danger-button" [disabled]="deleting()" (click)="confirmDelete()">Usuń</button>
+      </div>
+    </div>
+  </div>
+}
