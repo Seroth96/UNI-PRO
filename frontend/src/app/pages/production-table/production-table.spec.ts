@@ -49,6 +49,35 @@ describe('ProductionTablePage', () => {
     request.flush([]);
   });
 
+  it('prosi też o nieukończone zamówienia z poprzednich miesięcy', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProductionTablePage],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    TestBed.createComponent(ProductionTablePage).detectChanges();
+
+    http.expectOne('/api/dictionaries').flush(DICTIONARY);
+    const request = http.expectOne(isOrdersList);
+
+    expect(request.request.params.get('includeCarryOver')).toBe('true');
+    request.flush([]);
+  });
+
+  it('oznacza zamówienia przeniesione z wcześniejszego miesiąca i nie oznacza zamówień z bieżącego', async () => {
+    const fixture = await setup([
+      makeOrder({ id: 1, productionMonth: '2000-01' }),
+      makeOrder({ id: 2, productionMonth: currentMonth(new Date()) }),
+    ]);
+
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr'));
+    const badge = rows[0].querySelector<HTMLElement>('.carried');
+
+    expect(badge?.textContent).toContain('↪');
+    expect(badge?.title).toBe('Przeniesione z miesiąca 2000-01');
+    expect(rows[1].querySelector('.carried')).toBeNull();
+  });
+
   it('pokazuje nagłówki etapów ze słownika z pełną nazwą w tooltipie', async () => {
     const fixture = await setup();
 

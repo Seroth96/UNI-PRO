@@ -55,6 +55,7 @@ export interface OrderStageDto {
   readonly name: string;
   readonly displayOrder: number;
   readonly status: ProductionTaskStatus;
+  readonly completedAt: string | null;
 }
 
 export interface OrderCuttingPartDto {
@@ -110,6 +111,7 @@ export interface OrderFilters {
   readonly search: string;
   readonly hideDone: boolean;
   readonly includeArchived: boolean;
+  readonly includeCarryOver: boolean;
 }
 
 export interface ValidationProblem {

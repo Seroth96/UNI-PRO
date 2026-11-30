@@ -26,7 +26,8 @@ public static class OrderEndpoints
         string? search,
         CancellationToken ct,
         bool hideDone = false,
-        bool includeArchived = false)
+        bool includeArchived = false,
+        bool includeCarryOver = false)
     {
         if (month is not null && !OrderValidator.IsValidMonth(month))
         {
@@ -35,7 +36,16 @@ public static class OrderEndpoints
 
         var query = OrdersWithDetails(db).AsNoTracking();
 
-        if (month is not null)
+        if (month is not null && includeCarryOver)
+        {
+            var monthStart = MonthBoundary.StartOfMonthUtc(month);
+            query = query.Where(x =>
+                x.ProductionMonth == month ||
+                (string.Compare(x.ProductionMonth, month) < 0 &&
+                 !x.Stages.Any(s => s.ProductionStage.Code == "GOT" && s.Status == ProductionTaskStatus.Done &&
+                                    (s.CompletedAt == null || s.CompletedAt < monthStart))));
+        }
+        else if (month is not null)
         {
             query = query.Where(x => x.ProductionMonth == month);
         }
@@ -204,7 +214,9 @@ public static class OrderEndpoints
             return Results.NotFound();
         }
 
-        stage.Status = request.Status!.Value;
+        var status = request.Status!.Value;
+        stage.CompletedAt = status == ProductionTaskStatus.Done ? stage.CompletedAt ?? DateTime.UtcNow : null;
+        stage.Status = status;
         await db.SaveChangesAsync(ct);
         return Results.Ok(ToStageDto(stage));
     }
@@ -282,7 +294,7 @@ public static class OrderEndpoints
         [.. order.CuttingParts.OrderBy(x => x.CuttingPart.DisplayOrder).Select(ToPartDto)]);
 
     private static OrderStageDto ToStageDto(OrderStage stage) =>
-        new(stage.ProductionStageId, stage.ProductionStage.Code, stage.ProductionStage.Name, stage.ProductionStage.DisplayOrder, stage.Status);
+        new(stage.ProductionStageId, stage.ProductionStage.Code, stage.ProductionStage.Name, stage.ProductionStage.DisplayOrder, stage.Status, stage.CompletedAt);
 
     private static OrderCuttingPartDto ToPartDto(OrderCuttingPart part) =>
         new(part.CuttingPartId, part.CuttingPart.Code, part.CuttingPart.Name, part.CuttingPart.IsCnc, part.CuttingPart.DisplayOrder, part.CuttingPart.ColumnGroup, part.Status);

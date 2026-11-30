@@ -18,7 +18,7 @@ public record OrderRequest(
 
 public record StatusRequest(ProductionTaskStatus? Status);
 
-public record OrderStageDto(int StageId, string Code, string Name, int DisplayOrder, ProductionTaskStatus Status);
+public record OrderStageDto(int StageId, string Code, string Name, int DisplayOrder, ProductionTaskStatus Status, DateTime? CompletedAt);
 
 public record OrderCuttingPartDto(
     int CuttingPartId,

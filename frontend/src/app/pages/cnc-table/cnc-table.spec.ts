@@ -97,6 +97,26 @@ describe('CncTablePage', () => {
     expect(rowButtons(fixture, 0)[0].getAttribute('aria-label')).toBe('Zamówienie 1, detal Ł: Przygotowane do wycięcia');
   });
 
+  it('prosi też o nieukończone zamówienia z poprzednich miesięcy i oznacza przeniesione', async () => {
+    await TestBed.configureTestingModule({
+      imports: [CncTablePage],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(CncTablePage);
+    fixture.detectChanges();
+    http.expectOne('/api/dictionaries').flush(CNC_DICTIONARY);
+    const request = http.expectOne(isOrdersList);
+
+    expect(request.request.params.get('includeCarryOver')).toBe('true');
+    request.flush([makeCncOrder('WP', { id: 1, productionMonth: '2000-01' }), makeCncOrder('WP', { id: 2 })]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr'));
+    expect(rows[0].querySelector<HTMLElement>('.carried')?.title).toBe('Przeniesione z miesiąca 2000-01');
+  });
+
   it('nie ma wydruku legendy, bo na długiej liście robiłaby bałagan', async () => {
     const fixture = await setup();
 

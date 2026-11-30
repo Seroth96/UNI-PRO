@@ -38,6 +38,7 @@ public class OrderStage
     public int ProductionStageId { get; set; }
     public ProductionStage ProductionStage { get; set; } = null!;
     public ProductionTaskStatus Status { get; set; }
+    public DateTime? CompletedAt { get; set; }
 }
 
 public class OrderCuttingPart
