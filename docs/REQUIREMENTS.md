@@ -120,6 +120,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 - **Testowalność:** Testy jednostkowe dla logiki domenowej (m.in. generowanie części CNC ze słownika dla `WP`/`WPM`/`USLUGA`, przełączanie statusów, podsumowanie listy obecności).
 
 ### RNF-2. UI/UX i stylowanie (identyfikacja wizualna UNI-PRO)
+- **Język aplikacji (UI):** Cały interfejs użytkownika (nawigacja, nagłówki, etykiety, przyciski, nazwy statusów, komunikaty walidacji, toasty, modale, format dat i liczb `pl-PL`) musi być w 100% po polsku. Nazwy w kodzie (klasy, zmienne, endpointy API, tabele i kolumny w bazie) pozostają po angielsku.
 - **Kolory przewodnie zgodne z marką UNI-PRO:**
   - Kolor główny (Primary): głęboki granat / kobalt (`#1B2A8F` / `#142170`) – nagłówki, górny pasek nawigacji, główne przyciski.
   - Kolor akcentowy (Accent): wyrazisty żółty (`#F7E600` / `#FFD600`) – logo/badge UNI-PRO, aktywne zakładki, akcenty wyróżniające.
