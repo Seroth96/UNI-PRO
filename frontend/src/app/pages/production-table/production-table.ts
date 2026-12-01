@@ -26,6 +26,7 @@ import {
   nextShippingStep,
   previousShippingStatus,
 } from '../../shared/order-shipping';
+import { usePrintOrientation } from '../../shared/print-page';
 import { problemMessage } from '../../shared/problem';
 import { UnitExpansion } from '../../shared/unit-expansion';
 import { StatusCell } from '../../shared/status-cell';
@@ -129,6 +130,7 @@ export class ProductionTablePage {
   protected readonly visibleCount = computed(() => this.rows().filter((row) => row.visible).length);
 
   constructor() {
+    usePrintOrientation('portrait');
     this.dictionariesService.load().subscribe({
       next: (dictionary) => this.dictionary.set(dictionary),
       error: () => this.error.set('Nie udało się wczytać słowników.'),

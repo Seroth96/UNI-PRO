@@ -80,6 +80,10 @@
     display: none !important;
   }
 
+  .production-table tr:not(.unit-row) td {
+    height: 8mm;
+  }
+
   .production-table th.col-lp {
     width: 5mm;
   }
