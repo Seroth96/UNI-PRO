@@ -65,11 +65,16 @@ public static class OrderEndpoints
             query = query.Where(x => !x.Stages.Any(s => s.ProductionStage.Code == "GOT" && s.Status == ProductionTaskStatus.Done));
         }
 
-        var orders = await query
-            .OrderBy(x => x.OrderNumber)
+        var loaded = await query.ToListAsync(ct);
+        var numbers = month is null
+            ? new Dictionary<int, int>()
+            : await OrderNumbering.NumbersForMonthAsync(db, month, loaded.Select(x => x.Id), ct);
+        int NumberIn(Order order) => month is not null && order.NumberedMonth != month && numbers.TryGetValue(order.Id, out var number) ? number : order.OrderNumber;
+        var orders = loaded
+            .OrderBy(NumberIn)
             .ThenBy(x => x.ProductionMonth)
             .ThenBy(x => x.Id)
-            .ToListAsync(ct);
+            .ToList();
 
         if (!string.IsNullOrWhiteSpace(company))
         {
@@ -83,7 +88,7 @@ public static class OrderEndpoints
                 .ToList();
         }
 
-        return Results.Ok(orders.Select(order => ToDto(order)));
+        return Results.Ok(orders.Select(order => ToDto(order, NumberIn(order))));
     }
 
     private static IQueryable<Order> InMonth(IQueryable<Order> query, string? month, bool includeCarryOver)
@@ -101,7 +106,7 @@ public static class OrderEndpoints
         var monthStart = MonthBoundary.StartOfMonthUtc(month);
         return query.Where(x =>
             x.ProductionMonth == month ||
-            (string.Compare(x.ProductionMonth, month) < 0 && (x.ShippedAt == null || x.ShippedAt >= monthStart)));
+            (string.Compare(x.ProductionMonth, month) < 0 && (x.PaidAt == null || x.PaidAt >= monthStart)));
     }
 
     private static async Task<IResult> GetRemovedOrders(AppDbContext db, CancellationToken ct)
@@ -438,9 +443,9 @@ public static class OrderEndpoints
     private static bool Contains(string? value, string text) =>
         value is not null && value.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    private static OrderDto ToDto(Order order) => new(
+    private static OrderDto ToDto(Order order, int? number = null) => new(
         order.Id,
-        order.OrderNumber,
+        number ?? order.OrderNumber,
         order.ModelOrService,
         order.FanTypeId,
         order.FanType.Code,

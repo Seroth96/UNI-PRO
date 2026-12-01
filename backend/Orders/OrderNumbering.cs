@@ -13,7 +13,7 @@ public static class OrderNumbering
         var monthStart = MonthBoundary.StartOfMonthUtc(month);
         var carried = await db.Orders
             .Active()
-            .Where(x => string.Compare(x.ProductionMonth, month) < 0 && string.Compare(x.NumberedMonth, month) < 0 && (x.ShippedAt == null || x.ShippedAt >= monthStart))
+            .Where(x => string.Compare(x.ProductionMonth, month) < 0 && string.Compare(x.NumberedMonth, month) < 0 && (x.PaidAt == null || x.PaidAt >= monthStart))
             .ToListAsync(ct);
         if (carried.Count == 0)
         {
@@ -26,6 +26,7 @@ public static class OrderNumbering
 
         foreach (var order in carried.OrderBy(x => x.Deadline).ThenBy(x => x.OrderNumber).ThenBy(x => x.Id))
         {
+            await RememberNumberAsync(db, order, ct);
             order.OrderNumber = ++number;
             order.NumberedMonth = month;
         }
@@ -46,16 +47,36 @@ public static class OrderNumbering
         var visibleInCurrent =
             string.CompareOrdinal(order.ProductionMonth, current) < 0 &&
             string.CompareOrdinal(order.NumberedMonth, current) < 0 &&
-            (order.ShippedAt is null || order.ShippedAt >= MonthBoundary.StartOfMonthUtc(current));
+            (order.PaidAt is null || order.PaidAt >= MonthBoundary.StartOfMonthUtc(current));
 
         if (visibleInCurrent)
         {
+            await RememberNumberAsync(db, order, ct);
             order.NumberedMonth = current;
             order.OrderNumber = await NextNumberAsync(db, current, ct);
         }
         else if (await db.Orders.Active().AnyAsync(x => x.Id != order.Id && x.NumberedMonth == order.NumberedMonth && x.OrderNumber == order.OrderNumber, ct))
         {
             order.OrderNumber = await NextNumberAsync(db, order.NumberedMonth, ct);
+        }
+    }
+
+    public static async Task<Dictionary<int, int>> NumbersForMonthAsync(AppDbContext db, string month, IEnumerable<int> orderIds, CancellationToken ct)
+    {
+        var ids = orderIds.ToList();
+        return await db.OrderNumberHistory
+            .AsNoTracking()
+            .Where(x => x.Month == month && ids.Contains(x.OrderId))
+            .ToDictionaryAsync(x => x.OrderId, x => x.Number, ct);
+    }
+
+    private static async Task RememberNumberAsync(AppDbContext db, Order order, CancellationToken ct)
+    {
+        var known = order.NumberHistory.Any(x => x.Month == order.NumberedMonth) ||
+            await db.OrderNumberHistory.AnyAsync(x => x.OrderId == order.Id && x.Month == order.NumberedMonth, ct);
+        if (!known)
+        {
+            db.OrderNumberHistory.Add(new OrderNumberHistory { OrderId = order.Id, Month = order.NumberedMonth, Number = order.OrderNumber });
         }
     }
 }

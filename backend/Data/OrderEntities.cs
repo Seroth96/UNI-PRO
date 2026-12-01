@@ -40,8 +40,18 @@ public class Order : ISoftDeletable
     public DateTime? RemovedAt { get; set; }
     public List<OrderStage> Stages { get; set; } = [];
     public List<OrderCuttingPart> CuttingParts { get; set; } = [];
+    public List<OrderNumberHistory> NumberHistory { get; set; } = [];
     public List<OrderUnitStage> UnitStages { get; set; } = [];
     public List<OrderUnitCuttingPart> UnitCuttingParts { get; set; } = [];
+}
+
+public class OrderNumberHistory
+{
+    public int Id { get; set; }
+    public int OrderId { get; set; }
+    public Order Order { get; set; } = null!;
+    public required string Month { get; set; }
+    public int Number { get; set; }
 }
 
 public class OrderStage

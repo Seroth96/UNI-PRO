@@ -84,7 +84,7 @@ public class OrderCarryOverTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task CarryOver_KeepsOrdersThatAreReadyOrPaidButNotShipped()
+    public async Task CarryOver_KeepsReadyToShipOrdersButNotPaidOnes()
     {
         var ready = await CreateOrder("2031-10");
         var paid = await CreateOrder("2031-10");
@@ -94,7 +94,8 @@ public class OrderCarryOverTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var ids = await Ids("?month=2031-12&includeCarryOver=true");
 
         Assert.Contains(ready, ids);
-        Assert.Contains(paid, ids);
+        Assert.DoesNotContain(paid, ids);
+        Assert.Contains(paid, await Ids("?month=2031-10&includeCarryOver=true"));
     }
 
     [Theory]

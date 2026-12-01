@@ -821,6 +821,31 @@ namespace Backend.Migrations
                     b.ToTable("OrderCuttingParts");
                 });
 
+            modelBuilder.Entity("Backend.Data.OrderNumberHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Month")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId", "Month")
+                        .IsUnique();
+
+                    b.ToTable("OrderNumberHistory");
+                });
+
             modelBuilder.Entity("Backend.Data.OrderStage", b =>
                 {
                     b.Property<int>("Id")
@@ -1070,6 +1095,17 @@ namespace Backend.Migrations
                     b.Navigation("Order");
                 });
 
+            modelBuilder.Entity("Backend.Data.OrderNumberHistory", b =>
+                {
+                    b.HasOne("Backend.Data.Order", "Order")
+                        .WithMany("NumberHistory")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("Backend.Data.OrderStage", b =>
                 {
                     b.HasOne("Backend.Data.Order", "Order")
@@ -1145,6 +1181,8 @@ namespace Backend.Migrations
             modelBuilder.Entity("Backend.Data.Order", b =>
                 {
                     b.Navigation("CuttingParts");
+
+                    b.Navigation("NumberHistory");
 
                     b.Navigation("Stages");
 
