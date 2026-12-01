@@ -28,5 +28,7 @@ public class AttendanceEntry
     public DateOnly Date { get; set; }
     public AttendanceStatus Status { get; set; }
     public decimal? Hours { get; set; }
+    public TimeOnly? StartTime { get; set; }
+    public TimeOnly? EndTime { get; set; }
     public string? Notes { get; set; }
 }

@@ -1,11 +1,13 @@
 import { AttendanceEntryDto } from '../models/api.models';
-import { cellClass, cellText, daysOfMonth, parseHours, shiftMonth } from './attendance';
+import { cellClass, cellText, chunk, computeHours, daysOfMonth, isValidTime, isValidTimeRange, parseHours, shiftMonth } from './attendance';
 
 const entry = (status: AttendanceEntryDto['status'], hours: number | null = null): AttendanceEntryDto => ({
   date: '2026-12-01',
   status,
   hours,
   notes: null,
+  startTime: null,
+  endTime: null,
 });
 
 describe('attendance helpers', () => {
@@ -43,5 +45,27 @@ describe('attendance helpers', () => {
     expect(parseHours('10,5')).toBe(10.5);
     expect(parseHours(' ')).toBeNull();
     expect(parseHours('abc')).toBeNull();
+  });
+
+  it('sprawdza format godzin pracy i zakres', () => {
+    expect(isValidTime('7:00')).toBe(true);
+    expect(isValidTime('07:30')).toBe(true);
+    expect(isValidTime('24:00')).toBe(false);
+    expect(isValidTime('8')).toBe(false);
+    expect(isValidTimeRange('07:00', '15:30')).toBe(true);
+    expect(isValidTimeRange('15:00', '08:00')).toBe(false);
+    expect(isValidTimeRange('08:00', '08:00')).toBe(false);
+  });
+
+  it('liczy godziny z różnicy czasów i zwraca null dla błędnego zakresu', () => {
+    expect(computeHours('07:00', '15:30')).toBe(8.5);
+    expect(computeHours('6:00', '14:20')).toBe(8.33);
+    expect(computeHours('16:00', '08:00')).toBeNull();
+    expect(computeHours('', '08:00')).toBeNull();
+  });
+
+  it('dzieli listę na porcje', () => {
+    expect(chunk([1, 2, 3, 4, 5, 6, 7], 3)).toEqual([[1, 2, 3], [4, 5, 6], [7]]);
+    expect(chunk([], 3)).toEqual([]);
   });
 });

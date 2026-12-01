@@ -89,9 +89,83 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);
         var entry = await DictionaryEditSupport.Read<AttendanceEntryDto>(updated);
-        Assert.Equal(new AttendanceEntryDto(new DateOnly(2026, 4, 10), AttendanceStatus.Present, 10, "nadgodziny"), entry);
+        Assert.Equal(new AttendanceEntryDto(new DateOnly(2026, 4, 10), AttendanceStatus.Present, 10, "nadgodziny", null, null), entry);
         var row = Assert.Single((await Month("2026-04")).Employees, x => x.Id == id);
         Assert.Single(row.Entries);
+    }
+
+    [Fact]
+    public async Task SaveEntry_StoresTimesAndComputesHoursWhenNotGiven()
+    {
+        var id = await CreateEmployee("Czas", "Pracy");
+
+        var response = await Save(id, "2026-11-02", new { status = "Present", startTime = "7:00", endTime = "15:30" });
+
+        var entry = await DictionaryEditSupport.Read<AttendanceEntryDto>(response);
+        Assert.Equal(new AttendanceEntryDto(new DateOnly(2026, 11, 2), AttendanceStatus.Present, 8.5m, null, "07:00", "15:30"), entry);
+        var row = Assert.Single((await Month("2026-11")).Employees, x => x.Id == id);
+        Assert.Equal(("07:00", "15:30"), (row.Entries[0].StartTime, row.Entries[0].EndTime));
+        Assert.Equal(8.5m, row.Summary.TotalHours);
+    }
+
+    [Fact]
+    public async Task SaveEntry_KeepsManualHoursNextToTimes()
+    {
+        var id = await CreateEmployee("Nadgodziny", "Reczne");
+
+        var entry = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, "2026-11-03", new { status = "Present", hours = 10, startTime = "06:00", endTime = "15:00" }));
+
+        Assert.Equal(10, entry.Hours);
+        Assert.Equal("06:00", entry.StartTime);
+    }
+
+    [Fact]
+    public async Task SaveEntry_WithOneTimeDoesNotComputeHours()
+    {
+        var id = await CreateEmployee("Jeden", "Czas");
+
+        var entry = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, "2026-11-04", new { status = "Present", startTime = "08:00" }));
+
+        Assert.Null(entry.Hours);
+        Assert.Equal("08:00", entry.StartTime);
+        Assert.Null(entry.EndTime);
+    }
+
+    [Fact]
+    public async Task SaveEntry_DropsTimesForOtherStatuses()
+    {
+        var id = await CreateEmployee("Urlop", "Bezczasu");
+
+        var entry = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, "2026-11-05", new { status = "Vacation", startTime = "08:00", endTime = "16:00" }));
+
+        Assert.Null(entry.StartTime);
+        Assert.Null(entry.EndTime);
+        Assert.Null(entry.Hours);
+    }
+
+    [Fact]
+    public async Task SaveEntry_ValidatesTimes()
+    {
+        var id = await CreateEmployee("Walidacja", "Czasu");
+
+        await OrdersTestSupport.AssertValidationError(await Save(id, "2026-11-06", new { status = "Present", startTime = "8" }), "startTime");
+        await OrdersTestSupport.AssertValidationError(await Save(id, "2026-11-06", new { status = "Present", endTime = "25:00" }), "endTime");
+        var order = await Save(id, "2026-11-06", new { status = "Present", startTime = "16:00", endTime = "08:00" });
+        await OrdersTestSupport.AssertValidationError(order, "endTime");
+        Assert.Contains("późniejsza", await order.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task SaveEntry_ClearingTimesRemovesThem()
+    {
+        var id = await CreateEmployee("Czyszczenie", "Czasu");
+        await Save(id, "2026-11-09", new { status = "Present", startTime = "08:00", endTime = "16:00" });
+
+        var entry = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, "2026-11-09", new { status = "Present", hours = 8, startTime = "", endTime = (string?)null }));
+
+        Assert.Null(entry.StartTime);
+        Assert.Null(entry.EndTime);
+        Assert.Equal(8, entry.Hours);
     }
 
     [Fact]

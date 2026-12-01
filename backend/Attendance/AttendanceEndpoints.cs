@@ -146,8 +146,13 @@ public static class AttendanceEndpoints
             db.AttendanceEntries.Add(entry);
         }
 
+        var present = request.Status == AttendanceStatus.Present;
+        var start = present ? ParseTime(request.StartTime) : null;
+        var end = present ? ParseTime(request.EndTime) : null;
         entry.Status = request.Status!.Value;
-        entry.Hours = request.Hours;
+        entry.StartTime = start;
+        entry.EndTime = end;
+        entry.Hours = request.Hours ?? (start is { } from && end is { } to ? Math.Round((decimal)(to - from).TotalHours, 2) : null);
         entry.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
         await db.SaveChangesAsync(ct);
         return Results.Ok(ToDto(entry));
@@ -226,6 +231,23 @@ public static class AttendanceEndpoints
             errors["hours"] = [$"Liczba godzin musi mieścić się w zakresie 0–{MaxHours:0}."];
         }
 
+        var start = ParseTime(request.StartTime);
+        var end = ParseTime(request.EndTime);
+        if (!string.IsNullOrWhiteSpace(request.StartTime) && start is null)
+        {
+            errors["startTime"] = [TimeFormatMessage("rozpoczęcia")];
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.EndTime) && end is null)
+        {
+            errors["endTime"] = [TimeFormatMessage("zakończenia")];
+        }
+
+        if (start is { } from && end is { } to && to <= from)
+        {
+            errors["endTime"] = ["Godzina zakończenia musi być późniejsza niż godzina rozpoczęcia."];
+        }
+
         if (request.Notes is not null && request.Notes.Trim().Length > NotesMaxLength)
         {
             errors["notes"] = [$"Uwagi mogą mieć najwyżej {NotesMaxLength} znaków."];
@@ -233,6 +255,11 @@ public static class AttendanceEndpoints
 
         return errors;
     }
+
+    private static string TimeFormatMessage(string name) => $"Godzina {name} musi mieć format GG:MM.";
+
+    private static TimeOnly? ParseTime(string? value) =>
+        TimeOnly.TryParseExact(value?.Trim(), ["H:mm", "HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null;
 
     private static bool TryParseMonth(string? month, out DateOnly first)
     {
@@ -246,5 +273,5 @@ public static class AttendanceEndpoints
 
     private static EmployeeDto ToDto(Employee x) => new(x.Id, x.FirstName, x.LastName, x.IsActive, x.DisplayOrder);
 
-    private static AttendanceEntryDto ToDto(AttendanceEntry x) => new(x.Date, x.Status, x.Hours, x.Notes);
+    private static AttendanceEntryDto ToDto(AttendanceEntry x) => new(x.Date, x.Status, x.Hours, x.Notes, x.StartTime?.ToString("HH:mm"), x.EndTime?.ToString("HH:mm"));
 }

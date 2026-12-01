@@ -1,3 +1,4 @@
+.print-sheets,
 .print-title {
   display: none;
 }
@@ -16,7 +17,7 @@
   margin-bottom: 0.75rem;
 }
 
-.toolbar input {
+.toolbar input[type='month'] {
   padding: 0.35rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -64,50 +65,60 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  padding: 0.25rem 0;
+  padding: 0.25rem 0.4rem;
   background: var(--primary);
   color: #fff;
 }
 
-.attendance-table thead th.weekend {
-  background: #3a48a8;
+.attendance-table .head-cols th {
+  top: 2rem;
+  font-size: 0.75rem;
+  font-weight: 400;
 }
 
-.col-name {
+.head-names th {
+  height: 2rem;
+  box-sizing: border-box;
+}
+
+.attendance-table .col-day {
   position: sticky;
   left: 0;
-  z-index: 3;
-  min-width: 13rem;
-  padding: 0 0.6rem !important;
-  text-align: left !important;
-}
-
-tbody .col-name {
   z-index: 1;
+  width: 3.4rem;
+  min-width: 3.4rem;
   font-weight: 600;
 }
 
-.col-day {
-  min-width: 2.1rem;
+.attendance-table thead .col-day {
+  z-index: 3;
 }
 
-.col-sum {
-  min-width: 4.5rem;
-  padding: 0.25rem 0.4rem !important;
+.attendance-table .c-status,
+.attendance-table .cell {
+  min-width: 3rem;
+  border-left: 2px solid var(--primary);
 }
 
-.day-number,
+.attendance-table .c-time,
+.attendance-table .time {
+  min-width: 3.6rem;
+}
+
+.attendance-table .c-sign,
+.attendance-table .sign {
+  min-width: 5rem;
+}
+
 .day-name {
-  display: block;
-}
-
-.day-name {
+  margin-left: 0.25rem;
   font-size: 0.7rem;
   font-weight: 400;
   opacity: 0.85;
 }
 
-.attendance-table td.weekend {
+.attendance-table tr.weekend td,
+.attendance-table tr.weekend th {
   background: #eef0f6;
 }
 
@@ -127,17 +138,26 @@ tbody .col-name {
   outline-offset: -2px;
 }
 
-.sum {
-  padding: 0 0.4rem;
-  font-weight: 600;
+.cell-button.st-present {
+  background: var(--status-done-bg);
+}
+
+.attendance-table tfoot th,
+.attendance-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 0.3rem 0.4rem;
+  border-top: 2px solid var(--primary);
+}
+
+.sum span {
+  margin-right: 0.6rem;
+  font-size: 0.8rem;
 }
 
 .st-present {
   color: var(--status-done);
-}
-
-.cell-button.st-present {
-  background: var(--status-done-bg);
 }
 
 .st-vacation {
@@ -158,17 +178,13 @@ tbody .col-name {
 
 .inactive-tag {
   margin-left: 0.4rem;
-  color: var(--muted);
   font-size: 0.7rem;
   font-weight: 400;
-}
-
-tr.inactive .col-name {
-  color: var(--muted);
+  opacity: 0.8;
 }
 
 .empty {
-  padding: 1rem !important;
+  padding: 1rem;
   color: var(--muted);
 }
 
@@ -198,16 +214,22 @@ tr.inactive .col-name {
 }
 
 @media print {
+  .toolbar,
+  .table-wrap,
+  .error-banner,
+  .inactive-tag,
+  .blank-print .legend {
+    display: none !important;
+  }
+
+  .print-sheets {
+    display: block;
+  }
+
   .print-title {
     display: block;
     margin: 0 0 2mm;
     font-size: 11pt;
-  }
-
-  .toolbar,
-  .error-banner,
-  .inactive-tag {
-    display: none !important;
   }
 
   .page {
@@ -216,13 +238,12 @@ tr.inactive .col-name {
     min-height: 0;
   }
 
-  .table-wrap {
-    overflow: visible;
-    border: none;
+  .print-sheet:not(:last-child) {
+    break-after: page;
   }
 
   .attendance-table {
-    width: 100%;
+    width: calc(12mm + var(--employees) * 54mm);
     min-width: 0;
     table-layout: fixed;
     font-size: 6.5pt;
@@ -230,39 +251,68 @@ tr.inactive .col-name {
 
   .attendance-table th,
   .attendance-table td {
-    border-color: #777;
+    height: 5.3mm;
+    padding: 0 0.5mm;
+    overflow: hidden;
+    border-color: #555;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 
-  .attendance-table thead th {
+  .attendance-table thead th,
+  .attendance-table tfoot th,
+  .attendance-table tfoot td {
     position: static;
-    padding: 1pt 0;
+    padding: 0.5mm;
+    background: #fff;
+    color: #000;
+    border: 0.5pt solid #555;
   }
 
-  .col-name {
-    position: static;
-    width: 34mm;
-    min-width: 0;
-    padding: 0 1.5mm !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .head-names th {
+    height: auto;
   }
 
-  .col-day {
-    min-width: 0;
-  }
-
-  .col-sum {
-    width: 14mm;
-    min-width: 0;
-    padding: 1pt !important;
-    white-space: normal;
-  }
-
-  .cell-button {
-    min-height: 5.5mm;
+  .attendance-table .head-cols th,
+  .sum span {
     font-size: 6.5pt;
+  }
+
+  .attendance-table tr {
+    break-inside: avoid;
+  }
+
+  .attendance-table col.col-day {
+    width: 12mm;
+  }
+
+  .attendance-table col.c-status {
+    width: 10mm;
+  }
+
+  .attendance-table col.c-time {
+    width: 12mm;
+  }
+
+  .attendance-table col.c-sign {
+    width: 20mm;
+  }
+
+  .attendance-table .col-day,
+  .attendance-table .c-status,
+  .attendance-table .cell {
+    min-width: 0;
+    position: static;
+  }
+
+  .day-name {
+    font-size: inherit;
+    opacity: 1;
+  }
+
+  .attendance-table tr.weekend td,
+  .attendance-table tr.weekend th {
+    background: #dcdfe8;
   }
 
   .legend {

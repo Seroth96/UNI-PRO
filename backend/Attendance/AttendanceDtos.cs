@@ -4,11 +4,11 @@ namespace Backend.Attendance;
 
 public record EmployeeRequest(string? FirstName, string? LastName, int DisplayOrder, bool IsActive = true);
 
-public record AttendanceEntryRequest(AttendanceStatus? Status, decimal? Hours, string? Notes);
+public record AttendanceEntryRequest(AttendanceStatus? Status, decimal? Hours, string? Notes, string? StartTime = null, string? EndTime = null);
 
 public record EmployeeDto(int Id, string FirstName, string LastName, bool IsActive, int DisplayOrder);
 
-public record AttendanceEntryDto(DateOnly Date, AttendanceStatus Status, decimal? Hours, string? Notes);
+public record AttendanceEntryDto(DateOnly Date, AttendanceStatus Status, decimal? Hours, string? Notes, string? StartTime, string? EndTime);
 
 public record AttendanceSummaryDto(int PresentDays, decimal TotalHours, int VacationDays, int SickLeaveDays, int AbsentDays);
 

@@ -135,9 +135,11 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 
 ### RF-7. Moduł: Lista obecności (prosty moduł dodatkowy)
 - Zarządzanie listą pracowników (imię, nazwisko, aktywny/nieaktywny).
-- Widok miesięczny (wiersze = pracownicy, kolumny = dni wybranego miesiąca, weekendy wyróżnione wizualnie).
+- Widok miesięczny **pionowy**: wiersze = dni wybranego miesiąca (weekendy wyróżnione wizualnie), a każdy pracownik ma własną grupę kolumn (`Status`, `Od`, `Do`, `Podpis`), więc tabela poszerza się wraz z liczbą pracowników.
 - Kliknięcie w dzień pozwala szybko oznaczyć status: `Obecny` (domyślne np. 8h), `Urlop`, `L4`, `Nieobecny`, `Nieobecność usprawiedliwiona` + opcjonalnie wpisanie liczby godzin / nadgodzin.
-- Proste podsumowanie w ostatnich kolumnach wiersza: suma dni obecnych, suma godzin, dni urlopu/L4.
+- Godzina rozpoczęcia i zakończenia pracy (opcjonalne); gdy podano obie, godziny wyliczają się z różnicy, z możliwością ręcznego wpisania godzin i nadgodzin.
+- Proste podsumowanie w wierszu pod dniami: suma dni obecnych, suma godzin, dni urlopu/L4.
+- Wydruk A4 poziomo z miejscem na podpis i ręczne wpisanie godzin, dzielony na arkusze po kilku pracowników; osobny wydruk „do ręcznego wypełnienia” (pusty formularz na początek miesiąca).
 
 ---
 
