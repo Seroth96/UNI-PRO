@@ -83,13 +83,13 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 ### RF-3. Moduł: Lista zamówień
 - Tworzenie, edycja, archiwizacja i usuwanie zamówień.
 - Pola zamówienia:
-  - `OrderNumber` / `LP` (liczba porządkowa, zwykły numerek zamówienia w miesiącu produkcji: `1` to pierwsze zamówienie miesiąca; nadawana automatycznie jako kolejny numer, z możliwością podania ręcznie)
+  - `OrderNumber` / `LP` (liczba porządkowa, zwykły numerek zamówienia w miesiącu produkcji: `1` to pierwsze zamówienie miesiąca; nadawana zawsze automatycznie jako kolejny numer; w formularzu nie jest polem do wpisania)
   - `ModelOrService` (np. `WP256/401RD90`, `ExIIc3GT3IIAWPM280/420AUTLG`, `Wyważanie wirnika`)
   - `FanTypeId` (wybór ze słownika: `WP`, `WPM`, `WT`, `USLUGA`)
   - `MaterialId` (wybór ze słownika materiałów: stal czarna, 304, 316; domyślnie stal czarna)
   - `Company` (skrót/nazwa firmy, np. `BECZ`, `PIECO`, `EMSIL`)
   - `Quantity` (`#` – liczba sztuk, int >= 1)
-  - `Deadline` (termin realizacji – data)
+  - `Deadline` (termin realizacji – data; w formularzu wystarczy podać dzień i miesiąc, a rok wynika z miesiąca produkcji wybranego nad tabelą)
   - `IsUrgent` (wyróżnienie kolorystyczne pilnych/przeterminowanych zleceń, jak zakreślacz na papierze)
   - `MotorNote` (krótka notatka przy silniku, np. `D`, `P`, `E`, `GAL`)
   - `Notes` (opcjonalne uwagi ogólne)

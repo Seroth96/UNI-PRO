@@ -36,8 +36,7 @@ internal static class OrdersTestSupport
         int? orderNumber = null,
         bool isUrgent = false,
         string? motorNote = null,
-        string? notes = null,
-        bool isArchived = false) =>
+        string? notes = null) =>
         new
         {
             orderNumber,
@@ -51,7 +50,6 @@ internal static class OrdersTestSupport
             motorNote,
             notes,
             productionMonth = month,
-            isArchived,
         };
 
     public static async Task<OrderDto> CreateOrder(this HttpClient client, object body)

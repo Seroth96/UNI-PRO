@@ -80,22 +80,6 @@ public class OrderQueryTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task GetOrders_ExcludesArchivedUnlessRequested()
-    {
-        var fanTypeId = await client.GetFanTypeId("WP");
-        await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2028-06"));
-        var toArchive = await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2028-06"));
-
-        var archive = await client.PutAsJsonAsync($"/api/orders/{toArchive.Id}", OrdersTestSupport.OrderBody(fanTypeId, month: "2028-06", isArchived: true));
-
-        Assert.Equal(HttpStatusCode.OK, archive.StatusCode);
-        Assert.Single(await client.GetOrders("?month=2028-06"));
-        var all = await client.GetOrders("?month=2028-06&includeArchived=true");
-        Assert.Equal(2, all.Count);
-        Assert.Contains(all, x => x.IsArchived && x.Id == toArchive.Id);
-    }
-
-    [Fact]
     public async Task GetOrders_RejectsMalformedMonthFilter()
     {
         await OrdersTestSupport.AssertValidationError(await client.GetAsync("/api/orders?month=2026-13"), "month");

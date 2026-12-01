@@ -100,7 +100,6 @@ export function makeOrder(overrides: Partial<OrderDto> = {}): OrderDto {
     motorNote: null,
     notes: null,
     productionMonth: '2026-11',
-    isArchived: false,
     createdAt: '2026-11-01T10:00:00Z',
     stages: STAGES.map((stage) => ({
       stageId: stage.id,

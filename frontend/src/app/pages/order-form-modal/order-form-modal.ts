@@ -3,14 +3,14 @@ import { Component, OnInit, computed, inject, input, output, signal } from '@ang
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { FanTypeDto, MaterialDto, OrderDto, OrderRequest, ValidationProblem } from '../../models/api.models';
 import { OrdersService } from '../../services/orders.service';
+import { currentMonth, monthLabel } from '../../shared/date-utils';
+import { MONTH_NAMES, buildDeadline, deadlineYear, splitDeadline } from '../../shared/deadline';
 
 interface SelectOption {
   readonly id: number;
   readonly label: string;
   readonly removed: boolean;
 }
-
-const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 const notBlank = (control: AbstractControl<string>): ValidationErrors | null =>
   control.value.trim() === '' ? { required: true } : null;
@@ -35,21 +35,22 @@ export class OrderFormModal implements OnInit {
   readonly closed = output<void>();
 
   readonly form = new FormGroup({
-    orderNumber: new FormControl<number | null>(null, [Validators.min(1)]),
     modelOrService: textControl([notBlank]),
     fanTypeId: new FormControl<number | null>(null, [Validators.required]),
     materialId: new FormControl<number | null>(null, [Validators.required]),
     company: textControl([notBlank]),
-    quantity: new FormControl<number | null>(1, [Validators.required, Validators.min(1)]),
-    deadline: textControl([notBlank]),
-    productionMonth: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(MONTH_PATTERN)] }),
+    quantity: new FormControl<number | null>(1, [Validators.required, Validators.min(1), Validators.max(500)]),
+    deadlineDay: new FormControl<number | null>(null, [Validators.required, Validators.min(1), Validators.max(31)]),
+    deadlineMonth: new FormControl(1, { nonNullable: true }),
     isUrgent: new FormControl(false, { nonNullable: true }),
     motorNote: textControl(),
     notes: textControl(),
-    isArchived: new FormControl(false, { nonNullable: true }),
   });
 
+  protected readonly monthNames = MONTH_NAMES;
   protected readonly isEdit = computed(() => this.order() !== null);
+  protected readonly productionMonth = computed(() => this.order()?.productionMonth ?? (this.defaultMonth() || currentMonth(new Date())));
+  protected readonly productionMonthLabel = computed(() => monthLabel(this.productionMonth()));
 
   protected readonly fanTypeOptions = computed<readonly SelectOption[]>(() => {
     const options = this.fanTypes().map((fanType) => ({ id: fanType.id, label: `${fanType.code} – ${fanType.name}`, removed: false }));
@@ -73,39 +74,43 @@ export class OrderFormModal implements OnInit {
 
   ngOnInit(): void {
     const order = this.order();
-    this.form.reset(
-      order === null
-        ? {
-            productionMonth: this.defaultMonth(),
-            quantity: 1,
-            materialId: this.materials().find((material) => material.isDefault)?.id ?? null,
-          }
-        : {
-            orderNumber: order.orderNumber,
-            modelOrService: order.modelOrService,
-            fanTypeId: order.fanTypeId,
-            materialId: order.materialId,
-            company: order.company,
-            quantity: order.quantity,
-            deadline: order.deadline,
-            productionMonth: order.productionMonth,
-            isUrgent: order.isUrgent,
-            motorNote: order.motorNote ?? '',
-            notes: order.notes ?? '',
-            isArchived: order.isArchived,
-          },
-    );
+    if (order === null) {
+      this.form.reset({
+        quantity: 1,
+        materialId: this.materials().find((material) => material.isDefault)?.id ?? null,
+        deadlineMonth: Number(this.productionMonth().split('-')[1]),
+      });
+      return;
+    }
+
+    const deadline = splitDeadline(order.deadline);
+    this.form.reset({
+      modelOrService: order.modelOrService,
+      fanTypeId: order.fanTypeId,
+      materialId: order.materialId,
+      company: order.company,
+      quantity: order.quantity,
+      deadlineDay: deadline.day,
+      deadlineMonth: deadline.month,
+      isUrgent: order.isUrgent,
+      motorNote: order.motorNote ?? '',
+      notes: order.notes ?? '',
+    });
   }
 
   protected fieldError(name: keyof typeof this.form.controls): string | null {
-    const server = this.serverErrors()[name];
+    const server = this.serverErrors()[name === 'deadlineDay' ? 'deadline' : name];
     if (server?.length) {
       return server[0];
     }
 
     const control = this.form.controls[name];
-    if (!(control.touched || this.submitted()) || control.valid) {
+    if (!(control.touched || this.submitted())) {
       return null;
+    }
+
+    if (control.valid) {
+      return name === 'deadlineDay' && this.resolveDeadline() === null ? 'Taki dzień nie istnieje w wybranym miesiącu.' : null;
     }
 
     const errors = control.errors ?? {};
@@ -113,12 +118,19 @@ export class OrderFormModal implements OnInit {
       return 'To pole jest wymagane.';
     }
     if (errors['min']) {
-      return name === 'quantity' ? 'Ilość musi być większa lub równa 1.' : 'Wartość musi być większa lub równa 1.';
+      return name === 'quantity' ? 'Ilość musi być większa lub równa 1.' : 'Dzień musi być liczbą od 1 do 31.';
     }
-    if (errors['pattern']) {
-      return 'Format miesiąca: RRRR-MM, np. 2026-11.';
+    if (errors['max']) {
+      return name === 'quantity' ? 'Ilość nie może być większa niż 500.' : 'Dzień musi być liczbą od 1 do 31.';
     }
     return 'Nieprawidłowa wartość.';
+  }
+
+  protected deadlineHint(): string | null {
+    const value = this.form.getRawValue();
+    const year = deadlineYear(this.productionMonth(), value.deadlineMonth);
+    const productionYear = Number(this.productionMonth().split('-')[0]);
+    return year !== productionYear && value.deadlineDay !== null ? `Termin przypada w ${year} roku.` : null;
   }
 
   protected cancel(): void {
@@ -129,12 +141,13 @@ export class OrderFormModal implements OnInit {
     this.submitted.set(true);
     this.serverErrors.set({});
     this.formError.set(null);
-    if (this.form.invalid) {
+    const deadline = this.resolveDeadline();
+    if (this.form.invalid || deadline === null) {
       this.form.markAllAsTouched();
       return;
     }
 
-    const request = this.toRequest();
+    const request = this.toRequest(deadline);
     if (request === null) {
       return;
     }
@@ -159,25 +172,40 @@ export class OrderFormModal implements OnInit {
     });
   }
 
-  private toRequest(): OrderRequest | null {
+  private resolveDeadline(): string | null {
+    const value = this.form.getRawValue();
+    if (value.deadlineDay === null) {
+      return null;
+    }
+
+    const order = this.order();
+    if (order !== null) {
+      const original = splitDeadline(order.deadline);
+      if (original.day === value.deadlineDay && original.month === value.deadlineMonth) {
+        return order.deadline;
+      }
+    }
+
+    return buildDeadline(this.productionMonth(), value.deadlineDay, value.deadlineMonth);
+  }
+
+  private toRequest(deadline: string): OrderRequest | null {
     const value = this.form.getRawValue();
     if (value.fanTypeId === null || value.materialId === null || value.quantity === null) {
       return null;
     }
 
     return {
-      orderNumber: value.orderNumber,
       modelOrService: value.modelOrService.trim(),
       fanTypeId: value.fanTypeId,
       materialId: value.materialId,
       company: value.company.trim(),
       quantity: value.quantity,
-      deadline: value.deadline,
+      deadline,
       isUrgent: value.isUrgent,
       motorNote: value.motorNote.trim() || null,
       notes: value.notes.trim() || null,
-      productionMonth: value.productionMonth,
-      isArchived: this.isEdit() ? value.isArchived : false,
+      productionMonth: this.productionMonth(),
     };
   }
 }

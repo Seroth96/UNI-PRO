@@ -37,7 +37,6 @@
           <tr
             [class.urgent]="row.alert === 'urgent'"
             [class.overdue]="row.alert === 'overdue'"
-            [class.archived]="row.order.isArchived"
             [attr.title]="row.alert === 'urgent' ? 'Pilne zamówienie' : row.alert === 'overdue' ? 'Termin minął' : null"
           >
             <td class="col-lp">{{ row.order.orderNumber }}</td>
@@ -92,7 +91,7 @@
           </tr>
           @if (unitView.isExpanded(row.order.id)) {
             @for (unit of row.units; track unit.unitNumber) {
-              <tr class="unit-row" [class.archived]="row.order.isArchived">
+              <tr class="unit-row">
                 <td class="col-lp"></td>
                 <td class="col-model unit-label">Sztuka {{ unit.unitNumber }} z {{ row.order.quantity }}</td>
                 <td class="col-company"></td>

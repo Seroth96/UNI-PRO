@@ -24,7 +24,6 @@ public class Order : ISoftDeletable
     public string? MotorNote { get; set; }
     public string? Notes { get; set; }
     public required string ProductionMonth { get; set; }
-    public bool IsArchived { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTime? RemovedAt { get; set; }
     public List<OrderStage> Stages { get; set; } = [];

@@ -139,6 +139,27 @@ public class DictionarySeedMigrationTests
         Assert.False(await db.OrderUnitCuttingParts.AnyAsync(x => x.OrderId == 2));
     }
 
+    [Fact]
+    public async Task Migrate_DroppingArchiveColumnKeepsOrdersAndTheirRows()
+    {
+        await using var connection = await OpenConnection();
+        await using var db = CreateContext(connection);
+        await db.GetService<IMigrator>().MigrateAsync("20261130212718_AddOrderUnits");
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO Orders (Id, OrderNumber, ModelOrService, FanTypeId, MaterialId, Company, Quantity, Deadline, IsUrgent, ProductionMonth, IsArchived, CreatedAt) VALUES " +
+            "(1, 1, 'Zarchiwizowane', 1, 1, 'BECZ', 2, '2026-12-15', 0, '2026-11', 1, '2026-11-01T10:00:00+00:00')");
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO OrderStages (OrderId, ProductionStageId, Status) VALUES (1, 1, 'Done')");
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO OrderUnitStages (OrderId, UnitNumber, ProductionStageId, Status) VALUES (1, 1, 1, 'Done'), (1, 2, 1, 'Todo')");
+
+        await db.Database.MigrateAsync();
+
+        var order = await db.Orders.SingleAsync();
+        Assert.Equal("Zarchiwizowane", order.ModelOrService);
+        Assert.Equal(2, order.Quantity);
+        Assert.Equal(ProductionTaskStatus.Done, (await db.OrderStages.SingleAsync()).Status);
+        Assert.Equal(2, await db.OrderUnitStages.CountAsync());
+    }
+
     private static async Task<SqliteConnection> OpenConnection()
     {
         var connection = new SqliteConnection("Data Source=:memory:");

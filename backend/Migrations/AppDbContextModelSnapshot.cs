@@ -665,9 +665,6 @@ namespace Backend.Migrations
                     b.Property<int>("FanTypeId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<bool>("IsArchived")
-                        .HasColumnType("INTEGER");
-
                     b.Property<bool>("IsUrgent")
                         .HasColumnType("INTEGER");
 

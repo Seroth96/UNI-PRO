@@ -10,6 +10,10 @@
     (ngSubmit)="submit()"
   >
     <h2 id="order-form-title">{{ isEdit() ? 'Edycja zamówienia' : 'Nowe zamówienie' }}</h2>
+    <p class="meta">
+      Miesiąc produkcji: <b>{{ productionMonthLabel() }}</b>
+      · LP: <b>{{ order() ? order()?.orderNumber : 'nadawane automatycznie' }}</b>
+    </p>
 
     <div class="grid">
       <label class="wide">
@@ -62,29 +66,22 @@
         }
       </label>
 
-      <label>
-        Termin
-        <input type="date" formControlName="deadline" />
-        @if (fieldError('deadline'); as message) {
+      <div class="field">
+        <span>Termin (dzień i miesiąc)</span>
+        <div class="deadline">
+          <input type="number" min="1" max="31" formControlName="deadlineDay" placeholder="dzień" aria-label="Dzień terminu" />
+          <select formControlName="deadlineMonth" aria-label="Miesiąc terminu">
+            @for (name of monthNames; track $index) {
+              <option [ngValue]="$index + 1">{{ name }}</option>
+            }
+          </select>
+        </div>
+        @if (fieldError('deadlineDay'); as message) {
           <span class="field-error">{{ message }}</span>
+        } @else if (deadlineHint(); as hint) {
+          <span class="hint">{{ hint }}</span>
         }
-      </label>
-
-      <label>
-        Miesiąc produkcji
-        <input type="month" formControlName="productionMonth" />
-        @if (fieldError('productionMonth'); as message) {
-          <span class="field-error">{{ message }}</span>
-        }
-      </label>
-
-      <label>
-        LP (opcjonalnie)
-        <input type="number" min="1" formControlName="orderNumber" placeholder="automatycznie" />
-        @if (fieldError('orderNumber'); as message) {
-          <span class="field-error">{{ message }}</span>
-        }
-      </label>
+      </div>
 
       <label>
         Notatka do silnika
@@ -100,13 +97,6 @@
         <input type="checkbox" formControlName="isUrgent" />
         Pilne (wyróżnij w tabeli)
       </label>
-
-      @if (isEdit()) {
-        <label class="check">
-          <input type="checkbox" formControlName="isArchived" />
-          Zarchiwizowane
-        </label>
-      }
     </div>
 
     @if (formError(); as message) {

@@ -130,8 +130,14 @@
   font-weight: 700;
 }
 
-.cnc-table tr.archived td {
-  opacity: 0.55;
+.cnc-table tr.unit-row td {
+  background: #f1f3fb;
+}
+
+.cnc-table tr.unit-row td.col-model {
+  padding-left: 1.75rem;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .cnc-table tr.unit-row td {

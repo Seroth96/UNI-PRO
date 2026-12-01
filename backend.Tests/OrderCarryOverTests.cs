@@ -93,21 +93,15 @@ public class OrderCarryOverTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task CarryOver_StillAppliesArchiveAndHideDoneFilters()
+    public async Task CarryOver_StillAppliesHideDoneFilter()
     {
-        var archived = await CreateOrder("2032-04");
         var ready = await CreateOrder("2032-04");
         await SetGot(ready, ProductionTaskStatus.Done, Utc(2032, 5, 10));
-        var fanTypeId = await client.GetFanTypeId("WP");
-        await client.PutAsJsonAsync($"/api/orders/{archived}", OrdersTestSupport.OrderBody(fanTypeId, month: "2032-04", isArchived: true));
 
         var visible = await Ids("?month=2032-05&includeCarryOver=true");
-        var withArchived = await Ids("?month=2032-05&includeCarryOver=true&includeArchived=true");
         var hidingDone = await Ids("?month=2032-05&includeCarryOver=true&hideDone=true");
 
         Assert.Contains(ready, visible);
-        Assert.DoesNotContain(archived, visible);
-        Assert.Contains(archived, withArchived);
         Assert.DoesNotContain(ready, hidingDone);
     }
 

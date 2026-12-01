@@ -107,7 +107,6 @@ public class OrderCreationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.True(order.IsUrgent);
         Assert.Equal("D", order.MotorNote);
         Assert.Null(order.Notes);
-        Assert.False(order.IsArchived);
         Assert.Equal(new DateOnly(2026, 12, 15), order.Deadline);
     }
 

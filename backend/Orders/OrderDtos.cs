@@ -13,8 +13,7 @@ public record OrderRequest(
     bool IsUrgent,
     string? MotorNote,
     string? Notes,
-    string? ProductionMonth,
-    bool IsArchived);
+    string? ProductionMonth);
 
 public record StatusRequest(ProductionTaskStatus? Status);
 
@@ -59,7 +58,6 @@ public record OrderDto(
     string? MotorNote,
     string? Notes,
     string ProductionMonth,
-    bool IsArchived,
     DateTimeOffset CreatedAt,
     IReadOnlyList<OrderStageDto> Stages,
     IReadOnlyList<OrderCuttingPartDto> CuttingParts,

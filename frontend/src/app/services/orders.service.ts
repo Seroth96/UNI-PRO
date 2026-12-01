@@ -30,9 +30,6 @@ export class OrdersService {
     if (filters.hideDone) {
       params = params.set('hideDone', 'true');
     }
-    if (filters.includeArchived) {
-      params = params.set('includeArchived', 'true');
-    }
     if (filters.includeCarryOver) {
       params = params.set('includeCarryOver', 'true');
     }
