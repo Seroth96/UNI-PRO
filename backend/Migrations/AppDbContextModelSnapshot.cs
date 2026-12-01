@@ -687,6 +687,9 @@ namespace Backend.Migrations
                     b.Property<int>("OrderNumber")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ProductionMonth")
                         .IsRequired()
                         .HasMaxLength(7)
@@ -695,7 +698,13 @@ namespace Backend.Migrations
                     b.Property<int>("Quantity")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("ReadyToShipAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ShippedAt")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");

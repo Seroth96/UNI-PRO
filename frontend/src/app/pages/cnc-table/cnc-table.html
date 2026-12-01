@@ -80,6 +80,7 @@
                     [status]="cell.part.status"
                     [tooltip]="cell.title"
                     [label]="'Zamówienie ' + row.order.orderNumber + ', detal ' + cell.part.code"
+                    [disabled]="isLocked(row.order)"
                     (changed)="onStatusChange(row.order, cell, $event)"
                   />
                   @if (progressVisible(row.order, cell.part.doneCount)) {
@@ -105,6 +106,7 @@
                         [status]="status"
                         [tooltip]="'Sztuka ' + unit.unitNumber + ', ' + column.title"
                         [label]="'Zamówienie ' + row.order.orderNumber + ', sztuka ' + unit.unitNumber + ', detal ' + column.part.code"
+                        [disabled]="isLocked(row.order)"
                         (changed)="onUnitStatusChange(row.order, unit.unitNumber, column, $event)"
                       />
                     }

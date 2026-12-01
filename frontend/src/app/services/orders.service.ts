@@ -8,6 +8,7 @@ import {
   OrderRequest,
   OrderStageDto,
   ProductionTaskStatus,
+  ShippingStatus,
   UnitCuttingPartStatusDto,
   UnitStageStatusDto,
 } from '../models/api.models';
@@ -50,6 +51,10 @@ export class OrdersService {
 
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`/api/orders/${id}`);
+  }
+
+  setShipping(orderId: number, status: ShippingStatus): Observable<OrderDto> {
+    return this.http.patch<OrderDto>(`/api/orders/${orderId}/shipping`, { status });
   }
 
   setStageStatus(orderId: number, stageId: number, status: ProductionTaskStatus): Observable<OrderStageDto> {

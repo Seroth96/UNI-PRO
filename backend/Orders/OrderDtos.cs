@@ -17,6 +17,8 @@ public record OrderRequest(
 
 public record StatusRequest(ProductionTaskStatus? Status);
 
+public record ShippingRequest(ShippingStatus? Status);
+
 public record OrderStageDto(int StageId, string Code, string Name, int DisplayOrder, ProductionTaskStatus Status, DateTime? CompletedAt, int? DoneCount);
 
 public record OrderUnitStageDto(int StageId, ProductionTaskStatus Status);
@@ -61,4 +63,9 @@ public record OrderDto(
     DateTimeOffset CreatedAt,
     IReadOnlyList<OrderStageDto> Stages,
     IReadOnlyList<OrderCuttingPartDto> CuttingParts,
-    IReadOnlyList<OrderUnitDto> Units);
+    IReadOnlyList<OrderUnitDto> Units,
+    ShippingStatus ShippingStatus,
+    DateTime? ReadyToShipAt,
+    DateTime? PaidAt,
+    DateTime? ShippedAt,
+    bool CanDelete);

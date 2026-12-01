@@ -8,6 +8,14 @@ public enum ProductionTaskStatus
     NotApplicable,
 }
 
+public enum ShippingStatus
+{
+    None,
+    ReadyToShip,
+    Paid,
+    Shipped,
+}
+
 public class Order : ISoftDeletable
 {
     public int Id { get; set; }
@@ -25,6 +33,9 @@ public class Order : ISoftDeletable
     public string? Notes { get; set; }
     public required string ProductionMonth { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    public DateTime? ReadyToShipAt { get; set; }
+    public DateTime? PaidAt { get; set; }
+    public DateTime? ShippedAt { get; set; }
     public DateTime? RemovedAt { get; set; }
     public List<OrderStage> Stages { get; set; } = [];
     public List<OrderCuttingPart> CuttingParts { get; set; } = [];

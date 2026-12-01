@@ -193,7 +193,7 @@ describe('ProductionTablePage', () => {
   });
 
   it('usuwa zamówienie dopiero po potwierdzeniu', async () => {
-    const fixture = await setup();
+    const fixture = await setup([makeOrder({ productionMonth: currentMonth(new Date()) })]);
 
     root(fixture).querySelector<HTMLButtonElement>('button.link.danger')?.click();
     fixture.detectChanges();
@@ -210,7 +210,7 @@ describe('ProductionTablePage', () => {
   });
 
   it('nie usuwa zamówienia po anulowaniu', async () => {
-    const fixture = await setup();
+    const fixture = await setup([makeOrder({ productionMonth: currentMonth(new Date()) })]);
 
     root(fixture).querySelector<HTMLButtonElement>('button.link.danger')?.click();
     fixture.detectChanges();
