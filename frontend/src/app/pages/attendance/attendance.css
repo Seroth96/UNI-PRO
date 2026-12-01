@@ -1,4 +1,4 @@
-.print-sheets,
+﻿.print-sheets,
 .print-title {
   display: none;
 }
@@ -25,7 +25,6 @@
 }
 
 .month-name {
-  margin-left: 0.5rem;
   font-weight: 600;
   color: var(--primary);
   text-transform: capitalize;
@@ -78,7 +77,6 @@
 
 .head-names th {
   height: 2rem;
-  box-sizing: border-box;
 }
 
 .attendance-table .col-day {
@@ -94,15 +92,14 @@
   z-index: 3;
 }
 
-.attendance-table .c-status,
-.attendance-table .cell {
-  min-width: 3rem;
-  border-left: 2px solid var(--primary);
-}
-
-.attendance-table .c-time,
+.attendance-table .c-od,
+.attendance-table .c-do,
 .attendance-table .time {
   min-width: 3.6rem;
+}
+
+.attendance-table .c-od {
+  border-left: 2px solid var(--primary);
 }
 
 .attendance-table .c-sign,
@@ -114,12 +111,12 @@
   margin-left: 0.25rem;
   font-size: 0.7rem;
   font-weight: 400;
-  opacity: 0.85;
 }
 
-.attendance-table tr.weekend td,
-.attendance-table tr.weekend th {
-  background: #eef0f6;
+.attendance-table tr.day-off td,
+.attendance-table tr.day-off th:not([scope='col']),
+.chip.day-off {
+  background: #e2e5ea;
 }
 
 .cell-button {
@@ -129,7 +126,6 @@
   background: none;
   border: none;
   font: inherit;
-  font-weight: 600;
   cursor: pointer;
 }
 
@@ -138,8 +134,14 @@
   outline-offset: -2px;
 }
 
-.cell-button.st-present {
-  background: var(--status-done-bg);
+.absence .cell-button,
+.absence .cell-text {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  border: 2px solid currentColor;
+  font-weight: 700;
+  line-height: 1.7;
 }
 
 .attendance-table tfoot th,
@@ -153,11 +155,14 @@
 
 .sum span {
   margin-right: 0.6rem;
-  font-size: 0.8rem;
 }
 
 .st-present {
   color: var(--status-done);
+}
+
+.cell-button.st-present {
+  background: var(--status-done-bg);
 }
 
 .st-vacation {
@@ -180,7 +185,6 @@
   margin-left: 0.4rem;
   font-size: 0.7rem;
   font-weight: 400;
-  opacity: 0.8;
 }
 
 .empty {
@@ -201,7 +205,6 @@
 
 .chip {
   display: inline-block;
-  min-width: 1.6rem;
   padding: 0.05rem 0.3rem;
   border: 1px solid var(--border);
   border-radius: 3px;
@@ -209,16 +212,12 @@
   text-align: center;
 }
 
-.chip.weekend {
-  background: #eef0f6;
-}
-
 @media print {
   .toolbar,
   .table-wrap,
   .error-banner,
   .inactive-tag,
-  .blank-print .legend {
+  .staff-print .legend {
     display: none !important;
   }
 
@@ -243,15 +242,19 @@
   }
 
   .attendance-table {
-    width: calc(12mm + var(--employees) * 54mm);
+    width: calc(12mm + var(--employees) * 44mm);
     min-width: 0;
     table-layout: fixed;
-    font-size: 6.5pt;
+    font-size: 7.5pt;
+  }
+
+  .print-sheet .attendance-table :is(col, th, td) {
+    min-width: 0;
   }
 
   .attendance-table th,
   .attendance-table td {
-    height: 5.3mm;
+    height: 7mm;
     padding: 0 0.5mm;
     overflow: hidden;
     border-color: #555;
@@ -269,13 +272,23 @@
     border: 0.5pt solid #555;
   }
 
-  .head-names th {
-    height: auto;
+  .attendance-table .head-names th {
+    height: 9mm;
   }
 
-  .attendance-table .head-cols th,
+  .attendance-table .head-names .emp-head {
+    font-size: 10.5pt;
+    font-weight: 700;
+    white-space: normal;
+  }
+
+  .attendance-table .head-cols th {
+    height: 5mm;
+    font-size: 7.5pt;
+  }
+
   .sum span {
-    font-size: 6.5pt;
+    font-size: 7pt;
   }
 
   .attendance-table tr {
@@ -286,11 +299,8 @@
     width: 12mm;
   }
 
-  .attendance-table col.c-status {
-    width: 10mm;
-  }
-
-  .attendance-table col.c-time {
+  .attendance-table col.c-od,
+  .attendance-table col.c-do {
     width: 12mm;
   }
 
@@ -298,25 +308,16 @@
     width: 20mm;
   }
 
-  .attendance-table .col-day,
-  .attendance-table .c-status,
-  .attendance-table .cell {
-    min-width: 0;
+  .attendance-table .col-day {
     position: static;
   }
 
-  .day-name {
-    font-size: inherit;
-    opacity: 1;
+  .attendance-table tr.day-off td,
+  .attendance-table tr.day-off th:not([scope='col']) {
+    background: #d8dce2;
   }
 
-  .attendance-table tr.weekend td,
-  .attendance-table tr.weekend th {
-    background: #dcdfe8;
-  }
-
-  .legend {
-    margin-top: 2mm;
-    font-size: 7pt;
+  .absence .cell-text {
+    line-height: 6mm;
   }
 }

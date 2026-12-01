@@ -1,9 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { AttendanceEntryDto, AttendanceEntryRequest, EmployeeAttendanceDto, MonthAttendanceDto } from '../../models/api.models';
 import { AttendanceService } from '../../services/attendance.service';
-import { PRINT_EMPLOYEES_PER_PAGE, STATUS_INFO, cellClass, cellText, chunk, daysOfMonth, shiftMonth } from '../../shared/attendance';
+import { PRINT_EMPLOYEES_PER_PAGE, STATUS_INFO, absenceCode, cellClass, chunk, daysOfMonth, formatHours, shiftMonth } from '../../shared/attendance';
 import { currentMonth, monthLabel } from '../../shared/date-utils';
 import { problemMessage } from '../../shared/problem';
 import { AttendanceEmployees } from './attendance-employees';
@@ -39,11 +39,12 @@ export class AttendancePage {
   protected readonly popover = signal<PopoverState | null>(null);
   protected readonly busy = signal(false);
   protected readonly managing = signal(false);
-  protected readonly blankPrint = signal(false);
+  protected readonly staffPrint = signal(false);
 
   protected readonly legend = STATUS_INFO;
-  protected readonly cellText = cellText;
+  protected readonly absenceCode = absenceCode;
   protected readonly cellClass = cellClass;
+  protected readonly hoursText = formatHours;
   protected readonly days = computed(() => daysOfMonth(this.month()));
   protected readonly title = computed(() => `Lista obecności – ${monthLabel(this.month())}`);
   protected readonly rows = computed<readonly AttendanceRow[]>(() =>
@@ -59,6 +60,11 @@ export class AttendancePage {
   });
 
   constructor() {
+    const document = inject(DOCUMENT);
+    const pageRule = document.createElement('style');
+    pageRule.textContent = '@page { size: A4 portrait; margin: 7mm; }';
+    document.head.appendChild(pageRule);
+    inject(DestroyRef).onDestroy(() => pageRule.remove());
     this.load();
   }
 
@@ -114,8 +120,8 @@ export class AttendancePage {
     this.load();
   }
 
-  protected onBlankPrintChange(event: Event): void {
-    this.blankPrint.set((event.target as HTMLInputElement).checked);
+  protected onStaffPrintChange(event: Event): void {
+    this.staffPrint.set((event.target as HTMLInputElement).checked);
   }
 
   protected print(): void {

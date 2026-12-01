@@ -9,6 +9,7 @@
     <table class="admin-table">
       <thead>
         <tr>
+          <th>Kolejność</th>
           <th>Imię</th>
           <th>Nazwisko</th>
           <th>Aktywny</th>
@@ -19,11 +20,15 @@
         @if (editing() === 'new') {
           <ng-container [ngTemplateOutlet]="editRow" />
         }
-        @for (employee of employees(); track employee.id) {
+        @for (employee of employees(); track employee.id; let first = $first; let last = $last) {
           @if (editing() === employee.id) {
             <ng-container [ngTemplateOutlet]="editRow" />
           } @else {
             <tr [class.inactive]="!employee.isActive">
+              <td class="order">
+                <button type="button" class="link" aria-label="W górę" title="W górę" [disabled]="first || busy() || editing() !== null" (click)="move(employee, -1)">↑</button>
+                <button type="button" class="link" aria-label="W dół" title="W dół" [disabled]="last || busy() || editing() !== null" (click)="move(employee, 1)">↓</button>
+              </td>
               <td>{{ employee.firstName }}</td>
               <td>{{ employee.lastName }}</td>
               <td>{{ employee.isActive ? 'Tak' : 'Nie' }}</td>
@@ -46,6 +51,7 @@
 
 <ng-template #editRow>
   <tr class="editing" (keydown.enter)="save()">
+    <td></td>
     <td><input type="text" aria-label="Imię" [value]="firstName()" (input)="onText('firstName', $event)" /></td>
     <td><input type="text" aria-label="Nazwisko" [value]="lastName()" (input)="onText('lastName', $event)" /></td>
     <td><input type="checkbox" aria-label="Aktywny" [checked]="isActive()" (change)="onActive($event)" /></td>

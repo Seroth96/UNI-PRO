@@ -1,7 +1,9 @@
-import { AttendanceEntryDto, AttendanceStatus } from '../models/api.models';
+﻿import { AttendanceEntryDto, AttendanceStatus } from '../models/api.models';
+import { polishHolidays } from './polish-holidays';
 
-export const DEFAULT_WORK_HOURS = 8;
-export const PRINT_EMPLOYEES_PER_PAGE = 5;
+export const DEFAULT_START = '07:00';
+export const DEFAULT_END = '15:00';
+export const PRINT_EMPLOYEES_PER_PAGE = 4;
 
 export interface StatusInfo {
   readonly status: AttendanceStatus;
@@ -22,6 +24,8 @@ export interface MonthDay {
   readonly day: number;
   readonly weekday: string;
   readonly weekend: boolean;
+  readonly holiday: string | null;
+  readonly dayOff: boolean;
 }
 
 const WEEKDAYS = ['nd', 'pn', 'wt', 'śr', 'cz', 'pt', 'so'] as const;
@@ -31,14 +35,20 @@ const pad = (value: number): string => String(value).padStart(2, '0');
 export function daysOfMonth(month: string): readonly MonthDay[] {
   const [year, monthNumber] = month.split('-').map(Number);
   const count = new Date(year, monthNumber, 0).getDate();
+  const holidays = polishHolidays(year);
   return Array.from({ length: count }, (_, index) => {
     const day = index + 1;
     const weekdayIndex = new Date(year, monthNumber - 1, day).getDay();
+    const date = `${month}-${pad(day)}`;
+    const holiday = holidays.get(date) ?? null;
+    const weekend = weekdayIndex === 0 || weekdayIndex === 6;
     return {
-      date: `${month}-${pad(day)}`,
+      date,
       day,
       weekday: WEEKDAYS[weekdayIndex],
-      weekend: weekdayIndex === 0 || weekdayIndex === 6,
+      weekend,
+      holiday,
+      dayOff: weekend || holiday !== null,
     };
   });
 }
@@ -47,14 +57,15 @@ export function statusLabel(status: AttendanceStatus): string {
   return STATUS_INFO.find((info) => info.status === status)?.label ?? status;
 }
 
-export function cellText(entry: AttendanceEntryDto | undefined): string {
-  if (!entry) {
+export function absenceCode(entry: AttendanceEntryDto | undefined): string {
+  if (!entry || entry.status === 'Present') {
     return '';
   }
-  if (entry.status === 'Present') {
-    return String(entry.hours ?? DEFAULT_WORK_HOURS);
-  }
   return STATUS_INFO.find((info) => info.status === entry.status)?.code ?? '';
+}
+
+export function formatHours(hours: number): string {
+  return `${String(hours).replace('.', ',')} h`;
 }
 
 export function cellClass(entry: AttendanceEntryDto | undefined): string {
@@ -68,15 +79,6 @@ export function shiftMonth(month: string, delta: number): string {
   const [year, monthNumber] = month.split('-').map(Number);
   const date = new Date(year, monthNumber - 1 + delta, 1);
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
-}
-
-export function parseHours(value: string): number | null {
-  const trimmed = value.trim().replace(',', '.');
-  if (trimmed === '') {
-    return null;
-  }
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? parsed : null;
 }
 
 const TIME_PATTERN = /^([01]?\d|2[0-3]):[0-5]\d$/;

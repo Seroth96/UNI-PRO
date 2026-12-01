@@ -68,7 +68,7 @@ export class AttendanceEmployees implements OnInit {
     const request: EmployeeRequest = {
       firstName: this.firstName().trim(),
       lastName: this.lastName().trim(),
-      displayOrder: current?.displayOrder ?? 0,
+      displayOrder: current?.displayOrder ?? Math.max(-1, ...this.employees().map((employee) => employee.displayOrder)) + 1,
       isActive: this.isActive(),
     };
     this.busy.set(true);
@@ -82,6 +82,26 @@ export class AttendanceEmployees implements OnInit {
         this.load();
       },
       error: (error: HttpErrorResponse) => this.fail(error, 'Nie udało się zapisać pracownika.'),
+    });
+  }
+
+  protected move(employee: EmployeeDto, delta: -1 | 1): void {
+    const ids = this.employees().map((item) => item.id);
+    const from = ids.indexOf(employee.id);
+    const to = from + delta;
+    if (this.busy() || from < 0 || to < 0 || to >= ids.length) {
+      return;
+    }
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+    this.busy.set(true);
+    this.error.set(null);
+    this.service.reorderEmployees(ids).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.changed.emit();
+        this.load();
+      },
+      error: (error: HttpErrorResponse) => this.fail(error, 'Nie udało się zmienić kolejności.'),
     });
   }
 

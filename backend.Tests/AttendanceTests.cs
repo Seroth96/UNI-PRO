@@ -63,7 +63,7 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Employees_DeleteIsSoftAndKeepsEntries()
     {
         var id = await CreateEmployee("Adam", "Usuwany");
-        await Save(id, "2026-03-02", new { status = "Present", hours = 8 });
+        await Save(id, "2026-03-02", new { status = "Present" });
 
         var response = await client.DeleteAsync($"/api/employees/{id}");
 
@@ -84,12 +84,12 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var id = await CreateEmployee("Ola", "Wpis");
 
-        var created = await Save(id, "2026-04-10", new { status = "Present", hours = 8 });
-        var updated = await Save(id, "2026-04-10", new { status = "Present", hours = 10, notes = " nadgodziny " });
+        var created = await Save(id, "2026-04-10", new { status = "Present" });
+        var updated = await Save(id, "2026-04-10", new { status = "Present", notes = " nadgodziny ", startTime = "07:00", endTime = "17:00" });
 
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);
         var entry = await DictionaryEditSupport.Read<AttendanceEntryDto>(updated);
-        Assert.Equal(new AttendanceEntryDto(new DateOnly(2026, 4, 10), AttendanceStatus.Present, 10, "nadgodziny", null, null), entry);
+        Assert.Equal(new AttendanceEntryDto(new DateOnly(2026, 4, 10), AttendanceStatus.Present, 10, "nadgodziny", "07:00", "17:00"), entry);
         var row = Assert.Single((await Month("2026-04")).Employees, x => x.Id == id);
         Assert.Single(row.Entries);
     }
@@ -109,26 +109,28 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task SaveEntry_KeepsManualHoursNextToTimes()
+    public async Task SaveEntry_IgnoresManualHoursAndAlwaysComputesThemFromTimes()
     {
         var id = await CreateEmployee("Nadgodziny", "Reczne");
 
         var entry = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, "2026-11-03", new { status = "Present", hours = 10, startTime = "06:00", endTime = "15:00" }));
 
-        Assert.Equal(10, entry.Hours);
+        Assert.Equal(9, entry.Hours);
         Assert.Equal("06:00", entry.StartTime);
     }
 
     [Fact]
-    public async Task SaveEntry_WithOneTimeDoesNotComputeHours()
+    public async Task SaveEntry_UsesTheDefaultWorkdayWhenTimesAreMissing()
     {
-        var id = await CreateEmployee("Jeden", "Czas");
+        var id = await CreateEmployee("Domyslne", "Godziny");
 
-        var entry = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, "2026-11-04", new { status = "Present", startTime = "08:00" }));
+        var none = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, "2026-11-04", new { status = "Present" }));
+        var onlyStart = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, "2026-11-05", new { status = "Present", startTime = "08:00" }));
+        var onlyEnd = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, "2026-11-06", new { status = "Present", endTime = "12:30" }));
 
-        Assert.Null(entry.Hours);
-        Assert.Equal("08:00", entry.StartTime);
-        Assert.Null(entry.EndTime);
+        Assert.Equal(("07:00", "15:00", 8m), (none.StartTime, none.EndTime, none.Hours));
+        Assert.Equal(("08:00", "15:00", 7m), (onlyStart.StartTime, onlyStart.EndTime, onlyStart.Hours));
+        Assert.Equal(("07:00", "12:30", 5.5m), (onlyEnd.StartTime, onlyEnd.EndTime, onlyEnd.Hours));
     }
 
     [Fact]
@@ -153,19 +155,35 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var order = await Save(id, "2026-11-06", new { status = "Present", startTime = "16:00", endTime = "08:00" });
         await OrdersTestSupport.AssertValidationError(order, "endTime");
         Assert.Contains("późniejsza", await order.Content.ReadAsStringAsync());
+        await OrdersTestSupport.AssertValidationError(await Save(id, "2026-11-06", new { status = "Present", startTime = "16:00" }), "endTime");
+        Assert.Equal(HttpStatusCode.OK, (await Save(id, "2026-11-06", new { status = "Vacation", startTime = "16:00", endTime = "08:00" })).StatusCode);
     }
 
     [Fact]
-    public async Task SaveEntry_ClearingTimesRemovesThem()
+    public async Task SaveEntry_BlankTimesFallBackToTheDefaultWorkday()
     {
         var id = await CreateEmployee("Czyszczenie", "Czasu");
         await Save(id, "2026-11-09", new { status = "Present", startTime = "08:00", endTime = "16:00" });
 
-        var entry = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, "2026-11-09", new { status = "Present", hours = 8, startTime = "", endTime = (string?)null }));
+        var entry = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, "2026-11-09", new { status = "Present", startTime = "", endTime = (string?)null }));
 
+        Assert.Equal(("07:00", "15:00", 8m), (entry.StartTime, entry.EndTime, entry.Hours));
+    }
+
+    [Fact]
+    public async Task SaveEntry_SwitchingToAnAbsenceZeroesTimesAndHours()
+    {
+        var id = await CreateEmployee("Zmiana", "Statusu");
+        await Save(id, "2026-11-10", new { status = "Present", startTime = "06:00", endTime = "16:00" });
+
+        var entry = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, "2026-11-10", new { status = "SickLeave" }));
+        var row = Assert.Single((await Month("2026-11")).Employees, x => x.Id == id);
+
+        Assert.Equal(AttendanceStatus.SickLeave, entry.Status);
         Assert.Null(entry.StartTime);
         Assert.Null(entry.EndTime);
-        Assert.Equal(8, entry.Hours);
+        Assert.Null(entry.Hours);
+        Assert.Equal(0, row.Summary.TotalHours);
     }
 
     [Fact]
@@ -187,9 +205,7 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         await OrdersTestSupport.AssertValidationError(await Save(id, "2026-02-30", new { status = "Present" }), "date");
         await OrdersTestSupport.AssertValidationError(await Save(id, "jutro", new { status = "Present" }), "date");
-        await OrdersTestSupport.AssertValidationError(await Save(id, "2026-02-03", new { hours = 8 }), "status");
-        await OrdersTestSupport.AssertValidationError(await Save(id, "2026-02-03", new { status = "Present", hours = 25 }), "hours");
-        await OrdersTestSupport.AssertValidationError(await Save(id, "2026-02-03", new { status = "Present", hours = -1 }), "hours");
+        await OrdersTestSupport.AssertValidationError(await Save(id, "2026-02-03", new { notes = "x" }), "status");
         await OrdersTestSupport.AssertValidationError(await Save(id, "2026-02-03", new { status = "Present", notes = new string('x', 501) }), "notes");
         Assert.Equal(HttpStatusCode.NotFound, (await Save(99999, "2026-02-03", new { status = "Present" })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync("/api/attendance/99999/2026-02-03")).StatusCode);
@@ -207,20 +223,20 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Month_ComputesSummaryOnlyForThatMonth()
     {
         var id = await CreateEmployee("Ala", "Podsumowanie");
-        await Save(id, "2026-06-01", new { status = "Present", hours = 8 });
-        await Save(id, "2026-06-02", new { status = "Present", hours = 10.5 });
+        await Save(id, "2026-06-01", new { status = "Present" });
+        await Save(id, "2026-06-02", new { status = "Present", startTime = "06:00", endTime = "16:30" });
         await Save(id, "2026-06-03", new { status = "Present" });
-        await Save(id, "2026-06-04", new { status = "Vacation", hours = 8 });
+        await Save(id, "2026-06-04", new { status = "Vacation" });
         await Save(id, "2026-06-05", new { status = "SickLeave" });
         await Save(id, "2026-06-08", new { status = "Absent" });
         await Save(id, "2026-06-09", new { status = "Excused" });
-        await Save(id, "2026-06-30", new { status = "Present", hours = 8 });
-        await Save(id, "2026-05-31", new { status = "Present", hours = 8 });
-        await Save(id, "2026-07-01", new { status = "Present", hours = 8 });
+        await Save(id, "2026-06-30", new { status = "Present" });
+        await Save(id, "2026-05-31", new { status = "Present" });
+        await Save(id, "2026-07-01", new { status = "Present" });
 
         var row = Assert.Single((await Month("2026-06")).Employees, x => x.Id == id);
 
-        Assert.Equal(new AttendanceSummaryDto(4, 26.5m, 1, 1, 1), row.Summary);
+        Assert.Equal(new AttendanceSummaryDto(4, 34.5m, 1, 1, 1), row.Summary);
         Assert.Equal(8, row.Entries.Count);
         Assert.Equal(AttendanceStatus.Excused, row.Entries.Single(x => x.Date.Day == 9).Status);
     }
@@ -230,7 +246,7 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var withEntry = await CreateEmployee("Nieaktywny", "ZWpisem", isActive: false);
         var without = await CreateEmployee("Nieaktywny", "BezWpisu", isActive: false);
-        await Save(withEntry, "2026-08-03", new { status = "Present", hours = 8 });
+        await Save(withEntry, "2026-08-03", new { status = "Present" });
 
         var august = (await Month("2026-08")).Employees;
         var september = (await Month("2026-09")).Employees;
@@ -251,5 +267,33 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.True(ids.IndexOf(first) < ids.IndexOf(a));
         Assert.True(ids.IndexOf(a) < ids.IndexOf(b));
+    }
+
+    [Fact]
+    public async Task Employees_ReorderSetsDisplayOrderFromTheGivenIds()
+    {
+        var a = await CreateEmployee("Aaa", "Reorder");
+        var b = await CreateEmployee("Bbb", "Reorder");
+        var c = await CreateEmployee("Ccc", "Reorder");
+
+        var response = await client.PutAsJsonAsync("/api/employees/order", new { ids = new[] { c, a, b } });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var listed = (await client.GetFromJsonAsync<List<EmployeeDto>>("/api/employees", OrdersTestSupport.Json))!.Select(x => x.Id).ToList();
+        Assert.True(listed.IndexOf(c) < listed.IndexOf(a));
+        Assert.True(listed.IndexOf(a) < listed.IndexOf(b));
+        var month = (await Month("2026-10")).Employees.Select(x => x.Id).ToList();
+        Assert.True(month.IndexOf(c) < month.IndexOf(a));
+        Assert.True(month.IndexOf(a) < month.IndexOf(b));
+    }
+
+    [Fact]
+    public async Task Employees_ReorderValidatesIds()
+    {
+        var a = await CreateEmployee("Ddd", "Reorder");
+
+        await OrdersTestSupport.AssertValidationError(await client.PutAsJsonAsync("/api/employees/order", new { ids = Array.Empty<int>() }), "ids");
+        await OrdersTestSupport.AssertValidationError(await client.PutAsJsonAsync("/api/employees/order", new { ids = new[] { a, a } }), "ids");
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync("/api/employees/order", new { ids = new[] { a, 99999 } })).StatusCode);
     }
 }
