@@ -259,6 +259,10 @@ th.removed-column {
   color: var(--danger);
 }
 
+tr.unit-row.collapsed {
+  display: none;
+}
+
 @page {
   size: A4 landscape;
   margin: 7mm;
@@ -267,5 +271,15 @@ th.removed-column {
 @media print {
   body {
     background: #fff;
+  }
+
+  td.col-stage,
+  td.col-part {
+    line-height: 0;
+  }
+
+  .unit-progress,
+  .motor-note {
+    line-height: 1.2;
   }
 }

@@ -6,14 +6,14 @@ namespace Backend.Tests;
 
 public class OrderQueryTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
-    private readonly HttpClient client = factory.CreateClient();
+    private readonly HttpClient client = factory.CreateClientAt(2050, 1, 15);
 
     [Fact]
-    public async Task GetOrders_FiltersByMonthAndSortsByDeadlineThenOrderNumber()
+    public async Task GetOrders_FiltersByMonthAndSortsByOrderNumberNotDeadline()
     {
         var fanTypeId = await client.GetFanTypeId("WP");
-        await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2028-01", orderNumber: 5));
-        await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2028-01", orderNumber: 2));
+        await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2028-01", orderNumber: 5, deadline: "2028-01-02"));
+        await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2028-01", orderNumber: 2, deadline: "2028-01-20"));
         await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2028-02"));
 
         var orders = await client.GetOrders("?month=2028-01");

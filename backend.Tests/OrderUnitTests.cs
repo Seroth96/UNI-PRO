@@ -9,7 +9,7 @@ namespace Backend.Tests;
 
 public class OrderUnitTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
-    private readonly HttpClient client = factory.CreateClient();
+    private readonly HttpClient client = factory.CreateClientAt(2050, 1, 15);
     private static int month;
 
     private static string NextMonth() => $"2040-{Interlocked.Increment(ref month) % 12 + 1:00}";

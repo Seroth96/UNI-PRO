@@ -8,11 +8,10 @@ namespace Backend.Tests;
 public class OrderRestoreTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private readonly HttpClient client = factory.CreateClient();
-    private static int counter;
 
     private async Task<OrderDto> Create(int quantity = 1, string? company = null)
     {
-        var month = $"2042-{Interlocked.Increment(ref counter) % 12 + 1:00}";
+        var month = MonthBoundary.CurrentMonth();
         return await client.CreateOrder(OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: month, quantity: quantity, company: company ?? "BECZ"));
     }
 
@@ -101,16 +100,17 @@ public class OrderRestoreTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task NewOrders_AfterRestoreDoNotReuseNumbers()
+    public async Task NewOrderTakesTheFreedNumber_AndRestoreGetsAnotherOne()
     {
         var order = await Create();
         await client.DeleteAsync($"/api/orders/{order.Id}");
         var next = await client.CreateOrder(OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: order.ProductionMonth));
-        await client.PostAsync($"/api/orders/{order.Id}/restore", null);
+        var restored = await DictionaryEditSupport.Read<OrderDto>(await client.PostAsync($"/api/orders/{order.Id}/restore", null));
 
         var all = await client.GetOrders($"?month={order.ProductionMonth}");
 
         Assert.Equal(all.Count, all.Select(x => x.OrderNumber).Distinct().Count());
-        Assert.NotEqual(order.OrderNumber, next.OrderNumber);
+        Assert.Equal(order.OrderNumber, next.OrderNumber);
+        Assert.NotEqual(next.OrderNumber, restored.OrderNumber);
     }
 }

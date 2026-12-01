@@ -106,7 +106,6 @@ export interface OrderCuttingPartDto {
 export interface OrderDto {
   readonly id: number;
   readonly orderNumber: number;
-  readonly listNumber: number | null;
   readonly modelOrService: string;
   readonly fanTypeId: number;
   readonly fanTypeCode: string;

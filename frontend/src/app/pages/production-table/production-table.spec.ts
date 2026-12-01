@@ -49,6 +49,14 @@ describe('ProductionTablePage', () => {
     request.flush([]);
   });
 
+  it('nie pozwala wybrać miesiąca późniejszego niż bieżący', async () => {
+    const fixture = await setup([]);
+
+    const input = root(fixture).querySelector<HTMLInputElement>('input[type="month"]');
+
+    expect(input?.max).toBe(currentMonth(new Date()));
+  });
+
   it('prosi też o nieukończone zamówienia z poprzednich miesięcy', async () => {
     await TestBed.configureTestingModule({
       imports: [ProductionTablePage],
@@ -88,7 +96,7 @@ describe('ProductionTablePage', () => {
   });
 
   it('pokazuje dane zamówienia z polskim formatem terminu i notatką przy silniku', async () => {
-    const fixture = await setup([makeOrder({ deadline: '2026-12-15', motorNote: 'D', orderNumber: 99, listNumber: 7 })]);
+    const fixture = await setup([makeOrder({ deadline: '2026-12-15', motorNote: 'D', orderNumber: 7 })]);
 
     const row = root(fixture).querySelector('tbody tr') as HTMLElement;
 

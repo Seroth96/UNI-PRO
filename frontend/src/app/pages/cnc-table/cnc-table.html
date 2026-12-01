@@ -39,7 +39,7 @@
             [class.overdue]="row.alert === 'overdue'"
             [attr.title]="row.alert === 'urgent' ? 'Pilne zamówienie' : row.alert === 'overdue' ? 'Termin minął' : null"
           >
-            <td class="col-lp">{{ row.order.listNumber }}</td>
+            <td class="col-lp">{{ row.order.orderNumber }}</td>
             <td class="col-model">
               @if (row.carriedFrom; as month) {
                 <span class="carried" [title]="'Przeniesione z miesiąca ' + row.order.productionMonth">↪ {{ month }}</span>
@@ -62,7 +62,7 @@
                   type="button"
                   class="unit-toggle"
                   [attr.aria-expanded]="unitView.isExpanded(row.order.id)"
-                  [attr.aria-label]="(unitView.isExpanded(row.order.id) ? 'Zwiń sztuki zamówienia ' : 'Rozwiń sztuki zamówienia ') + (row.order.listNumber ?? row.order.orderNumber)"
+                  [attr.aria-label]="(unitView.isExpanded(row.order.id) ? 'Zwiń sztuki zamówienia ' : 'Rozwiń sztuki zamówienia ') + row.order.orderNumber"
                   [title]="unitView.isExpanded(row.order.id) ? 'Zwiń sztuki' : 'Rozwiń sztuki (' + row.order.quantity + ')'"
                   (click)="unitView.toggle(row.order.id)"
                 >
@@ -79,7 +79,7 @@
                     kind="part"
                     [status]="cell.part.status"
                     [tooltip]="cell.title"
-                    [label]="'Zamówienie ' + (row.order.listNumber ?? row.order.orderNumber) + ', detal ' + cell.part.code"
+                    [label]="'Zamówienie ' + row.order.orderNumber + ', detal ' + cell.part.code"
                     [disabled]="isLocked(row.order)"
                     (changed)="onStatusChange(row.order, cell, $event)"
                   />
@@ -90,9 +90,8 @@
               </td>
             }
           </tr>
-          @if (unitView.isExpanded(row.order.id)) {
-            @for (unit of row.units; track unit.unitNumber) {
-              <tr class="unit-row">
+          @for (unit of row.units; track unit.unitNumber) {
+              <tr class="unit-row" [class.collapsed]="!unitView.isExpanded(row.order.id)">
                 <td class="col-lp"></td>
                 <td class="col-model unit-label">Sztuka {{ unit.unitNumber }} z {{ row.order.quantity }}</td>
                 <td class="col-company"></td>
@@ -105,7 +104,7 @@
                         kind="part"
                         [status]="status"
                         [tooltip]="'Sztuka ' + unit.unitNumber + ', ' + column.title"
-                        [label]="'Zamówienie ' + (row.order.listNumber ?? row.order.orderNumber) + ', sztuka ' + unit.unitNumber + ', detal ' + column.part.code"
+                        [label]="'Zamówienie ' + row.order.orderNumber + ', sztuka ' + unit.unitNumber + ', detal ' + column.part.code"
                         [disabled]="isLocked(row.order)"
                         (changed)="onUnitStatusChange(row.order, unit.unitNumber, column, $event)"
                       />
@@ -113,7 +112,6 @@
                   </td>
                 }
               </tr>
-            }
           }
         } @empty {
           <tr>

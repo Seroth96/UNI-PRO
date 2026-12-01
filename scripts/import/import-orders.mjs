@@ -24,6 +24,10 @@ async function request(method, path, body) {
   return payload;
 }
 
+function identity(order) {
+  return `${order.modelOrService}|${order.company}|${order.deadline}`;
+}
+
 function byCode(items) {
   return new Map(items.map((item) => [item.code.toUpperCase(), item]));
 }
@@ -108,11 +112,18 @@ async function main() {
     parts: byCode(dictionary.cuttingParts),
   };
 
-  const existing = new Set((await request('GET', `/api/orders?month=${month}`)).map((order) => order.orderNumber));
+  const existing = new Map();
+  for (const order of await request('GET', `/api/orders?month=${month}`)) {
+    const key = identity(order);
+    existing.set(key, (existing.get(key) ?? 0) + 1);
+  }
+
   const summary = { added: [], skipped: [], errors: [] };
 
   for (const entry of data.orders) {
-    if (existing.has(entry.orderNumber)) {
+    const key = identity(entry);
+    if ((existing.get(key) ?? 0) > 0) {
+      existing.set(key, existing.get(key) - 1);
       summary.skipped.push(entry.orderNumber);
       continue;
     }

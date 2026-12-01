@@ -5,6 +5,8 @@ namespace Backend.Orders;
 
 public static class OrderEndpoints
 {
+    public const string FutureMonthMessage = "Tabela przyszłego miesiąca nie jest dostępna, dopóki ten miesiąc się nie rozpocznie.";
+
     public static void MapOrderEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/orders");
@@ -29,6 +31,7 @@ public static class OrderEndpoints
         string? company,
         string? fanTypeCode,
         string? search,
+        TimeProvider clock,
         CancellationToken ct,
         bool hideDone = false,
         bool includeCarryOver = false)
@@ -38,16 +41,18 @@ public static class OrderEndpoints
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["month"] = [OrderValidator.InvalidMonthMessage] });
         }
 
+        var currentMonth = MonthBoundary.CurrentMonth(clock);
+        if (month is not null && string.CompareOrdinal(month, currentMonth) > 0)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["month"] = [FutureMonthMessage] });
+        }
+
+        if (month == currentMonth)
+        {
+            await OrderNumbering.EnsureRolloverAsync(db, month, ct);
+        }
+
         var query = InMonth(OrdersWithDetails(db).AsNoTracking(), month, includeCarryOver);
-        var listNumbers = (await InMonth(db.Orders.Active().AsNoTracking(), month, includeCarryOver)
-                .OrderBy(x => x.Deadline)
-                .ThenBy(x => x.ProductionMonth)
-                .ThenBy(x => x.OrderNumber)
-                .ThenBy(x => x.Id)
-                .Select(x => x.Id)
-                .ToListAsync(ct))
-            .Select((id, index) => (id, number: index + 1))
-            .ToDictionary(x => x.id, x => x.number);
 
         if (fanTypeCode is not null)
         {
@@ -61,9 +66,8 @@ public static class OrderEndpoints
         }
 
         var orders = await query
-            .OrderBy(x => x.Deadline)
+            .OrderBy(x => x.OrderNumber)
             .ThenBy(x => x.ProductionMonth)
-            .ThenBy(x => x.OrderNumber)
             .ThenBy(x => x.Id)
             .ToListAsync(ct);
 
@@ -79,7 +83,7 @@ public static class OrderEndpoints
                 .ToList();
         }
 
-        return Results.Ok(orders.Select(order => ToDto(order, listNumbers.GetValueOrDefault(order.Id))));
+        return Results.Ok(orders.Select(order => ToDto(order)));
     }
 
     private static IQueryable<Order> InMonth(IQueryable<Order> query, string? month, bool includeCarryOver)
@@ -112,7 +116,7 @@ public static class OrderEndpoints
         return Results.Ok(removed);
     }
 
-    private static async Task<IResult> RestoreOrder(int id, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> RestoreOrder(int id, AppDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var order = await db.Orders.FirstOrDefaultAsync(x => x.Id == id && x.RemovedAt != null, ct);
         if (order is null)
@@ -120,6 +124,9 @@ public static class OrderEndpoints
             return Results.NotFound();
         }
 
+        var currentMonth = MonthBoundary.CurrentMonth(clock);
+        await OrderNumbering.EnsureRolloverAsync(db, currentMonth, ct);
+        await OrderNumbering.PrepareRestoreAsync(db, order, currentMonth, ct);
         order.RemovedAt = null;
         await db.SaveChangesAsync(ct);
 
@@ -133,7 +140,7 @@ public static class OrderEndpoints
         return order is null ? Results.NotFound() : Results.Ok(ToDto(order));
     }
 
-    private static async Task<IResult> CreateOrder(OrderRequest request, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> CreateOrder(OrderRequest request, AppDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var errors = await OrderValidator.ValidateAsync(db, request, ct);
         if (errors.Count > 0)
@@ -142,9 +149,14 @@ public static class OrderEndpoints
         }
 
         var month = request.ProductionMonth!;
+        if (month == MonthBoundary.CurrentMonth(clock))
+        {
+            await OrderNumbering.EnsureRolloverAsync(db, month, ct);
+        }
+
         var orderNumber = request.OrderNumber is > 0
             ? request.OrderNumber.Value
-            : (await db.Orders.Where(x => x.ProductionMonth == month).MaxAsync(x => (int?)x.OrderNumber, ct) ?? 0) + 1;
+            : await OrderNumbering.NextNumberAsync(db, month, ct);
 
         var materialId = request.MaterialId ?? await db.Materials.Active().Where(x => x.IsDefault).Select(x => x.Id).FirstAsync(ct);
         var defaultPartIds = await GetDefaultPartIds(db, request.FanTypeId, ct);
@@ -164,6 +176,7 @@ public static class OrderEndpoints
             MotorNote = Normalize(request.MotorNote),
             Notes = Normalize(request.Notes),
             ProductionMonth = month,
+            NumberedMonth = month,
             CreatedAt = DateTimeOffset.UtcNow,
             Stages = [.. stageIds.Select(stageId => new OrderStage { ProductionStageId = stageId, Status = ProductionTaskStatus.Todo })],
             CuttingParts = [.. partIds.Select(partId => new OrderCuttingPart { CuttingPartId = partId, Status = DefaultStatus(defaultPartIds, partId) })],
@@ -208,7 +221,14 @@ public static class OrderEndpoints
             OrderUnits.ResetUnitPartsForFanTypeChange(order, defaultPartIds);
         }
 
-        if (request.OrderNumber is > 0)
+        if (order.ProductionMonth != request.ProductionMonth)
+        {
+            order.NumberedMonth = request.ProductionMonth!;
+            order.OrderNumber = request.OrderNumber is > 0
+                ? request.OrderNumber.Value
+                : await OrderNumbering.NextNumberAsync(db, order.NumberedMonth, ct);
+        }
+        else if (request.OrderNumber is > 0)
         {
             order.OrderNumber = request.OrderNumber.Value;
         }
@@ -418,10 +438,9 @@ public static class OrderEndpoints
     private static bool Contains(string? value, string text) =>
         value is not null && value.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    private static OrderDto ToDto(Order order, int? listNumber = null) => new(
+    private static OrderDto ToDto(Order order) => new(
         order.Id,
         order.OrderNumber,
-        listNumber,
         order.ModelOrService,
         order.FanTypeId,
         order.FanType.Code,

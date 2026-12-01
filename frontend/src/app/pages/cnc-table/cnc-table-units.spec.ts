@@ -34,7 +34,7 @@ describe('CncTablePage: sztuki zamówienia', () => {
   const toggle = (fixture: ComponentFixture<CncTablePage>, row = 0): HTMLButtonElement | null =>
     mainRows(fixture)[row].querySelector<HTMLButtonElement>('.unit-toggle');
   const unitRows = (fixture: ComponentFixture<CncTablePage>): HTMLElement[] =>
-    Array.from(root(fixture).querySelectorAll<HTMLElement>('tr.unit-row'));
+    Array.from(root(fixture).querySelectorAll<HTMLElement>('tr.unit-row:not(.collapsed)'));
   const mainButton = (fixture: ComponentFixture<CncTablePage>, part = 0, row = 0): HTMLButtonElement =>
     mainRows(fixture)[row].querySelectorAll<HTMLButtonElement>('.col-part button')[part];
   const unitButton = (fixture: ComponentFixture<CncTablePage>, unit: number, part = 0): HTMLButtonElement =>
