@@ -52,7 +52,7 @@ describe('ProductionTablePage: usunięte zamówienia', () => {
     await deleteOrder(fixture);
 
     const notice = root(fixture).querySelector('.notice');
-    expect(notice?.textContent).toContain('Usunięto zamówienie LP 4 (WP440).');
+    expect(notice?.textContent).toContain('Usunięto zamówienie WP440 (BECZ).');
     expect(button(fixture, 'Cofnij usunięcie')).toBeDefined();
   });
 
@@ -69,7 +69,7 @@ describe('ProductionTablePage: usunięte zamówienia', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(root(fixture).querySelector('.notice')?.textContent).toContain('Przywrócono zamówienie LP 4 (WP440).');
+    expect(root(fixture).querySelector('.notice')?.textContent).toContain('Przywrócono zamówienie WP440 (BECZ).');
     expect(button(fixture, 'Cofnij usunięcie')).toBeUndefined();
     expect(root(fixture).querySelectorAll('tbody tr')).toHaveLength(1);
   });
@@ -112,7 +112,7 @@ describe('ProductionTablePage: usunięte zamówienia', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(root(fixture).querySelector('.notice')?.textContent).toContain('Przywrócono zamówienie LP 2 (Stare).');
+    expect(root(fixture).querySelector('.notice')?.textContent).toContain('Przywrócono zamówienie Stare (BECZ).');
     expect(root(fixture).querySelectorAll('tbody tr')).toHaveLength(1);
 
     root(fixture).querySelector<HTMLButtonElement>('app-removed-orders .actions button')?.click();

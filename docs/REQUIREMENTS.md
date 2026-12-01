@@ -83,7 +83,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 ### RF-3. Moduł: Lista zamówień
 - Tworzenie, edycja, archiwizacja i usuwanie zamówień.
 - Pola zamówienia:
-  - `OrderNumber` / `LP` (liczba porządkowa, zwykły numerek zamówienia w miesiącu produkcji: `1` to pierwsze zamówienie miesiąca; nadawana zawsze automatycznie jako kolejny numer; w formularzu nie jest polem do wpisania)
+  - `LP` (numer poglądowy w tabeli: który to z kolei wiersz w danym miesiącu produkcji według terminów; liczony automatycznie przy każdym wczytaniu, więc zamówienie przeniesione z poprzedniego miesiąca dostaje w nowym miesiącu numer wynikający z jego terminu; w formularzu nie jest polem do wpisania)
   - `ModelOrService` (np. `WP256/401RD90`, `ExIIc3GT3IIAWPM280/420AUTLG`, `Wyważanie wirnika`)
   - `FanTypeId` (wybór ze słownika: `WP`, `WPM`, `WT`, `USLUGA`)
   - `MaterialId` (wybór ze słownika materiałów: stal czarna, 304, 316; domyślnie stal czarna)
@@ -95,14 +95,14 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
   - `Notes` (opcjonalne uwagi ogólne)
   - `ProductionMonth` (rok + miesiąc, np. `2026-11`, do grupowania miesięcznego)
 - Filtrowanie po miesiącu, firmie, typie wentylatora, wyszukiwarka tekstowa oraz filtr „Ukryj gotowe (`GOT = Done`)”.
-- Sortowanie listy: po miesiącu produkcji i `LP` (przeniesione zamówienia z wcześniejszych miesięcy są na górze). Planowane w kolejnym etapie (jeszcze nie zrealizowane): sortowanie według terminów.
+- Sortowanie listy: według terminów (`Deadline`); `LP` to numer kolejny w tak posortowanej liście miesiąca, razem z przeniesionymi zamówieniami.
 - **Tabele są per miesiąc produkcji i przenoszą nieskończone zamówienia.** Tabela miesiąca M pokazuje zamówienia z miesiąca M oraz zamówienia z wcześniejszych miesięcy, które nie zostały jeszcze **wysłane**. Zamówienie wysłane w miesiącu M zostaje w tabeli miesiąca M, a w następnym miesiącu przestaje się pojawiać. Samo `GOT = Done` nie kończy przenoszenia.
   - Aplikacja pamięta momenty kroków wysyłki (UTC): „Do wysyłki”, „Zapłacone”, „Wysłane”. Granicą miesiąca jest północ w strefie czasowej `Europe/Warsaw`. Zamówienia z `GOT = Done` sprzed wprowadzenia wysyłki traktowane są jako wysłane w dniu ukończenia `GOT`.
   - Aplikacja pamięta też datę kliknięcia „gotowe” etapu: `CompletedAt` jest ustawiane przy przejściu etapu w `Done`, czyszczone przy wyjściu ze `Done`, a ponowne oznaczenie ustawia nową datę.
 - **Wysyłka zamówienia.** Zamówienie z `GOT = Done` jest podświetlone, a przyciski `Edytuj` i `Usuń` zastępuje kolejny krok: „Do wysyłki”, potem „Zapłacone”, potem „Wysłane” (zawsze w tej kolejności, z możliwością cofnięcia o jeden krok). Stan wysyłki jest widoczny na całym rekordzie, a zamówienie w trakcie wysyłki jest zablokowane przed zmianami statusów i edycją do czasu cofnięcia.
 - **Przywracanie usuniętych zamówień.** Usuwanie jest miękkie (dane zostają w bazie), więc przypadkowo usunięte zamówienie można przywrócić: widok „Usunięte” z przyciskiem „Przywróć” oraz „Cofnij usunięcie” zaraz po usunięciu. Przywrócone zamówienie zachowuje `LP`, statusy, sztuki i stan wysyłki.
 - **Usuwanie zamówień.** Przycisk `Usuń` (z potwierdzeniem) nie jest dostępny, gdy cokolwiek w zamówieniu jest już gotowe (zielony status w etapach, częściach CNC lub sztukach), gdy zamówienie jest w trakcie wysyłki albo zostało przeniesione z poprzedniego miesiąca; backend odrzuca takie usunięcie (409).
-  - Przeniesione zamówienia są oznaczone w tabeli znaczkiem `↪ <miesiąc>` (w podpowiedzi miesiąc produkcji) i zachowują `LP` ze swojego miesiąca.
+  - Przeniesione zamówienia są oznaczone w tabeli znaczkiem `↪ <miesiąc>` (w podpowiedzi miesiąc produkcji); na wydruku znaczka nie ma.
 
 ### RF-4. Moduł: Zbiorcza tabela produkcji (etapy główne)
 - Widok tabelaryczny odpowiadający papierowej „Zbiorczej tabeli produkcji”:

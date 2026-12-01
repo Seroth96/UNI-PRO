@@ -15,7 +15,6 @@ button.link.danger {
   color: var(--danger);
 }
 
-
 .page {
   display: flex;
   flex-direction: column;
@@ -41,7 +40,7 @@ button.link.danger {
 
 .production-table th,
 .production-table td {
-  padding: 0.35rem 0.5rem;
+  padding: 0.3rem 0.4rem;
   background: var(--surface);
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
@@ -58,6 +57,10 @@ button.link.danger {
   cursor: default;
 }
 
+.production-table .col-stage {
+  padding: 0.25rem 0.15rem;
+}
+
 .col-lp,
 .col-model,
 .col-company,
@@ -66,39 +69,55 @@ button.link.danger {
   position: sticky;
   z-index: 1;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .col-lp {
   left: 0;
-  min-width: 3.5rem;
-  max-width: 3.5rem;
+  min-width: 2.5rem;
+  max-width: 2.5rem;
+}
+
+.production-table td.col-model,
+.production-table td.col-company {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.production-table .col-actions {
+  width: 100%;
+  text-align: left;
 }
 
 .col-model {
-  left: 3.5rem;
-  min-width: 18rem;
-  max-width: 18rem;
+  left: 2.5rem;
+  min-width: 19rem;
+  max-width: 19rem;
   text-align: left !important;
 }
 
 .col-company {
   left: 21.5rem;
-  min-width: 8rem;
-  max-width: 8rem;
+  min-width: 6rem;
+  max-width: 6rem;
   text-align: left !important;
 }
 
+.production-table td.col-company {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
 .col-qty {
-  left: 29.5rem;
-  min-width: 4.25rem;
-  max-width: 4.25rem;
+  left: 27.5rem;
+  min-width: 4rem;
+  max-width: 4rem;
 }
 
 .col-deadline {
-  left: 33.75rem;
-  min-width: 4.25rem;
-  max-width: 4.25rem;
+  left: 31.5rem;
+  min-width: 3.75rem;
+  max-width: 3.75rem;
   border-right: 2px solid var(--primary) !important;
 }
 
@@ -172,16 +191,6 @@ button.link.danger {
   font-size: 0.8rem;
 }
 
-.production-table tr.unit-row td {
-  background: #f1f3fb;
-}
-
-.production-table tr.unit-row td.col-model {
-  padding-left: 1.75rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
 .production-table td.empty {
   padding: 2rem;
   color: var(--muted);
@@ -197,6 +206,8 @@ button.link.danger {
   .error-banner,
   .col-actions,
   .unit-toggle,
+  .carried,
+  .fan-type,
   .production-table tr.unit-row {
     display: none !important;
   }
@@ -249,10 +260,8 @@ button.link.danger {
     white-space: normal;
   }
 
-  .production-table td.col-model,
   .production-table td.col-company {
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    font-size: 7.5pt;
   }
 
   .production-table th.col-lp {
@@ -260,11 +269,11 @@ button.link.danger {
   }
 
   .production-table th.col-model {
-    width: 62mm;
+    width: 70mm;
   }
 
   .production-table th.col-company {
-    width: 28mm;
+    width: 17mm;
   }
 
   .production-table th.col-qty {
@@ -282,9 +291,11 @@ button.link.danger {
     print-color-adjust: exact;
   }
 
-  .fan-type,
   .material {
+    padding: 0 1pt;
     background: none;
+    border: 0.5pt solid #000;
     color: #000;
+    font-size: 5.5pt;
   }
 }

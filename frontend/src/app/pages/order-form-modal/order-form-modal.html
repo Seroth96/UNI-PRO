@@ -11,8 +11,7 @@
   >
     <h2 id="order-form-title">{{ isEdit() ? 'Edycja zamówienia' : 'Nowe zamówienie' }}</h2>
     <p class="meta">
-      Miesiąc produkcji: <b>{{ productionMonthLabel() }}</b>
-      · LP: <b>{{ order() ? order()?.orderNumber : 'nadawane automatycznie' }}</b>
+      Miesiąc produkcji: <b>{{ productionMonthLabel() }}</b>. Numer LP w tabeli nadawany jest automatycznie według terminów.
     </p>
 
     <div class="grid">

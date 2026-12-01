@@ -54,7 +54,7 @@
             [class.shipped]="row.order.shippingStatus === 'Shipped'"
             [attr.title]="row.alert === 'urgent' ? 'Pilne zamówienie' : row.alert === 'overdue' ? 'Termin minął' : null"
           >
-            <td class="col-lp">{{ row.order.orderNumber }}</td>
+            <td class="col-lp">{{ row.order.listNumber }}</td>
             <td class="col-model">
               @if (row.carriedFrom; as month) {
                 <span class="carried" [title]="'Przeniesione z miesiąca ' + row.order.productionMonth">↪ {{ month }}</span>
@@ -81,7 +81,7 @@
                   type="button"
                   class="unit-toggle"
                   [attr.aria-expanded]="unitView.isExpanded(row.order.id)"
-                  [attr.aria-label]="(unitView.isExpanded(row.order.id) ? 'Zwiń sztuki zamówienia ' : 'Rozwiń sztuki zamówienia ') + row.order.orderNumber"
+                  [attr.aria-label]="(unitView.isExpanded(row.order.id) ? 'Zwiń sztuki zamówienia ' : 'Rozwiń sztuki zamówienia ') + (row.order.listNumber ?? row.order.orderNumber)"
                   [title]="unitView.isExpanded(row.order.id) ? 'Zwiń sztuki' : 'Rozwiń sztuki (' + row.order.quantity + ')'"
                   (click)="unitView.toggle(row.order.id)"
                 >
@@ -96,7 +96,7 @@
                 @if (cell.status !== null) {
                   <app-status-cell
                     [status]="cell.status"
-                    [label]="'Zamówienie ' + row.order.orderNumber + ', etap ' + cell.stage.code"
+                    [label]="'Zamówienie ' + (row.order.listNumber ?? row.order.orderNumber) + ', etap ' + cell.stage.code"
                     [disabled]="isLocked(row.order)"
                     (changed)="onStatusChange(row.order, cell.stage, $event)"
                   />
@@ -137,7 +137,7 @@
                     @if (unit.cells[$index]; as status) {
                       <app-status-cell
                         [status]="status"
-                        [label]="'Zamówienie ' + row.order.orderNumber + ', sztuka ' + unit.unitNumber + ', etap ' + cell.stage.code"
+                        [label]="'Zamówienie ' + (row.order.listNumber ?? row.order.orderNumber) + ', sztuka ' + unit.unitNumber + ', etap ' + cell.stage.code"
                         [tooltip]="'Sztuka ' + unit.unitNumber + ', ' + cell.stage.name"
                         [disabled]="isLocked(row.order)"
                         (changed)="onUnitStatusChange(row.order, unit.unitNumber, cell.stage, $event)"
@@ -181,7 +181,7 @@
 @if (orderToDelete(); as order) {
   <app-confirm-dialog
     title="Usunąć zamówienie?"
-    [message]="'Zamówienie LP ' + order.orderNumber + ' (' + order.modelOrService + ', ' + order.company + ') zostanie usunięte i przestanie być widoczne w aplikacji. Możesz je przywrócić przyciskiem „Usunięte”.'"
+    [message]="'Zamówienie ' + order.modelOrService + ' (' + order.company + ') zostanie usunięte i przestanie być widoczne w aplikacji. Możesz je przywrócić przyciskiem „Usunięte”.'"
     [busy]="deleting()"
     (confirmed)="confirmDelete()"
     (cancelled)="cancelDelete()"

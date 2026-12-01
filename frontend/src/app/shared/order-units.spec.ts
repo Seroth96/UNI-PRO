@@ -3,6 +3,7 @@ import { currentMonth } from './date-utils';
 import {
   aggregateStatus,
   mergeSavedStage,
+  replaceOrder,
   setPartStatus,
   setStageStatus,
   setUnitPartStatus,
@@ -137,6 +138,24 @@ describe('order-units', () => {
 
       expect(setStageStatus(past, 1, 'Todo').canDelete).toBe(false);
       expect(setStageStatus(shipping, 1, 'Todo').canDelete).toBe(false);
+    });
+  });
+
+  describe('replaceOrder', () => {
+    it('zachowuje numer LP z tabeli, gdy odpowiedź serwera go nie zawiera', () => {
+      const original = makeOrder({ id: 1, listNumber: 4 });
+      const other = makeOrder({ id: 2, listNumber: 5 });
+
+      const result = replaceOrder([original, other], makeOrder({ id: 1, listNumber: null, company: 'NOWA' }));
+
+      expect(result.map((order) => order.listNumber)).toEqual([4, 5]);
+      expect(result[0].company).toBe('NOWA');
+    });
+
+    it('przyjmuje nowy numer LP, gdy odpowiedź go zawiera', () => {
+      const result = replaceOrder([makeOrder({ id: 1, listNumber: 4 })], makeOrder({ id: 1, listNumber: 2 }));
+
+      expect(result[0].listNumber).toBe(2);
     });
   });
 

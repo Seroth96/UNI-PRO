@@ -45,7 +45,7 @@ export class RemovedOrders implements OnInit {
       },
       error: (error: HttpErrorResponse) => {
         this.busyId.set(null);
-        this.error.set(problemMessage(error, `Nie udało się przywrócić zamówienia LP ${order.orderNumber}.`));
+        this.error.set(problemMessage(error, `Nie udało się przywrócić zamówienia ${order.modelOrService}.`));
       },
     });
   }

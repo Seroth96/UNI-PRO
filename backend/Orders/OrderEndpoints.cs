@@ -38,19 +38,16 @@ public static class OrderEndpoints
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["month"] = [OrderValidator.InvalidMonthMessage] });
         }
 
-        var query = OrdersWithDetails(db).AsNoTracking();
-
-        if (month is not null && includeCarryOver)
-        {
-            var monthStart = MonthBoundary.StartOfMonthUtc(month);
-            query = query.Where(x =>
-                x.ProductionMonth == month ||
-                (string.Compare(x.ProductionMonth, month) < 0 && (x.ShippedAt == null || x.ShippedAt >= monthStart)));
-        }
-        else if (month is not null)
-        {
-            query = query.Where(x => x.ProductionMonth == month);
-        }
+        var query = InMonth(OrdersWithDetails(db).AsNoTracking(), month, includeCarryOver);
+        var listNumbers = (await InMonth(db.Orders.Active().AsNoTracking(), month, includeCarryOver)
+                .OrderBy(x => x.Deadline)
+                .ThenBy(x => x.ProductionMonth)
+                .ThenBy(x => x.OrderNumber)
+                .ThenBy(x => x.Id)
+                .Select(x => x.Id)
+                .ToListAsync(ct))
+            .Select((id, index) => (id, number: index + 1))
+            .ToDictionary(x => x.id, x => x.number);
 
         if (fanTypeCode is not null)
         {
@@ -64,7 +61,8 @@ public static class OrderEndpoints
         }
 
         var orders = await query
-            .OrderBy(x => x.ProductionMonth)
+            .OrderBy(x => x.Deadline)
+            .ThenBy(x => x.ProductionMonth)
             .ThenBy(x => x.OrderNumber)
             .ThenBy(x => x.Id)
             .ToListAsync(ct);
@@ -81,7 +79,25 @@ public static class OrderEndpoints
                 .ToList();
         }
 
-        return Results.Ok(orders.Select(ToDto));
+        return Results.Ok(orders.Select(order => ToDto(order, listNumbers.GetValueOrDefault(order.Id))));
+    }
+
+    private static IQueryable<Order> InMonth(IQueryable<Order> query, string? month, bool includeCarryOver)
+    {
+        if (month is null)
+        {
+            return query;
+        }
+
+        if (!includeCarryOver)
+        {
+            return query.Where(x => x.ProductionMonth == month);
+        }
+
+        var monthStart = MonthBoundary.StartOfMonthUtc(month);
+        return query.Where(x =>
+            x.ProductionMonth == month ||
+            (string.Compare(x.ProductionMonth, month) < 0 && (x.ShippedAt == null || x.ShippedAt >= monthStart)));
     }
 
     private static async Task<IResult> GetRemovedOrders(AppDbContext db, CancellationToken ct)
@@ -402,9 +418,10 @@ public static class OrderEndpoints
     private static bool Contains(string? value, string text) =>
         value is not null && value.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    private static OrderDto ToDto(Order order) => new(
+    private static OrderDto ToDto(Order order, int? listNumber = null) => new(
         order.Id,
         order.OrderNumber,
+        listNumber,
         order.ModelOrService,
         order.FanTypeId,
         order.FanType.Code,

@@ -56,6 +56,7 @@ public record OrderCuttingPartDto(
 public record OrderDto(
     int Id,
     int OrderNumber,
+    int? ListNumber,
     string ModelOrService,
     int FanTypeId,
     string FanTypeCode,

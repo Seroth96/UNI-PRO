@@ -225,6 +225,17 @@ describe('ProductionTablePage: sztuki zamówienia', () => {
       expect(root(fixture).querySelector('section.page')?.classList.contains('print-units')).toBe(false);
     });
 
+    it('na wydruku nie ma znaczka spadku z poprzedniego miesiąca ani znaczka typu, a status wysyłki jest drukowany', async () => {
+      await setup([multi()]);
+
+      const styles = Array.from(document.querySelectorAll('style')).map((style) => style.textContent ?? '').join('\n');
+      const printCss = styles.slice(styles.indexOf('@media print'));
+
+      expect(printCss).toMatch(/\.carried[\s\S]*?display:\s*none/);
+      expect(printCss).toMatch(/\.fan-type[\s\S]*?display:\s*none/);
+      expect(printCss).not.toMatch(/\.shipping-badge[^{]*\{[^}]*display:\s*none/);
+    });
+
     it('przycisk rozwijania nie jest drukowany, a podwiersze ukrywa reguła druku zależna od klasy strony', async () => {
       const fixture = await setup([multi()]);
       expand(fixture);
