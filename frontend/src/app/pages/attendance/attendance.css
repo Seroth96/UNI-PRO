@@ -17,13 +17,6 @@
   margin-bottom: 0.75rem;
 }
 
-.toolbar input[type='month'] {
-  padding: 0.35rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font: inherit;
-}
-
 .month-name {
   font-weight: 600;
   color: var(--primary);

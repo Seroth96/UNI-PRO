@@ -1,7 +1,7 @@
 ﻿<section class="page" [class.staff-print]="staffPrint()">
   <div class="toolbar">
     <button type="button" class="secondary" aria-label="Poprzedni miesiąc" (click)="shift(-1)">‹</button>
-    <input type="month" aria-label="Miesiąc" [value]="month()" (change)="onMonthChange($event)" />
+    <app-month-select [value]="month()" (changed)="setMonth($event)" />
     <button type="button" class="secondary" aria-label="Następny miesiąc" (click)="shift(1)">›</button>
     <span class="month-name">{{ title() }}</span>
     <span class="spacer"></span>

@@ -21,10 +21,6 @@ export class OrderFilterState {
 
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  onMonthChange(event: Event): void {
-    this.month.set(this.inputValue(event));
-  }
-
   onFanTypeChange(event: Event): void {
     this.fanTypeCode.set(this.inputValue(event));
   }
