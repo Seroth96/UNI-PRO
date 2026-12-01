@@ -5,6 +5,7 @@ import { AttendanceEntryDto, AttendanceEntryRequest, EmployeeAttendanceDto, Mont
 import { AttendanceService } from '../../services/attendance.service';
 import { PRINT_EMPLOYEES_PER_PAGE, STATUS_INFO, absenceCode, cellClass, chunk, daysOfMonth, formatHours, shiftMonth } from '../../shared/attendance';
 import { currentMonth, monthLabel } from '../../shared/date-utils';
+import { MonthSelect } from '../../shared/month-select';
 import { problemMessage } from '../../shared/problem';
 import { AttendanceEmployees } from './attendance-employees';
 import { AttendancePopover } from './attendance-popover';
@@ -26,7 +27,7 @@ const POPOVER_HEIGHT = 330;
 
 @Component({
   selector: 'app-attendance',
-  imports: [AttendancePopover, AttendanceEmployees, NgTemplateOutlet],
+  imports: [AttendancePopover, AttendanceEmployees, MonthSelect, NgTemplateOutlet],
   templateUrl: './attendance.html',
   styleUrl: './attendance.css',
 })
@@ -66,13 +67,6 @@ export class AttendancePage {
     document.head.appendChild(pageRule);
     inject(DestroyRef).onDestroy(() => pageRule.remove());
     this.load();
-  }
-
-  protected onMonthChange(event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
-    if (/^\d{4}-\d{2}$/.test(value)) {
-      this.setMonth(value);
-    }
   }
 
   protected shift(delta: number): void {
@@ -128,7 +122,7 @@ export class AttendancePage {
     window.print();
   }
 
-  private setMonth(month: string): void {
+  protected setMonth(month: string): void {
     this.month.set(month);
     this.popover.set(null);
     this.load();

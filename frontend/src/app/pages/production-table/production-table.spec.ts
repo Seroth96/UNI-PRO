@@ -52,9 +52,12 @@ describe('ProductionTablePage', () => {
   it('nie pozwala wybrać miesiąca późniejszego niż bieżący', async () => {
     const fixture = await setup([]);
 
-    const input = root(fixture).querySelector<HTMLInputElement>('input[type="month"]');
+    const [year, month] = currentMonth(new Date()).split('-').map(Number);
+    const years = Array.from(root(fixture).querySelectorAll<HTMLOptionElement>('app-month-select select[aria-label="Rok"] option')).map((option) => Number(option.value));
+    const months = Array.from(root(fixture).querySelectorAll<HTMLOptionElement>('app-month-select select[aria-label="Miesiąc"] option'));
 
-    expect(input?.max).toBe(currentMonth(new Date()));
+    expect(Math.max(...years)).toBe(year);
+    expect(months.filter((option) => !option.disabled)).toHaveLength(month);
   });
 
   it('prosi też o nieukończone zamówienia z poprzednich miesięcy', async () => {

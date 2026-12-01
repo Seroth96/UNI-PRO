@@ -36,7 +36,7 @@ describe('CncTablePage', () => {
   }
 
   async function chooseFanType(fixture: ComponentFixture<CncTablePage>, code: string, orders: readonly OrderDto[]): Promise<void> {
-    const select = root(fixture).querySelector('.filters select') as HTMLSelectElement;
+    const select = root(fixture).querySelector('.filters select:not([aria-label])') as HTMLSelectElement;
     select.value = code;
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
