@@ -15,7 +15,6 @@
           <table>
             <thead>
               <tr>
-                <th>LP</th>
                 <th>Model / Usługa</th>
                 <th>Firma</th>
                 <th>Miesiąc</th>
@@ -26,7 +25,6 @@
             <tbody>
               @for (order of list; track order.id) {
                 <tr>
-                  <td>{{ order.orderNumber }}</td>
                   <td>
                     <span class="fan-type">{{ order.fanTypeCode }}</span>
                     {{ order.modelOrService }}

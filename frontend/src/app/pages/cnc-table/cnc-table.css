@@ -52,39 +52,50 @@
   position: sticky;
   z-index: 1;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .col-lp {
   left: 0;
-  min-width: 3.5rem;
-  max-width: 3.5rem;
+  min-width: 2.5rem;
+  max-width: 2.5rem;
+}
+
+.cnc-table td.col-model,
+.cnc-table td.col-company {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
 }
 
 .col-model {
-  left: 3.5rem;
-  min-width: 16rem;
-  max-width: 16rem;
+  left: 2.5rem;
+  min-width: 14rem;
+  max-width: 14rem;
   text-align: left !important;
 }
 
 .col-company {
-  left: 19.5rem;
-  min-width: 8rem;
-  max-width: 8rem;
+  left: 16.5rem;
+  min-width: 6rem;
+  max-width: 6rem;
   text-align: left !important;
 }
 
+.cnc-table td.col-company {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
 .col-qty {
-  left: 27.5rem;
-  min-width: 4.25rem;
-  max-width: 4.25rem;
+  left: 22.5rem;
+  min-width: 4rem;
+  max-width: 4rem;
 }
 
 .col-deadline {
-  left: 31.75rem;
-  min-width: 4.25rem;
-  max-width: 4.25rem;
+  left: 26.5rem;
+  min-width: 3.75rem;
+  max-width: 3.75rem;
   border-right: 2px solid var(--primary) !important;
 }
 
@@ -96,8 +107,9 @@
   z-index: 3;
 }
 
-.col-part {
-  min-width: 3rem;
+.cnc-table .col-part {
+  min-width: 2.2rem;
+  padding: 0.25rem 0.15rem;
 }
 
 .carried {
@@ -140,16 +152,6 @@
   font-size: 0.8rem;
 }
 
-.cnc-table tr.unit-row td {
-  background: #f1f3fb;
-}
-
-.cnc-table tr.unit-row td.col-model {
-  padding-left: 1.75rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
 .cnc-table td.empty {
   padding: 2rem;
   color: var(--muted);
@@ -164,6 +166,7 @@
 
   .error-banner,
   .unit-toggle,
+  .carried,
   .cnc-table tr.unit-row {
     display: none !important;
   }
@@ -216,16 +219,20 @@
     white-space: normal;
   }
 
+  .cnc-table td.col-company {
+    font-size: 7pt;
+  }
+
   .cnc-table th.col-lp {
     width: 4mm;
   }
 
   .cnc-table th.col-model {
-    width: 42mm;
+    width: 46mm;
   }
 
   .cnc-table th.col-company {
-    width: 16mm;
+    width: 14mm;
   }
 
   .cnc-table th.col-qty {

@@ -70,6 +70,16 @@ describe('ProductionTablePage: wysyłka i usuwanie', () => {
     expect(actions(fixture)).toEqual(['Edytuj']);
   });
 
+  it('po zmianie statusu wysyłki zostawia numer LP z tabeli, mimo że odpowiedź go nie zawiera', async () => {
+    const fixture = await setup([finished({ canDelete: false, listNumber: 7 })]);
+
+    actionButton(fixture, 'Do wysyłki')?.click();
+    http.expectOne('/api/orders/1/shipping').flush(finished({ canDelete: false, shippingStatus: 'ReadyToShip', listNumber: null }));
+    fixture.detectChanges();
+
+    expect(row(fixture).querySelector('.col-lp')?.textContent?.trim()).toBe('7');
+  });
+
   it('chowa Usuń dla zamówienia przeniesionego z poprzedniego miesiąca', async () => {
     const fixture = await setup([fresh({ id: 1, productionMonth: '2000-01' }), fresh({ id: 2 })]);
 

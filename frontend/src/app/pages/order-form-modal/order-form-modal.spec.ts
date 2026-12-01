@@ -208,20 +208,20 @@ describe('OrderFormModal', () => {
   });
 
   describe('LP, miesiąc i termin', () => {
-    it('pokazuje, że LP nadawane jest automatycznie, i nie ma pola LP ani miesiąca do wpisania', async () => {
+    it('informuje, że LP w tabeli nadawane jest automatycznie, i nie ma pola LP ani miesiąca do wpisania', async () => {
       const fixture = await setup();
 
-      expect(root(fixture).querySelector('.meta')?.textContent).toContain('LP: nadawane automatycznie');
+      expect(root(fixture).querySelector('.meta')?.textContent).toContain('Numer LP w tabeli nadawany jest automatycznie');
       expect(root(fixture).querySelector('.meta')?.textContent).toContain('listopad 2026');
       expect(root(fixture).querySelector('[formcontrolname="orderNumber"]')).toBeNull();
       expect(root(fixture).querySelector('[formcontrolname="productionMonth"]')).toBeNull();
     });
 
-    it('przy edycji pokazuje nadany numer LP tylko do odczytu', async () => {
+    it('przy edycji nie pokazuje numeru LP, bo zależy on od widoku tabeli', async () => {
       const fixture = await setup(makeOrder({ orderNumber: 7 }));
 
-      expect(root(fixture).querySelector('.meta')?.textContent).toContain('LP: 7');
-      expect(root(fixture).querySelector('.meta')?.textContent).not.toContain('automatycznie');
+      expect(root(fixture).querySelector('.meta')?.textContent).not.toContain('LP: 7');
+      expect(root(fixture).querySelector('.meta')?.textContent).toContain('automatycznie');
     });
 
     it('termin to dzień i miesiąc, a miesiąc domyślnie jest miesiącem tabeli', async () => {

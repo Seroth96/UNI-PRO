@@ -36,7 +36,8 @@ internal static class OrdersTestSupport
         int? orderNumber = null,
         bool isUrgent = false,
         string? motorNote = null,
-        string? notes = null) =>
+        string? notes = null,
+        string deadline = "2026-12-15") =>
         new
         {
             orderNumber,
@@ -45,7 +46,7 @@ internal static class OrdersTestSupport
             materialId,
             company,
             quantity,
-            deadline = "2026-12-15",
+            deadline,
             isUrgent,
             motorNote,
             notes,

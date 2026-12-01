@@ -94,7 +94,7 @@ describe('RemovedOrders', () => {
     http.expectOne('/api/orders/5/restore').flush(null, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
 
-    expect(root(fixture).querySelector('.error-banner')?.textContent).toContain('Nie udało się przywrócić zamówienia LP 5.');
+    expect(root(fixture).querySelector('.error-banner')?.textContent).toContain('Nie udało się przywrócić zamówienia Model 5.');
     expect(rows(fixture)).toHaveLength(1);
   });
 

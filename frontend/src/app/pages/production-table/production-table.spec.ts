@@ -88,7 +88,7 @@ describe('ProductionTablePage', () => {
   });
 
   it('pokazuje dane zamówienia z polskim formatem terminu i notatką przy silniku', async () => {
-    const fixture = await setup([makeOrder({ deadline: '2026-12-15', motorNote: 'D', orderNumber: 7 })]);
+    const fixture = await setup([makeOrder({ deadline: '2026-12-15', motorNote: 'D', orderNumber: 99, listNumber: 7 })]);
 
     const row = root(fixture).querySelector('tbody tr') as HTMLElement;
 

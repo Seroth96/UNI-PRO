@@ -185,7 +185,7 @@ export class ProductionTablePage {
   }
 
   protected onRestored(restored: OrderDto): void {
-    this.notice.set({ message: `Przywrócono zamówienie LP ${restored.orderNumber} (${restored.modelOrService}).`, restoreId: null });
+    this.notice.set({ message: `Przywrócono zamówienie ${restored.modelOrService} (${restored.company}).`, restoreId: null });
     this.reloadTick.update((tick) => tick + 1);
   }
 
@@ -244,7 +244,7 @@ export class ProductionTablePage {
       next: () => {
         this.deleting.set(false);
         this.orderToDelete.set(null);
-        this.notice.set({ message: `Usunięto zamówienie LP ${order.orderNumber} (${order.modelOrService}).`, restoreId: order.id });
+        this.notice.set({ message: `Usunięto zamówienie ${order.modelOrService} (${order.company}).`, restoreId: order.id });
         this.reloadTick.update((tick) => tick + 1);
       },
       error: (error: HttpErrorResponse) => {

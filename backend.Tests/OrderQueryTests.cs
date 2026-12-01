@@ -9,7 +9,7 @@ public class OrderQueryTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private readonly HttpClient client = factory.CreateClient();
 
     [Fact]
-    public async Task GetOrders_FiltersByMonthAndSortsByOrderNumber()
+    public async Task GetOrders_FiltersByMonthAndSortsByDeadlineThenOrderNumber()
     {
         var fanTypeId = await client.GetFanTypeId("WP");
         await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2028-01", orderNumber: 5));

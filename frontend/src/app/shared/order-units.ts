@@ -105,7 +105,7 @@ function applySavedPart(order: OrderDto, saved: OrderCuttingPartDto): OrderDto {
 }
 
 export function replaceOrder(orders: readonly OrderDto[], replacement: OrderDto): readonly OrderDto[] {
-  return orders.map((order) => (order.id === replacement.id ? replacement : order));
+  return orders.map((order) => (order.id === replacement.id ? { ...replacement, listNumber: replacement.listNumber ?? order.listNumber } : order));
 }
 
 export function deleteAllowed(order: OrderDto): boolean {
