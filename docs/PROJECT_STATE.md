@@ -161,6 +161,20 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 - Build i testy: `dotnet build`, `dotnet test`, `cd frontend; npm run build; npx ng test --watch=false`
 - Testy backendu bez blokady Smart App Control: w kontenerze `mcr.microsoft.com/dotnet/sdk:10.0` na kopii repo (bez `bin/` i `obj/`), np. `dotnet test` po skopiowaniu źródeł do katalogu wewnątrz kontenera.
 
+## Import danych startowych (listopad 2026)
+Jednorazowy, idempotentny import zamówień z pliku `scripts/import/2026-11.json` (29 zamówień, `productionMonth` `2026-11`). Skrypt `scripts/import/import-orders.mjs` (Node 22, bez zależności) działa przez API uruchomionej aplikacji:
+
+```powershell
+node scripts/import/import-orders.mjs                                  # http://localhost:8080 i scripts/import/2026-11.json
+node scripts/import/import-orders.mjs http://localhost:8080 sciezka.json   # własny adres i plik
+```
+
+- Mapuje kody typu, materiału, etapów i części na aktualne `id` ze słowników (`GET /api/dictionaries`). Części rozdzielone na boki (np. `Pb`, `PBS`) dostają ten sam status na `Pb1`/`Pb2`, `PBS1`/`PBS2`.
+- Idempotencja: zamówienie, którego `orderNumber` już istnieje w danym miesiącu (`GET /api/orders?month=...`), jest pomijane, więc ponowne uruchomienie niczego nie duplikuje. Zamówienie, którego import przerwał błąd, zostaje utworzone częściowo i przy ponownym uruchomieniu jest pomijane (skrypt wypisuje jego `LP`).
+- Kolejność: `POST /api/orders` (z zachowaniem `LP`), potem `PATCH` etapów i części (tylko gdy status różni się od początkowego; przy `quantity > 1` ustawia też wszystkie sztuki).
+- Uwagi „Wysłane” i „Zapłacone” z pliku nie trafiają do pola uwag, tylko ustawiają stan wysyłki zamówienia (`Do wysyłki` → `Zapłacone` → `Wysłane`). Daty tych kroków to moment importu, więc takie zamówienia widać jeszcze w tabeli bieżącego miesiąca.
+- Na końcu skrypt wypisuje podsumowanie (dodane, pominięte, błędy); przy błędach kończy się kodem 1.
+
 ## Status modułów
 | Moduł | Status |
 |---|---|
