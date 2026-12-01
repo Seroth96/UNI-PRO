@@ -14,6 +14,12 @@ internal static class OrdersTestSupport
         Converters = { new JsonStringEnumConverter() },
     };
 
+    public static HttpClient CreateClientAt(this ApiFactory factory, int year, int month, int day)
+    {
+        factory.Clock.Set(year, month, day);
+        return factory.CreateClient();
+    }
+
     public static async Task<int> GetFanTypeId(this HttpClient client, string code)
     {
         var fanTypes = await client.GetFromJsonAsync<List<FanTypeDto>>("/api/dictionaries/fan-types");

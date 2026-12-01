@@ -5,7 +5,8 @@ import { currentMonth } from './date-utils';
 const SEARCH_DEBOUNCE_MS = 300;
 
 export class OrderFilterState {
-  readonly month = signal(currentMonth(new Date()));
+  readonly maxMonth = currentMonth(new Date());
+  readonly month = signal(this.maxMonth);
   readonly fanTypeCode = signal('');
   readonly search = signal('');
   readonly hideDone = signal(false);

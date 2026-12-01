@@ -747,6 +747,11 @@ namespace Backend.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("NumberedMonth")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("OrderNumber")
                         .HasColumnType("INTEGER");
 
@@ -775,6 +780,8 @@ namespace Backend.Migrations
                     b.HasIndex("FanTypeId");
 
                     b.HasIndex("MaterialId");
+
+                    b.HasIndex("NumberedMonth", "OrderNumber");
 
                     b.HasIndex("ProductionMonth", "OrderNumber");
 

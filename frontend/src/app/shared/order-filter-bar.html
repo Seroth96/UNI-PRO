@@ -1,7 +1,7 @@
 <div class="filters">
   <label>
     Miesiąc
-    <input type="month" [value]="state().month()" (change)="state().onMonthChange($event)" />
+    <input type="month" [max]="state().maxMonth" [value]="state().month()" (change)="state().onMonthChange($event)" />
   </label>
 
   <label>

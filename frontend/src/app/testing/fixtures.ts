@@ -85,7 +85,6 @@ export function makeOrder(overrides: Partial<OrderDto> = {}): OrderDto {
   return {
     id: 1,
     orderNumber: 1,
-    listNumber: null,
     modelOrService: 'WP256/401RD90',
     fanTypeId: 1,
     fanTypeCode: 'WP',

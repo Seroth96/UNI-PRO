@@ -32,7 +32,7 @@ describe('ProductionTablePage: sztuki zamówienia', () => {
   const toggle = (fixture: ComponentFixture<ProductionTablePage>, row = 0): HTMLButtonElement | null =>
     root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row)')[row].querySelector<HTMLButtonElement>('.unit-toggle');
   const unitRows = (fixture: ComponentFixture<ProductionTablePage>): HTMLElement[] =>
-    Array.from(root(fixture).querySelectorAll<HTMLElement>('tr.unit-row'));
+    Array.from(root(fixture).querySelectorAll<HTMLElement>('tr.unit-row:not(.collapsed)'));
   const mainButton = (fixture: ComponentFixture<ProductionTablePage>, stage = 0, row = 0): HTMLButtonElement =>
     root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row)')[row].querySelectorAll<HTMLButtonElement>('.col-stage button')[stage];
   const unitButton = (fixture: ComponentFixture<ProductionTablePage>, unit: number, stage = 0): HTMLButtonElement =>
@@ -234,6 +234,20 @@ describe('ProductionTablePage: sztuki zamówienia', () => {
       expect(printCss).toMatch(/\.carried[\s\S]*?display:\s*none/);
       expect(printCss).toMatch(/\.fan-type[\s\S]*?display:\s*none/);
       expect(printCss).not.toMatch(/\.shipping-badge[^{]*\{[^}]*display:\s*none/);
+    });
+
+    it('podwiersze sztuk są zawsze w DOM, a bez rozwinięcia mają klasę collapsed, więc wydruk z opcją obejmuje wszystkie zamówienia', async () => {
+      const fixture = await setup([multi()]);
+      const checkbox = root(fixture).querySelector<HTMLInputElement>('.print-option input');
+
+      checkbox?.click();
+      fixture.detectChanges();
+
+      const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tr.unit-row'));
+      expect(rows).toHaveLength(3);
+      expect(rows.every((row) => row.classList.contains('collapsed'))).toBe(true);
+      expect(root(fixture).querySelector('section.page')?.classList.contains('print-units')).toBe(true);
+      expect(unitRows(fixture)).toHaveLength(0);
     });
 
     it('przycisk rozwijania nie jest drukowany, a podwiersze ukrywa reguła druku zależna od klasy strony', async () => {

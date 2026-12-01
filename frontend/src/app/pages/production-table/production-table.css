@@ -2,19 +2,6 @@
   display: none;
 }
 
-button.link {
-  border: none;
-  background: none;
-  color: var(--primary);
-  cursor: pointer;
-  padding: 0 0.3rem;
-  text-decoration: underline;
-}
-
-button.link.danger {
-  color: var(--danger);
-}
-
 .page {
   display: flex;
   flex-direction: column;
@@ -32,6 +19,7 @@ button.link.danger {
 }
 
 .production-table {
+  --model-w: clamp(19rem, calc(100vw - 52rem), 60rem);
   width: max-content;
   min-width: 100%;
   border-collapse: separate;
@@ -85,19 +73,20 @@ button.link.danger {
 }
 
 .production-table .col-actions {
-  width: 100%;
+  width: 11rem;
   text-align: left;
+  white-space: normal;
 }
 
 .col-model {
   left: 2.5rem;
-  min-width: 19rem;
-  max-width: 19rem;
+  min-width: var(--model-w);
+  max-width: var(--model-w);
   text-align: left !important;
 }
 
 .col-company {
-  left: 21.5rem;
+  left: calc(2.5rem + var(--model-w));
   min-width: 6rem;
   max-width: 6rem;
   text-align: left !important;
@@ -109,13 +98,13 @@ button.link.danger {
 }
 
 .col-qty {
-  left: 27.5rem;
+  left: calc(8.5rem + var(--model-w));
   min-width: 4rem;
   max-width: 4rem;
 }
 
 .col-deadline {
-  left: 31.5rem;
+  left: calc(12.5rem + var(--model-w));
   min-width: 3.75rem;
   max-width: 3.75rem;
   border-right: 2px solid var(--primary) !important;
@@ -218,7 +207,7 @@ button.link.danger {
 
   .production-table tr.unit-row td {
     padding-left: 1pt !important;
-    font-size: inherit;
+    font-size: 6.5pt !important;
   }
 
   .page {
@@ -268,8 +257,8 @@ button.link.danger {
     width: 5mm;
   }
 
-  .production-table th.col-model {
-    width: 70mm;
+  .production-table th.col-stage {
+    width: 9mm;
   }
 
   .production-table th.col-company {

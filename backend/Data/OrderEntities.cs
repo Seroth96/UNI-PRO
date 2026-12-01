@@ -32,6 +32,7 @@ public class Order : ISoftDeletable
     public string? MotorNote { get; set; }
     public string? Notes { get; set; }
     public required string ProductionMonth { get; set; }
+    public string NumberedMonth { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
     public DateTime? ReadyToShipAt { get; set; }
     public DateTime? PaidAt { get; set; }

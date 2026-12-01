@@ -177,7 +177,7 @@
 
   .cnc-table tr.unit-row td {
     padding-left: 1pt !important;
-    font-size: inherit;
+    font-size: 6pt !important;
   }
 
   .page {
@@ -227,8 +227,8 @@
     width: 4mm;
   }
 
-  .cnc-table th.col-model {
-    width: 46mm;
+  .cnc-table th.col-part {
+    width: 6.5mm;
   }
 
   .cnc-table th.col-company {

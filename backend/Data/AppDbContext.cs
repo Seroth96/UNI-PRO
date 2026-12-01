@@ -69,7 +69,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(x => x.MotorNote).HasMaxLength(100);
             entity.Property(x => x.Notes).HasMaxLength(2000);
             entity.Property(x => x.ProductionMonth).HasMaxLength(7);
+            entity.Property(x => x.NumberedMonth).HasMaxLength(7);
             entity.HasIndex(x => new { x.ProductionMonth, x.OrderNumber });
+            entity.HasIndex(x => new { x.NumberedMonth, x.OrderNumber });
             entity.HasOne(x => x.FanType).WithMany().HasForeignKey(x => x.FanTypeId).OnDelete(DeleteBehavior.Restrict);
         });
 

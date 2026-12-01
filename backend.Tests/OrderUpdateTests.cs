@@ -9,7 +9,7 @@ namespace Backend.Tests;
 
 public class OrderUpdateTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
-    private readonly HttpClient client = factory.CreateClient();
+    private readonly HttpClient client = factory.CreateClientAt(2050, 1, 15);
 
     [Fact]
     public async Task UpdateOrder_ChangesFieldsAndKeepsOrderNumber()
@@ -186,7 +186,7 @@ public class OrderUpdateTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task DeleteOrder_DoesNotReuseTheOrderNumberOfARemovedOrder()
+    public async Task DeleteOrder_FreesTheNumberForTheNextNewOrder()
     {
         var fanTypeId = await client.GetFanTypeId("WP");
         var first = await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2040-10"));
@@ -194,7 +194,7 @@ public class OrderUpdateTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var second = await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2040-10"));
 
-        Assert.True(second.OrderNumber > first.OrderNumber);
+        Assert.Equal(first.OrderNumber, second.OrderNumber);
     }
 
     private static int PartId(OrderDto order, string code) => order.CuttingParts.Single(x => x.Code == code).CuttingPartId;

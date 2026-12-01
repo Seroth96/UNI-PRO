@@ -67,7 +67,7 @@ describe('CncTablePage', () => {
   });
 
   it('pokazuje kolumny bazowe: LP, model, firma, ilość i termin jako dzień i miesiąc', async () => {
-    const fixture = await setup([makeCncOrder('WP', { orderNumber: 99, listNumber: 5, deadline: '2026-12-15', company: 'BECZ', quantity: 3 })]);
+    const fixture = await setup([makeCncOrder('WP', { orderNumber: 5, deadline: '2026-12-15', company: 'BECZ', quantity: 3 })]);
 
     const row = root(fixture).querySelector('tbody tr') as HTMLElement;
 

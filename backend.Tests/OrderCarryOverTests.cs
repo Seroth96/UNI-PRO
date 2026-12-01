@@ -8,7 +8,7 @@ namespace Backend.Tests;
 
 public class OrderCarryOverTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
-    private readonly HttpClient client = factory.CreateClient();
+    private readonly HttpClient client = factory.CreateClientAt(2050, 1, 15);
 
     private async Task<int> CreateOrder(string month)
     {

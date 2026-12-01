@@ -83,7 +83,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 ### RF-3. Moduł: Lista zamówień
 - Tworzenie, edycja, archiwizacja i usuwanie zamówień.
 - Pola zamówienia:
-  - `LP` (numer poglądowy w tabeli: który to z kolei wiersz w danym miesiącu produkcji według terminów; liczony automatycznie przy każdym wczytaniu, więc zamówienie przeniesione z poprzedniego miesiąca dostaje w nowym miesiącu numer wynikający z jego terminu; w formularzu nie jest polem do wpisania)
+  - `LP` (zapisany numer zamówienia w tabeli miesiąca produkcji; nowe zamówienie dostaje numer o jeden większy od największego w bieżącym miesiącu, niezależnie od terminu; numery są przeliczane **wyłącznie przy przeniesieniu na kolejny miesiąc**, kiedy zamówienia z wcześniejszych miesięcy widoczne w nowej tabeli dostają `1..k` według terminów; usunięcie i edycja terminu nie zmieniają numerów; w formularzu nie jest polem do wpisania)
   - `ModelOrService` (np. `WP256/401RD90`, `ExIIc3GT3IIAWPM280/420AUTLG`, `Wyważanie wirnika`)
   - `FanTypeId` (wybór ze słownika: `WP`, `WPM`, `WT`, `USLUGA`)
   - `MaterialId` (wybór ze słownika materiałów: stal czarna, 304, 316; domyślnie stal czarna)
@@ -95,12 +95,13 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
   - `Notes` (opcjonalne uwagi ogólne)
   - `ProductionMonth` (rok + miesiąc, np. `2026-11`, do grupowania miesięcznego)
 - Filtrowanie po miesiącu, firmie, typie wentylatora, wyszukiwarka tekstowa oraz filtr „Ukryj gotowe (`GOT = Done`)”.
-- Sortowanie listy: według terminów (`Deadline`); `LP` to numer kolejny w tak posortowanej liście miesiąca, razem z przeniesionymi zamówieniami.
+- Sortowanie listy: według `LP` (po przeniesieniu na nowy miesiąc zamówienia przeniesione są uporządkowane według terminów, nowe dochodzą na końcu).
+- **Tabela przyszłego miesiąca nie jest dostępna, dopóki ten miesiąc się nie rozpocznie** (granica: północ `Europe/Warsaw`): wybór miesiąca w interfejsie jest ograniczony do bieżącego, a API odrzuca późniejszy miesiąc kodem 400. Przeniesienie numeracji (LP) następuje przy pierwszym dostępie do nowego miesiąca.
 - **Tabele są per miesiąc produkcji i przenoszą nieskończone zamówienia.** Tabela miesiąca M pokazuje zamówienia z miesiąca M oraz zamówienia z wcześniejszych miesięcy, które nie zostały jeszcze **wysłane**. Zamówienie wysłane w miesiącu M zostaje w tabeli miesiąca M, a w następnym miesiącu przestaje się pojawiać. Samo `GOT = Done` nie kończy przenoszenia.
   - Aplikacja pamięta momenty kroków wysyłki (UTC): „Do wysyłki”, „Zapłacone”, „Wysłane”. Granicą miesiąca jest północ w strefie czasowej `Europe/Warsaw`. Zamówienia z `GOT = Done` sprzed wprowadzenia wysyłki traktowane są jako wysłane w dniu ukończenia `GOT`.
   - Aplikacja pamięta też datę kliknięcia „gotowe” etapu: `CompletedAt` jest ustawiane przy przejściu etapu w `Done`, czyszczone przy wyjściu ze `Done`, a ponowne oznaczenie ustawia nową datę.
 - **Wysyłka zamówienia.** Zamówienie z `GOT = Done` jest podświetlone, a przyciski `Edytuj` i `Usuń` zastępuje kolejny krok: „Do wysyłki”, potem „Zapłacone”, potem „Wysłane” (zawsze w tej kolejności, z możliwością cofnięcia o jeden krok). Stan wysyłki jest widoczny na całym rekordzie, a zamówienie w trakcie wysyłki jest zablokowane przed zmianami statusów i edycją do czasu cofnięcia.
-- **Przywracanie usuniętych zamówień.** Usuwanie jest miękkie (dane zostają w bazie), więc przypadkowo usunięte zamówienie można przywrócić: widok „Usunięte” z przyciskiem „Przywróć” oraz „Cofnij usunięcie” zaraz po usunięciu. Przywrócone zamówienie zachowuje `LP`, statusy, sztuki i stan wysyłki.
+- **Przywracanie usuniętych zamówień.** Usuwanie jest miękkie (dane zostają w bazie), więc przypadkowo usunięte zamówienie można przywrócić: widok „Usunięte” z przyciskiem „Przywróć” oraz „Cofnij usunięcie” zaraz po usunięciu. Przywrócone zamówienie zachowuje statusy, sztuki i stan wysyłki oraz `LP`, o ile numer jest wolny; w przeciwnym razie dostaje kolejny numer (`max + 1`).
 - **Usuwanie zamówień.** Przycisk `Usuń` (z potwierdzeniem) nie jest dostępny, gdy cokolwiek w zamówieniu jest już gotowe (zielony status w etapach, częściach CNC lub sztukach), gdy zamówienie jest w trakcie wysyłki albo zostało przeniesione z poprzedniego miesiąca; backend odrzuca takie usunięcie (409).
   - Przeniesione zamówienia są oznaczone w tabeli znaczkiem `↪ <miesiąc>` (w podpowiedzi miesiąc produkcji); na wydruku znaczka nie ma.
 
