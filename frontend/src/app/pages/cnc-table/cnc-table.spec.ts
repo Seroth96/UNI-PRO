@@ -52,7 +52,7 @@ describe('CncTablePage', () => {
     Array.from(root(fixture).querySelectorAll('th.col-part')).map((header) => header.textContent?.trim() ?? '');
 
   const rowButtons = (fixture: ComponentFixture<CncTablePage>, rowIndex: number): HTMLButtonElement[] =>
-    Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr')[rowIndex].querySelectorAll<HTMLButtonElement>('app-status-cell button'));
+    Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.print-filler)')[rowIndex].querySelectorAll<HTMLButtonElement>('app-status-cell button'));
 
   const statuses = (fixture: ComponentFixture<CncTablePage>, rowIndex: number): (string | undefined)[] =>
     rowButtons(fixture, rowIndex).map((button) => button.dataset['status']);
@@ -70,7 +70,7 @@ describe('CncTablePage', () => {
   it('pokazuje kolumny bazowe: LP, model, firma, ilość i termin jako dzień i miesiąc', async () => {
     const fixture = await setup([makeCncOrder('WP', { orderNumber: 5, deadline: '2026-12-15', company: 'BECZ', quantity: 3 })]);
 
-    const row = root(fixture).querySelector('tbody tr') as HTMLElement;
+    const row = root(fixture).querySelector('tbody tr:not(.print-filler)') as HTMLElement;
 
     expect(row.querySelector('.col-lp')?.textContent?.trim()).toBe('5');
     expect(row.querySelector('.col-model')?.textContent).toContain('WP256/401RD90');
@@ -114,7 +114,7 @@ describe('CncTablePage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr'));
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.print-filler)'));
     expect(rows[0].querySelector<HTMLElement>('.carried')?.title).toBe('Przeniesione z miesiąca 2000-01');
   });
 
@@ -160,8 +160,8 @@ describe('CncTablePage', () => {
 
     expect(allHeaders(fixture)).toEqual(['Ł', 'TW', 'S', 'TW2', 'TN', 'BN', 'PNK', 'Kszt']);
     expect(Array.from(root(fixture).querySelectorAll('th.col-part.filtered-out')).map((header) => header.textContent?.trim())).toEqual(['TW2', 'PNK']);
-    expect(root(fixture).querySelectorAll('tbody tr')).toHaveLength(3);
-    expect(root(fixture).querySelectorAll('tbody tr:not(.filtered-out)')).toHaveLength(1);
+    expect(root(fixture).querySelectorAll('tbody tr:not(.print-filler)')).toHaveLength(3);
+    expect(root(fixture).querySelectorAll('tbody tr:not(.filtered-out):not(.print-filler)')).toHaveLength(1);
     expect(root(fixture).querySelectorAll('tbody tr.filtered-out')).toHaveLength(2);
   });
 
@@ -258,7 +258,7 @@ describe('CncTablePage', () => {
       makeCncOrder('WP', { id: 3, materialId: 3, materialCode: '316', materialName: 'Stal kwasoodporna 316' }),
     ]);
 
-    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr'));
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.print-filler)'));
 
     expect(rows.map((row) => row.classList.contains('urgent'))).toEqual([true, false, false]);
     expect(rows.map((row) => row.classList.contains('overdue'))).toEqual([false, true, false]);
@@ -292,6 +292,17 @@ describe('CncTablePage', () => {
     expect(root(fixture).querySelector('.archive-banner')?.textContent).toContain('tylko do odczytu');
     expect(rowButtons(fixture, 0).every((button) => button.disabled)).toBe(true);
     expect(allHeaders(fixture)).toHaveLength(8);
+  });
+
+  it('dopełnia wydruk pustymi wierszami do 30 z kolumnami wszystkich części', async () => {
+    const fixture = await setup();
+    await chooseFanType(fixture, 'WP');
+
+    const fillers = Array.from(root(fixture).querySelectorAll('tbody tr.print-filler'));
+    const headerCells = root(fixture).querySelectorAll('thead th').length;
+
+    expect(fillers).toHaveLength(27);
+    expect(fillers.every((row) => row.querySelectorAll('td').length === headerCells)).toBe(true);
   });
 
   it('ustawia tytuł wydruku dla tabeli detali CNC', async () => {

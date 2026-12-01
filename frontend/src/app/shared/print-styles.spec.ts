@@ -3,6 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { App } from '../app';
+import { CncTablePage } from '../pages/cnc-table/cnc-table';
+import { ProductionTablePage } from '../pages/production-table/production-table';
+import { printPageRule } from './print-page';
 
 const allCss = (): string => Array.from(document.querySelectorAll('style')).map((style) => style.textContent ?? '').join('\n');
 
@@ -51,6 +54,33 @@ describe('style wydruku i nawigacji', () => {
 
     expect(rule).toMatch(/font-size:\s*8\.5pt/);
     expect(rule).toMatch(/font-weight:\s*700/);
+  });
+
+  it('buduje regułę @page dla orientacji pionowej z zerowym marginesem', () => {
+    const rule = printPageRule('portrait');
+
+    expect(rule).toContain('size: A4 portrait');
+    expect(rule).toContain('margin: 0');
+    expect(rule).toContain('@bottom-right { content: none; }');
+  });
+
+  it('drukuje Produkcję w pionie tylko wtedy, gdy strona jest otwarta, a Detale CNC zostają poziomo', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProductionTablePage, CncTablePage],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    const portrait = (): boolean => allCss().includes('size: A4 portrait');
+
+    const cnc = TestBed.createComponent(CncTablePage);
+    expect(portrait()).toBe(false);
+    expect(allCss()).toMatch(/size:\s*A4 landscape/);
+    cnc.destroy();
+
+    const production = TestBed.createComponent(ProductionTablePage);
+    expect(portrait()).toBe(true);
+    production.destroy();
+    expect(portrait()).toBe(false);
+    TestBed.inject(HttpTestingController).match(() => true);
   });
 
   it('pogrubia zakładki górnego paska: 600 dla zwykłych i 700 dla aktywnej', async () => {

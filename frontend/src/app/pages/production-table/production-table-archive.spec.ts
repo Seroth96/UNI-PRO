@@ -140,10 +140,29 @@ describe('ProductionTablePage: miesiące archiwalne i pełny wydruk', () => {
     typeSelect.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    const rows = Array.from(root(fixture).querySelectorAll('tbody tr'));
+    const rows = Array.from(root(fixture).querySelectorAll('tbody tr:not(.print-filler)'));
     expect(rows).toHaveLength(3);
     expect(rows.map((row) => row.classList.contains('filtered-out'))).toEqual([false, true, false]);
     http.expectNone(isOrdersList);
+  });
+
+  it('dopełnia wydruk pustymi wierszami do 30, a na ekranie ich nie pokazuje', async () => {
+    const fixture = await setup([fresh({ id: 1 }), fresh({ id: 2 }), fresh({ id: 3 })]);
+
+    const fillers = Array.from(root(fixture).querySelectorAll('tbody tr.print-filler'));
+    const headerCells = root(fixture).querySelectorAll('thead th').length;
+
+    expect(root(fixture).querySelectorAll('tbody tr:not(.print-filler)')).toHaveLength(3);
+    expect(fillers).toHaveLength(27);
+    expect(fillers.every((row) => row.querySelectorAll('td').length === headerCells && row.textContent?.trim() === '')).toBe(true);
+    expect(getComputedStyle(fillers[0]).display).toBe('none');
+  });
+
+  it('nie dodaje pustych wierszy, gdy zamówień jest co najmniej 30', async () => {
+    const orders = Array.from({ length: 31 }, (_, index) => fresh({ id: index + 1, orderNumber: index + 1 }));
+    const fixture = await setup(orders);
+
+    expect(root(fixture).querySelectorAll('tr.print-filler')).toHaveLength(0);
   });
 
   it('daje kolumnie Sil specjalną klasę, żeby była szersza niż pozostałe etapy', async () => {

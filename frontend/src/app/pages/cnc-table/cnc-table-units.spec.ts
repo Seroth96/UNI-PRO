@@ -30,7 +30,7 @@ describe('CncTablePage: sztuki zamówienia', () => {
 
   const root = (fixture: ComponentFixture<CncTablePage>): HTMLElement => fixture.nativeElement as HTMLElement;
   const mainRows = (fixture: ComponentFixture<CncTablePage>): HTMLElement[] =>
-    Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row)'));
+    Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row):not(.print-filler)'));
   const toggle = (fixture: ComponentFixture<CncTablePage>, row = 0): HTMLButtonElement | null =>
     mainRows(fixture)[row].querySelector<HTMLButtonElement>('.unit-toggle');
   const unitRows = (fixture: ComponentFixture<CncTablePage>): HTMLElement[] =>

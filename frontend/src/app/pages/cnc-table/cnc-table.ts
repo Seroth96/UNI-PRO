@@ -9,6 +9,7 @@ import { ARCHIVE_NOTICE, isCarriedOver, monthLabel, monthShort } from '../../sha
 import { OrderAlert, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
+import { fillerCount } from '../../shared/print-rows';
 import { mergeSavedPart, replaceOrder, setPartStatus, setUnitPartStatus, showProgress } from '../../shared/order-units';
 import { isLocked } from '../../shared/order-shipping';
 import { UnitExpansion } from '../../shared/unit-expansion';
@@ -89,6 +90,7 @@ export class CncTablePage {
     }));
   });
 
+  protected readonly fillerRows = computed(() => fillerCount(this.rows().length));
   protected readonly visibleCount = computed(() => this.rows().filter((row) => row.visible).length);
 
   protected readonly hasMultiUnitOrders = computed(() => this.orders().some((order) => order.units.length > 0));

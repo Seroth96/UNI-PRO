@@ -32,7 +32,7 @@ describe('ProductionTablePage: wysyłka i usuwanie', () => {
 
   const root = (fixture: ComponentFixture<ProductionTablePage>): HTMLElement => fixture.nativeElement as HTMLElement;
   const row = (fixture: ComponentFixture<ProductionTablePage>, index = 0): HTMLElement =>
-    root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row)')[index];
+    root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row):not(.print-filler)')[index];
   const actions = (fixture: ComponentFixture<ProductionTablePage>, index = 0): string[] =>
     Array.from(row(fixture, index).querySelectorAll('.col-actions button')).map((button) => button.textContent?.trim() ?? '');
   const actionButton = (fixture: ComponentFixture<ProductionTablePage>, label: string, index = 0): HTMLButtonElement | undefined =>

@@ -301,6 +301,10 @@ th.removed-column {
   font-weight: 600;
 }
 
+.print-filler {
+  display: none;
+}
+
 tr.unit-row.collapsed,
 tr.filtered-out,
 th.filtered-out,
@@ -456,6 +460,10 @@ td.filtered-out {
   .unit-toggle,
   .carried {
     display: none !important;
+  }
+
+  tr.print-filler {
+    display: table-row;
   }
 
   tr.filtered-out:not(.unit-row) {

@@ -30,11 +30,11 @@ describe('ProductionTablePage: sztuki zamówienia', () => {
 
   const root = (fixture: ComponentFixture<ProductionTablePage>): HTMLElement => fixture.nativeElement as HTMLElement;
   const toggle = (fixture: ComponentFixture<ProductionTablePage>, row = 0): HTMLButtonElement | null =>
-    root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row)')[row].querySelector<HTMLButtonElement>('.unit-toggle');
+    root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row):not(.print-filler)')[row].querySelector<HTMLButtonElement>('.unit-toggle');
   const unitRows = (fixture: ComponentFixture<ProductionTablePage>): HTMLElement[] =>
     Array.from(root(fixture).querySelectorAll<HTMLElement>('tr.unit-row:not(.collapsed)'));
   const mainButton = (fixture: ComponentFixture<ProductionTablePage>, stage = 0, row = 0): HTMLButtonElement =>
-    root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row)')[row].querySelectorAll<HTMLButtonElement>('.col-stage button')[stage];
+    root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row):not(.print-filler)')[row].querySelectorAll<HTMLButtonElement>('.col-stage button')[stage];
   const unitButton = (fixture: ComponentFixture<ProductionTablePage>, unit: number, stage = 0): HTMLButtonElement =>
     unitRows(fixture)[unit].querySelectorAll<HTMLButtonElement>('.col-stage button')[stage];
   const expand = (fixture: ComponentFixture<ProductionTablePage>): void => {
@@ -104,7 +104,7 @@ describe('ProductionTablePage: sztuki zamówienia', () => {
     const fixture = await setup([partial, allDone, makeOrder({ id: 3, orderNumber: 9, quantity: 1 })]);
 
     const counters = (row: number): string[] =>
-      Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row)')[row].querySelectorAll('.unit-progress')).map((element) => element.textContent?.trim() ?? '');
+      Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row):not(.print-filler)')[row].querySelectorAll('.unit-progress')).map((element) => element.textContent?.trim() ?? '');
 
     expect(counters(0)).toEqual(['1/3']);
     expect(counters(1)).toEqual([]);

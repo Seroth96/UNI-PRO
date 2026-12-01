@@ -1,12 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
 import { AttendanceEntryDto, AttendanceEntryRequest, EmployeeAttendanceDto, MonthAttendanceDto } from '../../models/api.models';
 import { AttendanceService } from '../../services/attendance.service';
 import { PRINT_EMPLOYEES_PER_PAGE, STATUS_INFO, absenceCode, cellClass, chunk, daysOfMonth, formatHours, shiftMonth } from '../../shared/attendance';
 import { ARCHIVE_NOTICE, currentMonth, isArchivedMonth, monthLabel } from '../../shared/date-utils';
 import { MonthSelect } from '../../shared/month-select';
 import { problemMessage } from '../../shared/problem';
+import { usePrintOrientation } from '../../shared/print-page';
 import { AttendanceEmployees } from './attendance-employees';
 import { AttendancePopover } from './attendance-popover';
 
@@ -63,11 +64,7 @@ export class AttendancePage {
   });
 
   constructor() {
-    const document = inject(DOCUMENT);
-    const pageRule = document.createElement('style');
-    pageRule.textContent = '@page { size: A4 portrait; margin: 0; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }';
-    document.head.appendChild(pageRule);
-    inject(DestroyRef).onDestroy(() => pageRule.remove());
+    usePrintOrientation('portrait');
     this.load();
   }
 
