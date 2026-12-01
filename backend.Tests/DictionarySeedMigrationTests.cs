@@ -160,6 +160,32 @@ public class DictionarySeedMigrationTests
         Assert.Equal(2, await db.OrderUnitStages.CountAsync());
     }
 
+    [Fact]
+    public async Task Migrate_TreatsExistingOrdersWithFinishedFinalStageAsShipped()
+    {
+        await using var connection = await OpenConnection();
+        await using var db = CreateContext(connection);
+        await db.GetService<IMigrator>().MigrateAsync("20261201064558_RemoveOrderArchive");
+        var gotId = await db.ProductionStages.Where(x => x.Code == "GOT").Select(x => x.Id).SingleAsync();
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO Orders (Id, OrderNumber, ModelOrService, FanTypeId, MaterialId, Company, Quantity, Deadline, IsUrgent, ProductionMonth, CreatedAt) VALUES " +
+            "(1, 1, 'Gotowe z datą', 1, 1, 'BECZ', 1, '2026-12-15', 0, '2026-11', '2026-11-01T10:00:00+00:00'), " +
+            "(2, 2, 'Gotowe bez daty', 1, 1, 'BECZ', 1, '2026-12-15', 0, '2026-11', '2026-11-01T10:00:00+00:00'), " +
+            "(3, 3, 'W trakcie', 1, 1, 'BECZ', 1, '2026-12-15', 0, '2026-11', '2026-11-01T10:00:00+00:00')");
+        await db.Database.ExecuteSqlAsync(
+            $"INSERT INTO OrderStages (OrderId, ProductionStageId, Status, CompletedAt) VALUES (1, {gotId}, 'Done', '2026-11-20 10:00:00'), (2, {gotId}, 'Done', NULL), (3, {gotId}, 'InProgress', NULL)");
+
+        await db.Database.MigrateAsync();
+
+        var orders = await db.Orders.OrderBy(x => x.Id).ToListAsync();
+        Assert.Equal(new DateTime(2026, 11, 20, 10, 0, 0, DateTimeKind.Utc), orders[0].ShippedAt);
+        Assert.Equal(orders[0].ShippedAt, orders[0].PaidAt);
+        Assert.Equal(orders[0].ShippedAt, orders[0].ReadyToShipAt);
+        Assert.NotNull(orders[1].ShippedAt);
+        Assert.Null(orders[2].ShippedAt);
+        Assert.Null(orders[2].ReadyToShipAt);
+    }
+
     private static async Task<SqliteConnection> OpenConnection()
     {
         var connection = new SqliteConnection("Data Source=:memory:");

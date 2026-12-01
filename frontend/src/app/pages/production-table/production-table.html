@@ -39,6 +39,8 @@
           <tr
             [class.urgent]="row.alert === 'urgent'"
             [class.overdue]="row.alert === 'overdue'"
+            [class.ready]="isFinalStageDone(row.order)"
+            [class.shipped]="row.order.shippingStatus === 'Shipped'"
             [attr.title]="row.alert === 'urgent' ? 'Pilne zamówienie' : row.alert === 'overdue' ? 'Termin minął' : null"
           >
             <td class="col-lp">{{ row.order.orderNumber }}</td>
@@ -57,6 +59,9 @@
                 }
               }
               {{ row.order.modelOrService }}
+              @if (row.order.shippingStatus !== 'None') {
+                <span class="shipping-badge" [attr.data-shipping]="row.order.shippingStatus">{{ shippingLabels[row.order.shippingStatus] }}</span>
+              }
             </td>
             <td class="col-company">{{ row.order.company }}</td>
             <td class="col-qty">
@@ -81,6 +86,7 @@
                   <app-status-cell
                     [status]="cell.status"
                     [label]="'Zamówienie ' + row.order.orderNumber + ', etap ' + cell.stage.code"
+                    [disabled]="isLocked(row.order)"
                     (changed)="onStatusChange(row.order, cell.stage, $event)"
                   />
                   @if (progressVisible(row.order, cell.doneCount)) {
@@ -93,8 +99,18 @@
               </td>
             }
             <td class="col-actions">
-              <button type="button" class="link" (click)="openEdit(row.order)">Edytuj</button>
-              <button type="button" class="link danger" (click)="askDelete(row.order)">Usuń</button>
+              @if (canEdit(row.order)) {
+                <button type="button" class="link" (click)="openEdit(row.order)">Edytuj</button>
+                @if (canShowDelete(row.order, row.carriedFrom !== null)) {
+                  <button type="button" class="link danger" (click)="askDelete(row.order)">Usuń</button>
+                }
+              }
+              @if (nextStep(row.order); as step) {
+                <button type="button" class="primary step" (click)="moveShipping(row.order, step.next)">{{ step.label }}</button>
+              }
+              @if (previousStatus(row.order); as previous) {
+                <button type="button" class="link" title="Cofnij ostatni krok wysyłki" (click)="moveShipping(row.order, previous)">Cofnij</button>
+              }
             </td>
           </tr>
           @if (unitView.isExpanded(row.order.id)) {
@@ -112,6 +128,7 @@
                         [status]="status"
                         [label]="'Zamówienie ' + row.order.orderNumber + ', sztuka ' + unit.unitNumber + ', etap ' + cell.stage.code"
                         [tooltip]="'Sztuka ' + unit.unitNumber + ', ' + cell.stage.name"
+                        [disabled]="isLocked(row.order)"
                         (changed)="onUnitStatusChange(row.order, unit.unitNumber, cell.stage, $event)"
                       />
                     }

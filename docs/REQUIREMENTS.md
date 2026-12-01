@@ -96,9 +96,11 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
   - `ProductionMonth` (rok + miesiąc, np. `2026-11`, do grupowania miesięcznego)
 - Filtrowanie po miesiącu, firmie, typie wentylatora, wyszukiwarka tekstowa oraz filtr „Ukryj gotowe (`GOT = Done`)”.
 - Sortowanie listy: po miesiącu produkcji i `LP` (przeniesione zamówienia z wcześniejszych miesięcy są na górze). Planowane w kolejnym etapie (jeszcze nie zrealizowane): sortowanie według terminów.
-- **Tabele są per miesiąc produkcji i przenoszą nieskończone zamówienia.** Tabela miesiąca M pokazuje zamówienia z miesiąca M oraz zamówienia z wcześniejszych miesięcy, których etap `GOT` nie jest `Done`. Zamówienie oznaczone jako gotowe (`GOT = Done`) zostaje w tabeli miesiąca, w którym je oznaczono jako gotowe, a w następnym miesiącu przestaje się pojawiać.
-  - W związku z tym aplikacja pamięta datę kliknięcia „gotowe”: `CompletedAt` etapu (UTC) jest ustawiane przy przejściu etapu w `Done`, czyszczone przy wyjściu ze `Done`, a ponowne oznaczenie ustawia nową datę. Granicą miesiąca jest północ w strefie czasowej `Europe/Warsaw`.
-  - Zamówienia gotowe bez zapisanej daty (sprzed wprowadzenia tej funkcji) nie są przenoszone.
+- **Tabele są per miesiąc produkcji i przenoszą nieskończone zamówienia.** Tabela miesiąca M pokazuje zamówienia z miesiąca M oraz zamówienia z wcześniejszych miesięcy, które nie zostały jeszcze **wysłane**. Zamówienie wysłane w miesiącu M zostaje w tabeli miesiąca M, a w następnym miesiącu przestaje się pojawiać. Samo `GOT = Done` nie kończy przenoszenia.
+  - Aplikacja pamięta momenty kroków wysyłki (UTC): „Do wysyłki”, „Zapłacone”, „Wysłane”. Granicą miesiąca jest północ w strefie czasowej `Europe/Warsaw`. Zamówienia z `GOT = Done` sprzed wprowadzenia wysyłki traktowane są jako wysłane w dniu ukończenia `GOT`.
+  - Aplikacja pamięta też datę kliknięcia „gotowe” etapu: `CompletedAt` jest ustawiane przy przejściu etapu w `Done`, czyszczone przy wyjściu ze `Done`, a ponowne oznaczenie ustawia nową datę.
+- **Wysyłka zamówienia.** Zamówienie z `GOT = Done` jest podświetlone, a przyciski `Edytuj` i `Usuń` zastępuje kolejny krok: „Do wysyłki”, potem „Zapłacone”, potem „Wysłane” (zawsze w tej kolejności, z możliwością cofnięcia o jeden krok). Stan wysyłki jest widoczny na całym rekordzie, a zamówienie w trakcie wysyłki jest zablokowane przed zmianami statusów i edycją do czasu cofnięcia.
+- **Usuwanie zamówień.** Przycisk `Usuń` (z potwierdzeniem) nie jest dostępny, gdy cokolwiek w zamówieniu jest już gotowe (zielony status w etapach, częściach CNC lub sztukach), gdy zamówienie jest w trakcie wysyłki albo zostało przeniesione z poprzedniego miesiąca; backend odrzuca takie usunięcie (409).
   - Przeniesione zamówienia są oznaczone w tabeli znaczkiem `↪ <miesiąc>` (w podpowiedzi miesiąc produkcji) i zachowują `LP` ze swojego miesiąca.
 
 ### RF-4. Moduł: Zbiorcza tabela produkcji (etapy główne)

@@ -10,6 +10,7 @@ import { OrderAlert, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
 import { mergeSavedPart, replaceOrder, setPartStatus, setUnitPartStatus, showProgress } from '../../shared/order-units';
+import { isLocked } from '../../shared/order-shipping';
 import { UnitExpansion } from '../../shared/unit-expansion';
 import { StatusCell } from '../../shared/status-cell';
 import { CncLegend } from '../cnc-legend/cnc-legend';
@@ -43,6 +44,7 @@ export class CncTablePage {
   protected readonly filters = new OrderFilterState();
   protected readonly unitView = new UnitExpansion();
   protected readonly progressVisible = showProgress;
+  protected readonly isLocked = isLocked;
   protected readonly dictionary = signal<DictionaryDto | null>(null);
   protected readonly orders = signal<readonly OrderDto[]>([]);
   protected readonly loading = signal(true);

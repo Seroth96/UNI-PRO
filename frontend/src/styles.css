@@ -133,6 +133,39 @@ button.link.danger {
   font-size: 0.8rem;
 }
 
+.production-table tr.ready td {
+  background: var(--status-done-bg) !important;
+}
+
+.production-table tr.shipped td {
+  color: var(--muted) !important;
+}
+
+.shipping-badge {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--status-in-progress-bg);
+  color: #7a5b00;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.shipping-badge[data-shipping='Paid'] {
+  background: #e8ebfa;
+  color: var(--primary);
+}
+
+.shipping-badge[data-shipping='Shipped'] {
+  background: var(--status-done);
+  color: #fff;
+}
+
+button.primary.step {
+  padding: 0.15rem 0.6rem;
+  font-size: 0.8rem;
+}
+
 .unit-toggle {
   margin-right: 0.15rem;
   padding: 0 0.25rem;

@@ -2,6 +2,8 @@ export const PRODUCTION_TASK_STATUSES = ['Todo', 'InProgress', 'Done', 'NotAppli
 
 export type ProductionTaskStatus = (typeof PRODUCTION_TASK_STATUSES)[number];
 
+export type ShippingStatus = 'None' | 'ReadyToShip' | 'Paid' | 'Shipped';
+
 export interface FanTypeDto {
   readonly id: number;
   readonly code: string;
@@ -123,6 +125,11 @@ export interface OrderDto {
   readonly stages: readonly OrderStageDto[];
   readonly cuttingParts: readonly OrderCuttingPartDto[];
   readonly units: readonly OrderUnitDto[];
+  readonly shippingStatus: ShippingStatus;
+  readonly readyToShipAt: string | null;
+  readonly paidAt: string | null;
+  readonly shippedAt: string | null;
+  readonly canDelete: boolean;
 }
 
 export interface OrderRequest {

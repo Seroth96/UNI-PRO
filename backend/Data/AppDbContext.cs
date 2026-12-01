@@ -113,5 +113,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             modelBuilder.Entity(entityType.ClrType).Property(nameof(ISoftDeletable.RemovedAt)).HasConversion(removedAtConverter);
         }
+
+        modelBuilder.Entity<Order>(entity =>
+        {
+            entity.Property(x => x.ReadyToShipAt).HasConversion(removedAtConverter);
+            entity.Property(x => x.PaidAt).HasConversion(removedAtConverter);
+            entity.Property(x => x.ShippedAt).HasConversion(removedAtConverter);
+        });
     }
 }

@@ -26,6 +26,19 @@ public class OrderCarryOverTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await db.SaveChangesAsync();
     }
 
+    private async Task SetShipping(int orderId, DateTime? readyAt = null, DateTime? paidAt = null, DateTime? shippedAt = null)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var order = await db.Orders.SingleAsync(x => x.Id == orderId);
+        order.ReadyToShipAt = readyAt;
+        order.PaidAt = paidAt;
+        order.ShippedAt = shippedAt;
+        await db.SaveChangesAsync();
+    }
+
+    private Task SetShipped(int orderId, DateTime shippedAt) => SetShipping(orderId, shippedAt, shippedAt, shippedAt);
+
     private async Task<List<int>> Ids(string query) => (await client.GetOrders(query)).Select(x => x.Id).ToList();
 
     private static DateTime Utc(int year, int month, int day) => new(year, month, day, 12, 0, 0, DateTimeKind.Utc);
@@ -51,40 +64,45 @@ public class OrderCarryOverTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task CarryOver_HidesOrdersMarkedReadyBeforeTheMonthStarted()
+    public async Task CarryOver_HidesOrdersShippedBeforeTheMonthStarted()
     {
         var order = await CreateOrder("2031-05");
-        await SetGot(order, ProductionTaskStatus.Done, Utc(2031, 5, 20));
+        await SetShipped(order, Utc(2031, 5, 20));
 
         Assert.Contains(order, await Ids("?month=2031-05&includeCarryOver=true"));
         Assert.DoesNotContain(order, await Ids("?month=2031-06&includeCarryOver=true"));
     }
 
     [Fact]
-    public async Task CarryOver_KeepsOrdersMarkedReadyDuringTheMonthAndHidesThemInTheNextOne()
+    public async Task CarryOver_KeepsOrdersShippedDuringTheMonthAndHidesThemInTheNextOne()
     {
         var order = await CreateOrder("2031-07");
-        await SetGot(order, ProductionTaskStatus.Done, Utc(2031, 8, 10));
+        await SetShipped(order, Utc(2031, 8, 10));
 
         Assert.Contains(order, await Ids("?month=2031-08&includeCarryOver=true"));
         Assert.DoesNotContain(order, await Ids("?month=2031-09&includeCarryOver=true"));
     }
 
     [Fact]
-    public async Task CarryOver_TreatsReadyOrdersWithoutRecordedDateAsFinishedEarlier()
+    public async Task CarryOver_KeepsOrdersThatAreReadyOrPaidButNotShipped()
     {
-        var order = await CreateOrder("2031-10");
-        await SetGot(order, ProductionTaskStatus.Done, null);
+        var ready = await CreateOrder("2031-10");
+        var paid = await CreateOrder("2031-10");
+        await SetShipping(ready, readyAt: Utc(2031, 10, 5));
+        await SetShipping(paid, readyAt: Utc(2031, 10, 5), paidAt: Utc(2031, 10, 6));
 
-        Assert.DoesNotContain(order, await Ids("?month=2031-11&includeCarryOver=true"));
-        Assert.Contains(order, await Ids("?month=2031-10&includeCarryOver=true"));
+        var ids = await Ids("?month=2031-12&includeCarryOver=true");
+
+        Assert.Contains(ready, ids);
+        Assert.Contains(paid, ids);
     }
 
     [Theory]
     [InlineData(ProductionTaskStatus.Todo)]
     [InlineData(ProductionTaskStatus.InProgress)]
+    [InlineData(ProductionTaskStatus.Done)]
     [InlineData(ProductionTaskStatus.NotApplicable)]
-    public async Task CarryOver_KeepsOrdersWhoseGotIsNotDone(ProductionTaskStatus gotStatus)
+    public async Task CarryOver_KeepsNotShippedOrdersWhateverTheirGotStatus(ProductionTaskStatus gotStatus)
     {
         var order = await CreateOrder("2032-01");
         await SetGot(order, gotStatus, null);

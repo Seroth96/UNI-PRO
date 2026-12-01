@@ -112,6 +112,11 @@ export function makeOrder(overrides: Partial<OrderDto> = {}): OrderDto {
     })),
     cuttingParts: [],
     units: [],
+    shippingStatus: 'None',
+    readyToShipAt: null,
+    paidAt: null,
+    shippedAt: null,
+    canDelete: true,
     ...overrides,
   };
 }

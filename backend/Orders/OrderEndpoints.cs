@@ -14,6 +14,7 @@ public static class OrderEndpoints
         group.MapPost("/", CreateOrder);
         group.MapPut("/{id:int}", UpdateOrder);
         group.MapDelete("/{id:int}", DeleteOrder);
+        group.MapPatch("/{id:int}/shipping", UpdateShipping);
         group.MapPatch("/{id:int}/stages/{stageId:int}", UpdateStageStatus);
         group.MapPatch("/{id:int}/cutting-parts/{cuttingPartId:int}", UpdateCuttingPartStatus);
         group.MapPatch("/{id:int}/units/{unitNumber:int}/stages/{stageId:int}", UpdateUnitStageStatus);
@@ -42,9 +43,7 @@ public static class OrderEndpoints
             var monthStart = MonthBoundary.StartOfMonthUtc(month);
             query = query.Where(x =>
                 x.ProductionMonth == month ||
-                (string.Compare(x.ProductionMonth, month) < 0 &&
-                 !x.Stages.Any(s => s.ProductionStage.Code == "GOT" && s.Status == ProductionTaskStatus.Done &&
-                                    (s.CompletedAt == null || s.CompletedAt < monthStart))));
+                (string.Compare(x.ProductionMonth, month) < 0 && (x.ShippedAt == null || x.ShippedAt >= monthStart)));
         }
         else if (month is not null)
         {
@@ -141,6 +140,11 @@ public static class OrderEndpoints
             return Results.NotFound();
         }
 
+        if (OrderShipping.IsLocked(order))
+        {
+            return Conflict(OrderShipping.LockedMessage);
+        }
+
         var errors = await OrderValidator.ValidateAsync(db, request, ct, order);
         if (errors.Count > 0)
         {
@@ -188,16 +192,50 @@ public static class OrderEndpoints
 
     private static async Task<IResult> DeleteOrder(int id, AppDbContext db, CancellationToken ct)
     {
-        var order = await db.Orders.Active().FirstOrDefaultAsync(x => x.Id == id, ct);
+        var order = await LoadForUpdate(db, id, ct);
         if (order is null)
         {
             return Results.NotFound();
+        }
+
+        if (OrderShipping.DeleteBlockReason(order) is { } reason)
+        {
+            return Conflict(reason);
         }
 
         order.RemovedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
     }
+
+    private static async Task<IResult> UpdateShipping(int id, ShippingRequest request, AppDbContext db, CancellationToken ct)
+    {
+        if (request.Status is null || !Enum.IsDefined(request.Status.Value))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["status"] = ["Status wysyłki musi mieć jedną z wartości: None, ReadyToShip, Paid, Shipped."],
+            });
+        }
+
+        var order = await LoadForUpdate(db, id, ct);
+        if (order is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (OrderShipping.Transition(order, request.Status.Value) is { } error)
+        {
+            return Conflict(error);
+        }
+
+        await db.SaveChangesAsync(ct);
+        var updated = await OrdersWithDetails(db).AsNoTracking().SingleAsync(x => x.Id == id, ct);
+        return Results.Ok(ToDto(updated));
+    }
+
+    private static IResult Conflict(string message) =>
+        Results.Problem(detail: message, statusCode: StatusCodes.Status409Conflict, title: "Konflikt");
 
     private static async Task<IResult> UpdateStageStatus(int id, int stageId, StatusRequest request, AppDbContext db, CancellationToken ct)
     {
@@ -213,6 +251,11 @@ public static class OrderEndpoints
             return Results.NotFound();
         }
 
+        if (OrderShipping.IsLocked(order))
+        {
+            return Conflict(OrderShipping.LockedMessage);
+        }
+
         OrderUnits.SetMainStage(order, stage, request.Status!.Value);
         await db.SaveChangesAsync(ct);
         return Results.Ok(ToStageDto(order, stage));
@@ -226,6 +269,11 @@ public static class OrderEndpoints
         }
 
         var order = await LoadForUpdate(db, id, ct);
+        if (order is not null && OrderShipping.IsLocked(order))
+        {
+            return Conflict(OrderShipping.LockedMessage);
+        }
+
         if (order is null || !OrderUnits.TrySetUnitStage(order, unitNumber, stageId, request.Status!.Value, out var main) || main is null)
         {
             return Results.NotFound();
@@ -243,6 +291,11 @@ public static class OrderEndpoints
         }
 
         var order = await LoadForUpdate(db, id, ct);
+        if (order is not null && OrderShipping.IsLocked(order))
+        {
+            return Conflict(OrderShipping.LockedMessage);
+        }
+
         if (order is null || !OrderUnits.TrySetUnitPart(order, unitNumber, cuttingPartId, request.Status!.Value, out var main) || main is null)
         {
             return Results.NotFound();
@@ -264,6 +317,11 @@ public static class OrderEndpoints
         if (order is null || part is null)
         {
             return Results.NotFound();
+        }
+
+        if (OrderShipping.IsLocked(order))
+        {
+            return Conflict(OrderShipping.LockedMessage);
         }
 
         OrderUnits.SetMainPart(order, part, request.Status!.Value);
@@ -336,7 +394,12 @@ public static class OrderEndpoints
         order.CreatedAt,
         [.. order.Stages.OrderBy(x => x.ProductionStage.DisplayOrder).Select(x => ToStageDto(order, x))],
         [.. VisibleParts(order).Select(x => ToPartDto(order, x))],
-        ToUnitDtos(order));
+        ToUnitDtos(order),
+        OrderShipping.StatusOf(order),
+        order.ReadyToShipAt,
+        order.PaidAt,
+        order.ShippedAt,
+        OrderShipping.DeleteBlockReason(order) is null);
 
     private static IEnumerable<OrderCuttingPart> VisibleParts(Order order) =>
         order.CuttingParts

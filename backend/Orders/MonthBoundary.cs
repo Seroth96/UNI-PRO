@@ -5,6 +5,8 @@ public static class MonthBoundary
     private static readonly TimeZoneInfo Zone =
         TimeZoneInfo.TryFindSystemTimeZoneById("Europe/Warsaw", out var zone) ? zone : TimeZoneInfo.Utc;
 
+    public static string CurrentMonth() => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Zone).ToString("yyyy-MM");
+
     public static DateTime StartOfMonthUtc(string month)
     {
         var year = int.Parse(month[..4]);

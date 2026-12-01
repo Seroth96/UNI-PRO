@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import {
   DictionaryDto,
@@ -6,6 +7,7 @@ import {
   OrderFilters,
   ProductionStageDto,
   ProductionTaskStatus,
+  ShippingStatus,
 } from '../../models/api.models';
 import { DictionariesService } from '../../services/dictionaries.service';
 import { OrdersService } from '../../services/orders.service';
@@ -16,6 +18,16 @@ import { OrderAlert, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
 import { mergeSavedStage, replaceOrder, setStageStatus, setUnitStageStatus, showProgress } from '../../shared/order-units';
+import {
+  SHIPPING_LABELS,
+  canEdit,
+  canShowDelete,
+  isFinalStageDone,
+  isLocked,
+  nextShippingStep,
+  previousShippingStatus,
+} from '../../shared/order-shipping';
+import { problemMessage } from '../../shared/problem';
 import { UnitExpansion } from '../../shared/unit-expansion';
 import { StatusCell } from '../../shared/status-cell';
 import { OrderFormModal } from '../order-form-modal/order-form-modal';
@@ -56,6 +68,13 @@ export class ProductionTablePage {
   protected readonly filters = new OrderFilterState();
   protected readonly unitView = new UnitExpansion();
   protected readonly progressVisible = showProgress;
+  protected readonly canEdit = canEdit;
+  protected readonly canShowDelete = canShowDelete;
+  protected readonly nextStep = nextShippingStep;
+  protected readonly previousStatus = previousShippingStatus;
+  protected readonly isLocked = isLocked;
+  protected readonly isFinalStageDone = isFinalStageDone;
+  protected readonly shippingLabels = SHIPPING_LABELS;
   private readonly reloadTick = signal(0);
 
   protected readonly dictionary = signal<DictionaryDto | null>(null);
@@ -141,6 +160,14 @@ export class ProductionTablePage {
     });
   }
 
+  protected moveShipping(order: OrderDto, status: ShippingStatus): void {
+    this.error.set(null);
+    this.ordersService.setShipping(order.id, status).subscribe({
+      next: (saved) => this.orders.update((orders) => replaceOrder(orders, saved)),
+      error: (error: HttpErrorResponse) => this.error.set(problemMessage(error, 'Nie udało się zmienić statusu wysyłki.')),
+    });
+  }
+
   protected openCreate(): void {
     this.editedOrder.set(null);
     this.editorOpen.set(true);
@@ -186,10 +213,11 @@ export class ProductionTablePage {
         this.orderToDelete.set(null);
         this.reloadTick.update((tick) => tick + 1);
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.deleting.set(false);
         this.orderToDelete.set(null);
-        this.error.set('Nie udało się usunąć zamówienia.');
+        this.error.set(problemMessage(error, 'Nie udało się usunąć zamówienia.'));
+        this.reloadTick.update((tick) => tick + 1);
       },
     });
   }
