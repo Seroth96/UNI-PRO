@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { AttendanceEntryDto, AttendanceEntryRequest, EmployeeAttendanceDto, MonthAttendanceDto } from '../../models/api.models';
 import { AttendanceService } from '../../services/attendance.service';
-import { STATUS_INFO, cellClass, cellText, daysOfMonth, shiftMonth } from '../../shared/attendance';
+import { PRINT_EMPLOYEES_PER_PAGE, STATUS_INFO, cellClass, cellText, chunk, daysOfMonth, shiftMonth } from '../../shared/attendance';
 import { currentMonth, monthLabel } from '../../shared/date-utils';
 import { problemMessage } from '../../shared/problem';
 import { AttendanceEmployees } from './attendance-employees';
@@ -21,11 +22,11 @@ interface PopoverState {
 }
 
 const POPOVER_WIDTH = 270;
-const POPOVER_HEIGHT = 240;
+const POPOVER_HEIGHT = 330;
 
 @Component({
   selector: 'app-attendance',
-  imports: [AttendancePopover, AttendanceEmployees],
+  imports: [AttendancePopover, AttendanceEmployees, NgTemplateOutlet],
   templateUrl: './attendance.html',
   styleUrl: './attendance.css',
 })
@@ -38,6 +39,7 @@ export class AttendancePage {
   protected readonly popover = signal<PopoverState | null>(null);
   protected readonly busy = signal(false);
   protected readonly managing = signal(false);
+  protected readonly blankPrint = signal(false);
 
   protected readonly legend = STATUS_INFO;
   protected readonly cellText = cellText;
@@ -50,6 +52,7 @@ export class AttendancePage {
       entries: new Map(employee.entries.map((entry) => [entry.date, entry])),
     })),
   );
+  protected readonly printSheets = computed(() => chunk(this.rows(), PRINT_EMPLOYEES_PER_PAGE));
   protected readonly popoverEntry = computed(() => {
     const open = this.popover();
     return open ? this.rows().find((row) => row.employee.id === open.employee.id)?.entries.get(open.date) : undefined;
@@ -109,6 +112,10 @@ export class AttendancePage {
 
   protected reload(): void {
     this.load();
+  }
+
+  protected onBlankPrintChange(event: Event): void {
+    this.blankPrint.set((event.target as HTMLInputElement).checked);
   }
 
   protected print(): void {

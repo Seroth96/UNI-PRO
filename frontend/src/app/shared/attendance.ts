@@ -1,6 +1,7 @@
 import { AttendanceEntryDto, AttendanceStatus } from '../models/api.models';
 
 export const DEFAULT_WORK_HOURS = 8;
+export const PRINT_EMPLOYEES_PER_PAGE = 5;
 
 export interface StatusInfo {
   readonly status: AttendanceStatus;
@@ -76,4 +77,27 @@ export function parseHours(value: string): number | null {
   }
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+const TIME_PATTERN = /^([01]?\d|2[0-3]):[0-5]\d$/;
+
+export function isValidTime(value: string): boolean {
+  return TIME_PATTERN.test(value.trim());
+}
+
+function minutesOf(value: string): number {
+  const [hours, minutes] = value.trim().split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+export function isValidTimeRange(start: string, end: string): boolean {
+  return isValidTime(start) && isValidTime(end) && minutesOf(end) > minutesOf(start);
+}
+
+export function computeHours(start: string, end: string): number | null {
+  return isValidTimeRange(start, end) ? Math.round(((minutesOf(end) - minutesOf(start)) / 60) * 100) / 100 : null;
+}
+
+export function chunk<T>(items: readonly T[], size: number): readonly (readonly T[])[] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
 }

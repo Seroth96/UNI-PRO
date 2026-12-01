@@ -12,9 +12,9 @@ const ANNA: EmployeeAttendanceDto = {
   lastName: 'Nowak',
   isActive: true,
   entries: [
-    { date: '2026-12-01', status: 'Present', hours: 8, notes: null },
-    { date: '2026-12-02', status: 'Present', hours: 10, notes: null },
-    { date: '2026-12-03', status: 'Vacation', hours: null, notes: null },
+    { date: '2026-12-01', status: 'Present', hours: 8, notes: null, startTime: '07:00', endTime: '15:00' },
+    { date: '2026-12-02', status: 'Present', hours: 10, notes: null, startTime: null, endTime: null },
+    { date: '2026-12-03', status: 'Vacation', hours: null, notes: null, startTime: null, endTime: null },
   ],
   summary: SUMMARY,
 };
@@ -52,14 +52,65 @@ describe('AttendancePage', () => {
     vi.useRealTimers();
   });
 
-  it('pobiera bieżący miesiąc i rysuje kolumny dni z podsumowaniem', async () => {
+  it('pobiera bieżący miesiąc i rysuje wiersze dni z podsumowaniem pod spodem', async () => {
     const fixture = await setup();
 
-    expect(root(fixture).querySelectorAll('thead .col-day')).toHaveLength(31);
-    expect(root(fixture).querySelectorAll('thead .col-day.weekend')).toHaveLength(8);
-    expect(root(fixture).querySelector('.print-title')?.textContent).toContain('Lista obecności');
-    const sums = Array.from(root(fixture).querySelectorAll('tbody td.sum')).map((cell) => cell.textContent?.trim());
+    expect(root(fixture).querySelectorAll('.table-wrap tbody tr')).toHaveLength(31);
+    expect(root(fixture).querySelectorAll('.table-wrap tbody tr.weekend')).toHaveLength(8);
+    expect(root(fixture).querySelector('.print-title')?.textContent).toContain('Lista obecności – grudzień 2026');
+    const sums = Array.from(root(fixture).querySelectorAll('.table-wrap tfoot .sum b')).map((cell) => cell.textContent?.trim());
     expect(sums).toEqual(['2', '18', '1', '0']);
+  });
+
+  it('dodaje grupę kolumn na każdego pracownika: status, od, do i podpis', async () => {
+    const olek = { ...ANNA, id: 8, firstName: 'Olek', lastName: 'Zet', entries: [] };
+    const fixture = await setup([ANNA, olek]);
+
+    const groups = Array.from(root(fixture).querySelectorAll('.table-wrap thead .emp-head')).map((cell) => cell.textContent?.trim());
+    expect(groups).toEqual(['Nowak Anna', 'Zet Olek']);
+    expect(root(fixture).querySelectorAll('.table-wrap thead .head-cols th')).toHaveLength(8);
+    expect(Array.from(root(fixture).querySelectorAll('.table-wrap thead .head-cols th')).slice(0, 4).map((cell) => cell.textContent?.trim())).toEqual(['Status', 'Od', 'Do', 'Podpis']);
+    expect(root(fixture).querySelectorAll('.table-wrap tbody tr:first-child > *')).toHaveLength(1 + 2 * 4);
+    expect(root(fixture).querySelector('.table-wrap tbody tr:first-child .col-day')?.textContent).toContain('wt');
+  });
+
+  it('pokazuje godziny rozpoczęcia i zakończenia z wpisu, a podpis zostawia pusty', async () => {
+    const fixture = await setup();
+
+    const first = root(fixture).querySelectorAll('.table-wrap tbody tr')[0];
+    expect(Array.from(first.querySelectorAll('td.time')).map((cell) => cell.textContent?.trim())).toEqual(['07:00', '15:00']);
+    expect(first.querySelector('td.sign')?.textContent?.trim()).toBe('');
+  });
+
+  it('dzieli wydruk na arkusze po pięciu pracowników z powtórzoną kolumną dni i tytułem', async () => {
+    const many = Array.from({ length: 7 }, (_, index) => ({ ...ANNA, id: index + 1, lastName: 'Pracownik' + index, entries: [] }));
+    const fixture = await setup(many);
+
+    const sheets = root(fixture).querySelectorAll('.print-sheet');
+    expect(sheets).toHaveLength(2);
+    expect(sheets[0].querySelectorAll('.emp-head')).toHaveLength(5);
+    expect(sheets[1].querySelectorAll('.emp-head')).toHaveLength(2);
+    expect(sheets[1].querySelector('.print-title')?.textContent).toContain('Lista obecności');
+    expect(sheets[1].querySelectorAll('tbody tr')).toHaveLength(31);
+    expect(sheets[0].querySelector('button')).toBeNull();
+  });
+
+  it('wydruk do ręcznego wypełnienia ma puste statusy, godziny i podsumowanie, a zwykły niesie dane', async () => {
+    const fixture = await setup();
+    const sheetCells = (): string[] =>
+      Array.from(root(fixture).querySelectorAll('.print-sheet tbody tr:first-child .cell-text, .print-sheet tbody tr:first-child td.time')).map((cell) => cell.textContent?.trim() ?? '');
+
+    expect(sheetCells()).toEqual(['8', '07:00', '15:00']);
+
+    const checkbox = root(fixture).querySelector<HTMLInputElement>('.print-option input')!;
+    checkbox.click();
+    fixture.detectChanges();
+
+    expect(root(fixture).querySelector('section.page')?.classList.contains('blank-print')).toBe(true);
+    expect(sheetCells()).toEqual(['', '', '']);
+    expect(Array.from(root(fixture).querySelectorAll('.print-sheet tfoot .sum b')).map((cell) => cell.textContent?.trim())).toEqual(['', '', '', '']);
+    expect(root(fixture).querySelectorAll('.print-sheet thead .head-cols th')[3].textContent?.trim()).toBe('Podpis');
+    expect(root(fixture).querySelector('.table-wrap tbody .cell-button')?.textContent?.trim()).toBe('8');
   });
 
   it('pokazuje krótkie oznaczenia statusów', async () => {
@@ -78,8 +129,8 @@ describe('AttendancePage', () => {
 
     const save = http.expectOne('/api/attendance/7/2026-12-04');
     expect(save.request.method).toBe('PUT');
-    expect(save.request.body).toEqual({ status: 'SickLeave', hours: null, notes: null });
-    save.flush({ date: '2026-12-04', status: 'SickLeave', hours: null, notes: null });
+    expect(save.request.body).toEqual({ status: 'SickLeave', hours: null, notes: null, startTime: null, endTime: null });
+    save.flush({ date: '2026-12-04', status: 'SickLeave', hours: null, notes: null, startTime: null, endTime: null });
     http.expectOne(isMonth).flush({ month: '2026-12', employees: [ANNA] });
     fixture.detectChanges();
     expect(root(fixture).querySelector('app-attendance-popover')).toBeNull();
@@ -97,9 +148,80 @@ describe('AttendancePage', () => {
     root(fixture).querySelector<HTMLButtonElement>('app-attendance-popover .choice.st-present')?.click();
 
     const save = http.expectOne('/api/attendance/7/2026-12-04');
-    expect(save.request.body).toEqual({ status: 'Present', hours: 10.5, notes: null });
-    save.flush({ date: '2026-12-04', status: 'Present', hours: 10.5, notes: null });
+    expect(save.request.body).toEqual({ status: 'Present', hours: 10.5, notes: null, startTime: null, endTime: null });
+    save.flush({ date: '2026-12-04', status: 'Present', hours: 10.5, notes: null, startTime: null, endTime: null });
     http.expectOne(isMonth).flush({ month: '2026-12', employees: [ANNA] });
+  });
+
+  it('wylicza godziny z pól Od i Do i wysyła godziny rozpoczęcia i zakończenia', async () => {
+    const fixture = await setup();
+
+    cells(fixture)[3].click();
+    fixture.detectChanges();
+    const type = (label: string, value: string): void => {
+      const input = root(fixture).querySelector<HTMLInputElement>(`app-attendance-popover input[aria-label="${label}"]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    type('Od', '07:00');
+    type('Do', '16:30');
+
+    expect(root(fixture).querySelector<HTMLInputElement>('app-attendance-popover input[aria-label="Godziny"]')?.value).toBe('9.5');
+    root(fixture).querySelector<HTMLButtonElement>('app-attendance-popover .choice.st-present')?.click();
+
+    const save = http.expectOne('/api/attendance/7/2026-12-04');
+    expect(save.request.body).toEqual({ status: 'Present', hours: 9.5, notes: null, startTime: '07:00', endTime: '16:30' });
+    save.flush({ date: '2026-12-04', status: 'Present', hours: 9.5, notes: null, startTime: '07:00', endTime: '16:30' });
+    http.expectOne(isMonth).flush({ month: '2026-12', employees: [ANNA] });
+  });
+
+  it('pozwala ręcznie wpisać nadgodziny mimo podanych godzin pracy', async () => {
+    const fixture = await setup();
+
+    cells(fixture)[3].click();
+    fixture.detectChanges();
+    const set = (label: string, value: string): void => {
+      const input = root(fixture).querySelector<HTMLInputElement>(`app-attendance-popover input[aria-label="${label}"]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    set('Godziny', '11');
+    set('Od', '06:00');
+    set('Do', '15:00');
+    root(fixture).querySelector<HTMLButtonElement>('app-attendance-popover .choice.st-present')?.click();
+
+    const save = http.expectOne('/api/attendance/7/2026-12-04');
+    expect(save.request.body).toEqual({ status: 'Present', hours: 11, notes: null, startTime: '06:00', endTime: '15:00' });
+    save.flush({ date: '2026-12-04', status: 'Present', hours: 11, notes: null, startTime: '06:00', endTime: '15:00' });
+    http.expectOne(isMonth).flush({ month: '2026-12', employees: [ANNA] });
+  });
+
+  it('nie pozwala zapisać końca pracy przed początkiem', async () => {
+    const fixture = await setup();
+
+    cells(fixture)[3].click();
+    fixture.detectChanges();
+    for (const [label, value] of [['Od', '16:00'], ['Do', '08:00']]) {
+      const input = root(fixture).querySelector<HTMLInputElement>(`app-attendance-popover input[aria-label="${label}"]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+    fixture.detectChanges();
+
+    expect(root(fixture).querySelector('app-attendance-popover .field-error')?.textContent).toContain('koniec później niż początek');
+    expect(root(fixture).querySelector<HTMLButtonElement>('app-attendance-popover .choice.st-present')?.disabled).toBe(true);
+  });
+
+  it('wypełnia pola Od i Do z istniejącego wpisu', async () => {
+    const fixture = await setup();
+
+    cells(fixture)[0].click();
+    fixture.detectChanges();
+
+    expect(root(fixture).querySelector<HTMLInputElement>('app-attendance-popover input[aria-label="Od"]')?.value).toBe('07:00');
+    expect(root(fixture).querySelector<HTMLInputElement>('app-attendance-popover input[aria-label="Do"]')?.value).toBe('15:00');
   });
 
   it('czyści wpis dnia', async () => {
@@ -139,7 +261,7 @@ describe('AttendancePage', () => {
     http.expectOne((request) => request.url === '/api/attendance' && request.params.get('month') === '2027-01').flush({ month: '2027-01', employees: [] });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(root(fixture).querySelectorAll('thead .col-day')).toHaveLength(31);
+    expect(root(fixture).querySelectorAll('.table-wrap .emp-head')).toHaveLength(0);
     expect(root(fixture).textContent).toContain('Brak pracowników');
   });
 

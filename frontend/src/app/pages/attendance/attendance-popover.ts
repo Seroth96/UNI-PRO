@@ -1,6 +1,6 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { AttendanceEntryDto, AttendanceEntryRequest, AttendanceStatus } from '../../models/api.models';
-import { DEFAULT_WORK_HOURS, STATUS_INFO, parseHours } from '../../shared/attendance';
+import { DEFAULT_WORK_HOURS, STATUS_INFO, computeHours, isValidTime, isValidTimeRange, parseHours } from '../../shared/attendance';
 
 @Component({
   selector: 'app-attendance-popover',
@@ -13,6 +13,14 @@ import { DEFAULT_WORK_HOURS, STATUS_INFO, parseHours } from '../../shared/attend
         <span>{{ date() }}</span>
       </p>
       <label>
+        Od
+        <input type="time" aria-label="Od" [value]="start()" (input)="onStart($event)" />
+      </label>
+      <label>
+        Do
+        <input type="time" aria-label="Do" [value]="end()" (input)="onEnd($event)" />
+      </label>
+      <label>
         Godziny
         <input type="text" inputmode="decimal" aria-label="Godziny" [value]="hours()" (input)="onHours($event)" (keydown.enter)="choose('Present')" />
       </label>
@@ -23,9 +31,12 @@ import { DEFAULT_WORK_HOURS, STATUS_INFO, parseHours } from '../../shared/attend
       @if (invalidHours()) {
         <span class="field-error">Godziny: liczba od 0 do 24.</span>
       }
+      @if (invalidTimes()) {
+        <span class="field-error">Godziny pracy: format GG:MM, koniec później niż początek.</span>
+      }
       <div class="choices">
         @for (info of statuses; track info.status) {
-          <button type="button" [class]="'choice st-' + info.status.toLowerCase()" [disabled]="busy() || invalidHours()" (click)="choose(info.status)">
+          <button type="button" [class]="'choice st-' + info.status.toLowerCase()" [disabled]="busy() || invalid()" (click)="choose(info.status)">
             {{ info.status === 'Present' ? 'Obecny (' + hoursText() + 'h)' : info.label }}
           </button>
         }
@@ -126,18 +137,50 @@ export class AttendancePopover {
   protected readonly statuses = STATUS_INFO;
   private readonly hoursInput = signal<string | null>(null);
   private readonly notesInput = signal<string | null>(null);
+  private readonly startInput = signal<string | null>(null);
+  private readonly endInput = signal<string | null>(null);
 
-  protected readonly hours = computed(() => this.hoursInput() ?? String(this.entry()?.hours ?? DEFAULT_WORK_HOURS));
+  protected readonly start = computed(() => this.startInput() ?? this.entry()?.startTime ?? '');
+  protected readonly end = computed(() => this.endInput() ?? this.entry()?.endTime ?? '');
+  private readonly timesEdited = computed(() => this.startInput() !== null || this.endInput() !== null);
+  protected readonly invalidTimes = computed(() => {
+    const start = this.start().trim();
+    const end = this.end().trim();
+    if ((start !== '' && !isValidTime(start)) || (end !== '' && !isValidTime(end))) {
+      return true;
+    }
+    return start !== '' && end !== '' && !isValidTimeRange(start, end);
+  });
+  protected readonly hours = computed(() => {
+    const typed = this.hoursInput();
+    if (typed !== null) {
+      return typed;
+    }
+    const computedHours = computeHours(this.start(), this.end());
+    if (computedHours !== null && (this.timesEdited() || this.entry()?.hours == null)) {
+      return String(computedHours);
+    }
+    return String(this.entry()?.hours ?? DEFAULT_WORK_HOURS);
+  });
   protected readonly notes = computed(() => this.notesInput() ?? this.entry()?.notes ?? '');
   protected readonly invalidHours = computed(() => {
     const text = this.hours().trim();
     const parsed = parseHours(text);
     return text !== '' && (parsed === null || parsed < 0 || parsed > 24);
   });
+  protected readonly invalid = computed(() => this.invalidHours() || this.invalidTimes());
   protected readonly hoursText = computed(() => parseHours(this.hours()) ?? DEFAULT_WORK_HOURS);
 
   protected onHours(event: Event): void {
     this.hoursInput.set((event.target as HTMLInputElement).value);
+  }
+
+  protected onStart(event: Event): void {
+    this.startInput.set((event.target as HTMLInputElement).value);
+  }
+
+  protected onEnd(event: Event): void {
+    this.endInput.set((event.target as HTMLInputElement).value);
   }
 
   protected onNotes(event: Event): void {
@@ -145,7 +188,7 @@ export class AttendancePopover {
   }
 
   protected choose(status: AttendanceStatus): void {
-    if (this.busy() || this.invalidHours()) {
+    if (this.busy() || this.invalid()) {
       return;
     }
     const trimmedNotes = this.notes().trim();
@@ -153,6 +196,8 @@ export class AttendancePopover {
       status,
       hours: status === 'Present' ? parseHours(this.hours()) : null,
       notes: trimmedNotes === '' ? null : trimmedNotes,
+      startTime: status === 'Present' && this.start().trim() !== '' ? this.start().trim() : null,
+      endTime: status === 'Present' && this.end().trim() !== '' ? this.end().trim() : null,
     });
   }
 }

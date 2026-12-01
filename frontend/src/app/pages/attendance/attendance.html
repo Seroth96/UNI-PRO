@@ -1,12 +1,14 @@
-<section class="page">
-  <h1 class="print-title">{{ title() }}</h1>
-
+<section class="page" [class.blank-print]="blankPrint()">
   <div class="toolbar">
     <button type="button" class="secondary" aria-label="Poprzedni miesiąc" (click)="shift(-1)">‹</button>
     <input type="month" aria-label="Miesiąc" [value]="month()" (change)="onMonthChange($event)" />
     <button type="button" class="secondary" aria-label="Następny miesiąc" (click)="shift(1)">›</button>
     <span class="month-name">{{ title() }}</span>
     <span class="spacer"></span>
+    <label class="print-option">
+      <input type="checkbox" [checked]="blankPrint()" (change)="onBlankPrintChange($event)" />
+      Drukuj do ręcznego wypełnienia
+    </label>
     <button type="button" class="secondary" (click)="print()">Drukuj</button>
     <button type="button" class="primary" (click)="managing.set(true)">+ Pracownik</button>
   </div>
@@ -16,56 +18,16 @@
   }
 
   <div class="table-wrap">
-    <table class="attendance-table">
-      <thead>
-        <tr>
-          <th class="col-name">Pracownik</th>
-          @for (day of days(); track day.date) {
-            <th class="col-day" [class.weekend]="day.weekend">
-              <span class="day-number">{{ day.day }}</span>
-              <span class="day-name">{{ day.weekday }}</span>
-            </th>
-          }
-          <th class="col-sum">Dni obecne</th>
-          <th class="col-sum">Godziny</th>
-          <th class="col-sum">Urlop</th>
-          <th class="col-sum">L4</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of rows(); track row.employee.id) {
-          <tr [class.inactive]="!row.employee.isActive">
-            <th class="col-name" scope="row">
-              {{ row.employee.lastName }} {{ row.employee.firstName }}
-              @if (!row.employee.isActive) {
-                <span class="inactive-tag">nieaktywny</span>
-              }
-            </th>
-            @for (day of days(); track day.date) {
-              <td class="cell" [class.weekend]="day.weekend">
-                <button
-                  type="button"
-                  [class]="'cell-button ' + cellClass(row.entries.get(day.date))"
-                  [attr.aria-label]="row.employee.lastName + ' ' + day.date"
-                  [title]="row.entries.get(day.date)?.notes ?? ''"
-                  (click)="openCell(row.employee, day.date, $event)"
-                >{{ cellText(row.entries.get(day.date)) }}</button>
-              </td>
-            }
-            <td class="sum">{{ row.employee.summary.presentDays }}</td>
-            <td class="sum">{{ row.employee.summary.totalHours }}</td>
-            <td class="sum">{{ row.employee.summary.vacationDays }}</td>
-            <td class="sum">{{ row.employee.summary.sickLeaveDays }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td class="empty" [attr.colspan]="days().length + 5">
-              Brak pracowników. Dodaj ich przyciskiem „+ Pracownik”.
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
+    <ng-container [ngTemplateOutlet]="grid" [ngTemplateOutletContext]="{ list: rows(), blank: false, interactive: true }" />
+  </div>
+
+  <div class="print-sheets">
+    @for (sheet of printSheets(); track $index) {
+      <div class="print-sheet">
+        <h1 class="print-title">{{ title() }}</h1>
+        <ng-container [ngTemplateOutlet]="grid" [ngTemplateOutletContext]="{ list: sheet, blank: blankPrint(), interactive: false }" />
+      </div>
+    }
   </div>
 
   <ul class="legend" aria-label="Legenda">
@@ -78,6 +40,87 @@
     <li><span class="chip weekend">&nbsp;</span> Weekend</li>
   </ul>
 </section>
+
+<ng-template #grid let-list="list" let-blank="blank" let-interactive="interactive">
+  @if (list.length === 0) {
+    <p class="empty">Brak pracowników. Dodaj ich przyciskiem „+ Pracownik”.</p>
+  } @else {
+  <table class="attendance-table" [style.--employees]="list.length">
+    <colgroup>
+      <col class="col-day" />
+      @for (row of list; track row.employee.id) {
+        <col class="c-status" />
+        <col class="c-time" />
+        <col class="c-time" />
+        <col class="c-sign" />
+      }
+    </colgroup>
+    <thead>
+      <tr class="head-names">
+        <th class="col-day" rowspan="2" scope="col">Dzień</th>
+        @for (row of list; track row.employee.id) {
+          <th class="emp-head" colspan="4" scope="colgroup">
+            {{ row.employee.lastName }} {{ row.employee.firstName }}
+            @if (!row.employee.isActive) {
+              <span class="inactive-tag">nieaktywny</span>
+            }
+          </th>
+        }
+      </tr>
+      <tr class="head-cols">
+        @for (row of list; track row.employee.id) {
+          <th class="c-status">Status</th>
+          <th class="c-time">Od</th>
+          <th class="c-time">Do</th>
+          <th class="c-sign">Podpis</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (day of days(); track day.date) {
+        <tr [class.weekend]="day.weekend">
+          <th class="col-day" scope="row">
+            <span class="day-number">{{ day.day }}</span>
+            <span class="day-name">{{ day.weekday }}</span>
+          </th>
+          @for (row of list; track row.employee.id) {
+            @let entry = blank ? undefined : row.entries.get(day.date);
+            <td class="cell">
+              @if (interactive) {
+                <button
+                  type="button"
+                  [class]="'cell-button ' + cellClass(entry)"
+                  [attr.aria-label]="row.employee.lastName + ' ' + day.date"
+                  [title]="entry?.notes ?? ''"
+                  (click)="openCell(row.employee, day.date, $event)"
+                >{{ cellText(entry) }}</button>
+              } @else {
+                <span [class]="'cell-text ' + cellClass(entry)">{{ cellText(entry) }}</span>
+              }
+            </td>
+            <td class="time">{{ entry?.startTime }}</td>
+            <td class="time">{{ entry?.endTime }}</td>
+            <td class="sign"></td>
+          }
+        </tr>
+      }
+    </tbody>
+    <tfoot>
+        <tr>
+          <th class="col-day" scope="row">Razem</th>
+          @for (row of list; track row.employee.id) {
+            <td class="sum" colspan="4">
+              <span>Dni <b>{{ blank ? '' : row.employee.summary.presentDays }}</b></span>
+              <span>Godz. <b>{{ blank ? '' : row.employee.summary.totalHours }}</b></span>
+              <span>Urlop <b>{{ blank ? '' : row.employee.summary.vacationDays }}</b></span>
+              <span>L4 <b>{{ blank ? '' : row.employee.summary.sickLeaveDays }}</b></span>
+            </td>
+          }
+        </tr>
+      </tfoot>
+  </table>
+  }
+</ng-template>
 
 @if (popover(); as open) {
   <app-attendance-popover
