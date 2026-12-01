@@ -8,7 +8,8 @@ public static class AttendanceEndpoints
 {
     private const int NameMaxLength = 64;
     private const int NotesMaxLength = 500;
-    private const decimal MaxHours = 24;
+    private static readonly TimeOnly DefaultStart = new(7, 0);
+    private static readonly TimeOnly DefaultEnd = new(15, 0);
 
     public static void MapAttendanceEndpoints(this IEndpointRouteBuilder app)
     {
@@ -147,12 +148,11 @@ public static class AttendanceEndpoints
         }
 
         var present = request.Status == AttendanceStatus.Present;
-        var start = present ? ParseTime(request.StartTime) : null;
-        var end = present ? ParseTime(request.EndTime) : null;
+        var (start, end) = present ? WorkTimes(request) : (null, null);
         entry.Status = request.Status!.Value;
         entry.StartTime = start;
         entry.EndTime = end;
-        entry.Hours = request.Hours ?? (start is { } from && end is { } to ? Math.Round((decimal)(to - from).TotalHours, 2) : null);
+        entry.Hours = start is { } from && end is { } to ? Math.Round((decimal)(to - from).TotalHours, 2) : null;
         entry.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
         await db.SaveChangesAsync(ct);
         return Results.Ok(ToDto(entry));
@@ -226,26 +226,9 @@ public static class AttendanceEndpoints
             errors["status"] = ["Status jest wymagany."];
         }
 
-        if (request.Hours is < 0 or > MaxHours)
+        if (request.Status == AttendanceStatus.Present)
         {
-            errors["hours"] = [$"Liczba godzin musi mieścić się w zakresie 0–{MaxHours:0}."];
-        }
-
-        var start = ParseTime(request.StartTime);
-        var end = ParseTime(request.EndTime);
-        if (!string.IsNullOrWhiteSpace(request.StartTime) && start is null)
-        {
-            errors["startTime"] = [TimeFormatMessage("rozpoczęcia")];
-        }
-
-        if (!string.IsNullOrWhiteSpace(request.EndTime) && end is null)
-        {
-            errors["endTime"] = [TimeFormatMessage("zakończenia")];
-        }
-
-        if (start is { } from && end is { } to && to <= from)
-        {
-            errors["endTime"] = ["Godzina zakończenia musi być późniejsza niż godzina rozpoczęcia."];
+            ValidateWorkTimes(request, errors);
         }
 
         if (request.Notes is not null && request.Notes.Trim().Length > NotesMaxLength)
@@ -255,6 +238,31 @@ public static class AttendanceEndpoints
 
         return errors;
     }
+
+    private static void ValidateWorkTimes(AttendanceEntryRequest request, Dictionary<string, string[]> errors)
+    {
+        if (!string.IsNullOrWhiteSpace(request.StartTime) && ParseTime(request.StartTime) is null)
+        {
+            errors["startTime"] = [TimeFormatMessage("rozpoczęcia")];
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.EndTime) && ParseTime(request.EndTime) is null)
+        {
+            errors["endTime"] = [TimeFormatMessage("zakończenia")];
+        }
+
+        if (errors.Count == 0)
+        {
+            var (start, end) = WorkTimes(request);
+            if (end <= start)
+            {
+                errors["endTime"] = ["Godzina zakończenia musi być późniejsza niż godzina rozpoczęcia."];
+            }
+        }
+    }
+
+    private static (TimeOnly? Start, TimeOnly? End) WorkTimes(AttendanceEntryRequest request) =>
+        (ParseTime(request.StartTime) ?? DefaultStart, ParseTime(request.EndTime) ?? DefaultEnd);
 
     private static string TimeFormatMessage(string name) => $"Godzina {name} musi mieć format GG:MM.";
 

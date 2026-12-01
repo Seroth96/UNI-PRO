@@ -222,7 +222,6 @@ export interface AttendanceEntryDto {
 
 export interface AttendanceEntryRequest {
   readonly status: AttendanceStatus;
-  readonly hours: number | null;
   readonly notes: string | null;
   readonly startTime: string | null;
   readonly endTime: string | null;

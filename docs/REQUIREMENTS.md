@@ -137,10 +137,11 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 ### RF-7. Moduł: Lista obecności (prosty moduł dodatkowy)
 - Zarządzanie listą pracowników (imię, nazwisko, aktywny/nieaktywny).
 - Widok miesięczny **pionowy**: wiersze = dni wybranego miesiąca (weekendy wyróżnione wizualnie), a każdy pracownik ma własną grupę kolumn (`Status`, `Od`, `Do`, `Podpis`), więc tabela poszerza się wraz z liczbą pracowników.
-- Kliknięcie w dzień pozwala szybko oznaczyć status: `Obecny` (domyślne np. 8h), `Urlop`, `L4`, `Nieobecny`, `Nieobecność usprawiedliwiona` + opcjonalnie wpisanie liczby godzin / nadgodzin.
-- Godzina rozpoczęcia i zakończenia pracy (opcjonalne); gdy podano obie, godziny wyliczają się z różnicy, z możliwością ręcznego wpisania godzin i nadgodzin.
+- Kliknięcie w dzień pozwala szybko oznaczyć status: `Obecny` (domyślnie 07:00–15:00), `Urlop`, `L4`, `Nieobecny`, `Nieobecność usprawiedliwiona`.
+- Godziny pracy wynikają wyłącznie z godziny rozpoczęcia i zakończenia (różnica `Do` − `Od`, domyślnie 07:00–15:00 = 8 h); nadgodziny to po prostu dłuższy zakres. Dla nieobecności godziny są zerowane.
+- Weekendy i polskie święta ustawowe (w tym Wigilia, Boże Ciało) są wyszarzone na ekranie i wydruku.
 - Proste podsumowanie w wierszu pod dniami: suma dni obecnych, suma godzin, dni urlopu/L4.
-- Wydruk A4 poziomo z miejscem na podpis i ręczne wpisanie godzin, dzielony na arkusze po kilku pracowników; osobny wydruk „do ręcznego wypełnienia” (pusty formularz na początek miesiąca).
+- Wydruk A4 pionowo z kolumnami `Od`, `Do`, `Podpis`, dzielony na arkusze po 4 pracowników; dwa tryby: „Drukuj dla pracowników” (puste pola dla dni obecności, widoczne `L4`/`U`/`N`/`NU`, bez wiersza `Razem`) oraz pełna wersja biurowa z godzinami i wierszem `Razem`. Aplikacja ma działać także w Firefoksie.
 
 ---
 
