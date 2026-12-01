@@ -34,6 +34,13 @@ public class OrderNumberingTests : IDisposable
         await db.SaveChangesAsync();
     }
 
+    private static void Pay(Order order, DateTime? at)
+    {
+        order.ReadyToShipAt = at;
+        order.PaidAt = at;
+        order.ShippedAt = at;
+    }
+
     private async Task<Order> Stored(int id)
     {
         using var scope = factory.Services.CreateScope();
@@ -98,8 +105,8 @@ public class OrderNumberingTests : IDisposable
         var shippedEarlier = await Create("2052-05", "2052-05-01");
         var open = await Create("2052-05", "2052-05-02");
         var shippedInJune = await Create("2052-05", "2052-05-03");
-        await Edit(shippedEarlier.Id, x => x.ShippedAt = new DateTime(2052, 5, 25, 10, 0, 0, DateTimeKind.Utc));
-        await Edit(shippedInJune.Id, x => x.ShippedAt = new DateTime(2052, 6, 5, 10, 0, 0, DateTimeKind.Utc));
+        await Edit(shippedEarlier.Id, x => Pay(x, new DateTime(2052, 5, 25, 10, 0, 0, DateTimeKind.Utc)));
+        await Edit(shippedInJune.Id, x => Pay(x, new DateTime(2052, 6, 5, 10, 0, 0, DateTimeKind.Utc)));
 
         factory.Clock.Set(2052, 6, 10);
         var june = await Table("2052-06");
@@ -193,15 +200,94 @@ public class OrderNumberingTests : IDisposable
         factory.Clock.Set(2053, 4, 5);
         var a = await Create("2053-04", "2053-05-10");
         var b = await Create("2053-04", "2053-05-11");
-        await Edit(a.Id, x => x.ShippedAt = new DateTime(2053, 4, 28, 10, 0, 0, DateTimeKind.Utc));
+        await Edit(a.Id, x => Pay(x, new DateTime(2053, 4, 28, 10, 0, 0, DateTimeKind.Utc)));
         factory.Clock.Set(2053, 5, 1);
         Assert.Equal([b.Id], (await Table("2053-05")).Select(x => x.Id));
 
-        await Edit(a.Id, x => x.ShippedAt = null);
+        await Edit(a.Id, x => Pay(x, null));
         var may = await Table("2053-05");
 
         Assert.Equal([b.Id, a.Id], may.Select(x => x.Id));
         Assert.Equal([1, 2], may.Select(x => x.OrderNumber));
+    }
+
+    [Fact]
+    public async Task Rollover_KeepsTheEarlierMonthsNumbersForThatMonthsTable()
+    {
+        factory.Clock.Set(2054, 1, 20);
+        var a = await Create("2054-01", "2054-02-20");
+        var b = await Create("2054-01", "2054-02-10");
+        var c = await Create("2054-01", "2054-02-15");
+        var january = (await Table("2054-01")).Select(x => (x.Id, x.OrderNumber)).ToList();
+        Assert.Equal([(a.Id, 1), (b.Id, 2), (c.Id, 3)], january);
+
+        factory.Clock.Set(2054, 2, 2);
+        var february = (await Table("2054-02")).Select(x => (x.Id, x.OrderNumber)).ToList();
+
+        Assert.Equal([(b.Id, 1), (c.Id, 2), (a.Id, 3)], february);
+        Assert.Equal(january, (await Table("2054-01")).Select(x => (x.Id, x.OrderNumber)).ToList());
+    }
+
+    [Fact]
+    public async Task Rollover_RemembersEveryMonthsNumberAcrossSeveralRollovers()
+    {
+        factory.Clock.Set(2054, 3, 5);
+        var a = await Create("2054-03", "2054-05-20");
+        var b = await Create("2054-03", "2054-04-10");
+        factory.Clock.Set(2054, 4, 1);
+        Assert.Equal([(b.Id, 1), (a.Id, 2)], (await Table("2054-04")).Select(x => (x.Id, x.OrderNumber)));
+        var late = await Create("2054-04", "2054-04-02");
+        await Edit(b.Id, x => x.Deadline = new DateOnly(2054, 6, 1));
+
+        factory.Clock.Set(2054, 5, 1);
+        var may = (await Table("2054-05")).Select(x => (x.Id, x.OrderNumber)).ToList();
+
+        Assert.Equal([(late.Id, 1), (a.Id, 2), (b.Id, 3)], may);
+        Assert.Equal([(a.Id, 1), (b.Id, 2)], (await Table("2054-03")).Where(x => x.ProductionMonth == "2054-03").Select(x => (x.Id, x.OrderNumber)).OrderBy(x => x.Item2));
+        Assert.Equal([(b.Id, 1), (a.Id, 2), (late.Id, 3)], (await Table("2054-04")).Select(x => (x.Id, x.OrderNumber)));
+    }
+
+    [Fact]
+    public async Task OrdersPaidOrShippedBeforeTheMonthAreNotCarriedAndKeepTheirNumber()
+    {
+        factory.Clock.Set(2054, 7, 10);
+        var open = await Create("2054-07", "2054-07-30");
+        var ready = await Create("2054-07", "2054-07-31");
+        var paid = await Create("2054-07", "2054-07-05");
+        var shipped = await Create("2054-07", "2054-07-06");
+        await Edit(ready.Id, x => x.ReadyToShipAt = new DateTime(2054, 7, 20, 10, 0, 0, DateTimeKind.Utc));
+        await Edit(paid.Id, x =>
+        {
+            x.ReadyToShipAt = new DateTime(2054, 7, 20, 10, 0, 0, DateTimeKind.Utc);
+            x.PaidAt = new DateTime(2054, 7, 21, 10, 0, 0, DateTimeKind.Utc);
+        });
+        await Edit(shipped.Id, x => Pay(x, new DateTime(2054, 7, 22, 10, 0, 0, DateTimeKind.Utc)));
+
+        factory.Clock.Set(2054, 8, 3);
+        var august = await Table("2054-08");
+
+        Assert.Equal([open.Id, ready.Id], august.Select(x => x.Id));
+        Assert.Equal([1, 2], august.Select(x => x.OrderNumber));
+        var july = (await Table("2054-07")).ToDictionary(x => x.Id, x => x.OrderNumber);
+        Assert.Equal(1, july[open.Id]);
+        Assert.Equal(2, july[ready.Id]);
+        Assert.Equal(3, july[paid.Id]);
+        Assert.Equal(4, july[shipped.Id]);
+    }
+
+    [Fact]
+    public async Task OrdersPaidInsideTheMonthStayVisibleInIt()
+    {
+        factory.Clock.Set(2054, 9, 10);
+        var order = await Create("2054-09", "2054-09-30");
+        factory.Clock.Set(2054, 10, 2);
+        Assert.Equal([order.Id], (await Table("2054-10")).Select(x => x.Id));
+
+        await Edit(order.Id, x => Pay(x, new DateTime(2054, 10, 15, 10, 0, 0, DateTimeKind.Utc)));
+
+        Assert.Equal([order.Id], (await Table("2054-10")).Select(x => x.Id));
+        factory.Clock.Set(2054, 11, 2);
+        Assert.Empty(await Table("2054-11"));
     }
 
     [Fact]

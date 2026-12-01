@@ -11,6 +11,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ProductionStage> ProductionStages => Set<ProductionStage>();
     public DbSet<Material> Materials => Set<Material>();
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderNumberHistory> OrderNumberHistory => Set<OrderNumberHistory>();
     public DbSet<OrderStage> OrderStages => Set<OrderStage>();
     public DbSet<OrderCuttingPart> OrderCuttingParts => Set<OrderCuttingPart>();
     public DbSet<OrderUnitStage> OrderUnitStages => Set<OrderUnitStage>();
@@ -92,6 +93,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
             entity.HasOne(x => x.Order).WithMany(x => x.CuttingParts).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.CuttingPart).WithMany().HasForeignKey(x => x.CuttingPartId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OrderNumberHistory>(entity =>
+        {
+            entity.HasIndex(x => new { x.OrderId, x.Month }).IsUnique();
+            entity.Property(x => x.Month).HasMaxLength(7);
+            entity.HasOne(x => x.Order).WithMany(x => x.NumberHistory).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<OrderUnitStage>(entity =>

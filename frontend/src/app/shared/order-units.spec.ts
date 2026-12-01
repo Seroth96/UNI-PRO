@@ -148,6 +148,13 @@ describe('order-units', () => {
       expect(result.map((order) => order.orderNumber)).toEqual([4, 5]);
       expect(result.map((order) => order.company)).toEqual(['NOWA', 'BECZ']);
     });
+
+    it('zachowuje numer LP z tabeli, gdy odpowiedź pojedynczego zamówienia ma numer z innego miesiąca', () => {
+      const result = replaceOrder([makeOrder({ id: 1, orderNumber: 21 })], makeOrder({ id: 1, orderNumber: 8, company: 'NOWA' }));
+
+      expect(result[0].orderNumber).toBe(21);
+      expect(result[0].company).toBe('NOWA');
+    });
   });
 
   describe('showProgress', () => {
