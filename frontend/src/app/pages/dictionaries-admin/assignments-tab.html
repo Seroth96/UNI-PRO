@@ -1,5 +1,5 @@
 <p class="admin-note">
-  Zaznacz części CNC, które mają być wymagane domyślnie w nowych zamówieniach danego typu. Zmiana nie wpływa na istniejące zamówienia.
+  Zaznacz części, które mają być wymagane domyślnie w nowych zamówieniach danego typu. Zmiana nie wpływa na istniejące zamówienia.
 </p>
 
 @if (fanTypes().length === 0) {
@@ -12,7 +12,7 @@
         <option [value]="type.id" [selected]="type.id === fanTypeId()">{{ type.code }} – {{ type.name }}</option>
       }
     </select>
-    <span class="admin-note counter">Wybrano {{ selectedCount() }} z {{ cncParts().length }}</span>
+    <span class="admin-note counter">Wybrano {{ selectedCount() }} z {{ parts().length }}</span>
   </div>
 
   @if (error(); as message) {
@@ -23,7 +23,7 @@
   }
 
   <div class="assignment-grid">
-    @for (part of cncParts(); track part.id) {
+    @for (part of parts(); track part.id) {
       <label class="assignment-item">
         <input #box type="checkbox" [checked]="selected().has(part.id)" (change)="toggle(part.id, box.checked)" />
         <b>{{ part.code }}</b> {{ part.name }}

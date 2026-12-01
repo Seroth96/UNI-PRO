@@ -16,10 +16,10 @@ public class DictionaryEndpointsTests(ApiFactory factory) : IClassFixture<ApiFac
         Assert.NotNull(dictionaries);
         Assert.Equal(["WP", "WPM", "WT", "USLUGA"], dictionaries.FanTypes.Select(x => x.Code));
         Assert.Equal(["CZ", "304", "316"], dictionaries.Materials.Select(x => x.Code));
-        Assert.Equal(26, dictionaries.CuttingParts.Count);
+        Assert.Equal(28, dictionaries.CuttingParts.Count);
         Assert.Equal("Ł", dictionaries.CuttingParts[0].Code);
         Assert.Equal("WS", dictionaries.CuttingParts[^1].Code);
-        Assert.Equal(38, dictionaries.FanTypeParts.Count);
+        Assert.Equal(40, dictionaries.FanTypeParts.Count);
         Assert.Equal(["W", "Pst", "Sp", "Mal/Śr", "Wy", "Sil", "M", "GOT"], dictionaries.ProductionStages.Select(x => x.Code));
         Assert.Equal(dictionaries.CuttingParts.Select(x => x.DisplayOrder).Order(), dictionaries.CuttingParts.Select(x => x.DisplayOrder));
         Assert.All(dictionaries.FanTypeParts, link => Assert.True(link.IsDefault));
@@ -66,7 +66,7 @@ public class DictionaryEndpointsTests(ApiFactory factory) : IClassFixture<ApiFac
         var parts = await client.GetFromJsonAsync<List<CuttingPartDto>>("/api/dictionaries/cutting-parts");
 
         Assert.NotNull(parts);
-        Assert.Equal(26, parts.Count);
+        Assert.Equal(28, parts.Count);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class DictionaryEndpointsTests(ApiFactory factory) : IClassFixture<ApiFac
     {
         var parts = await GetPartCodes("WP");
 
-        Assert.Equal(19, parts.Count);
+        Assert.Equal(20, parts.Count);
         Assert.Contains("S", parts);
         Assert.Contains("KW", parts);
         Assert.DoesNotContain("TW2", parts);
@@ -86,7 +86,7 @@ public class DictionaryEndpointsTests(ApiFactory factory) : IClassFixture<ApiFac
     {
         var parts = await GetPartCodes("WPM");
 
-        Assert.Equal(19, parts.Count);
+        Assert.Equal(20, parts.Count);
         Assert.Contains("TW2", parts);
         Assert.Contains("PW", parts);
         Assert.DoesNotContain("S", parts);
