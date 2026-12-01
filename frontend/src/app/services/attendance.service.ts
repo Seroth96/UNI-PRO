@@ -37,6 +37,10 @@ export class AttendanceService {
     return this.http.put<EmployeeDto>(`/api/employees/${id}`, request);
   }
 
+  reorderEmployees(ids: readonly number[]): Observable<void> {
+    return this.http.put<void>('/api/employees/order', { ids });
+  }
+
   deleteEmployee(id: number): Observable<void> {
     return this.http.delete<void>(`/api/employees/${id}`);
   }

@@ -6,6 +6,8 @@ public record EmployeeRequest(string? FirstName, string? LastName, int DisplayOr
 
 public record AttendanceEntryRequest(AttendanceStatus? Status, string? Notes, string? StartTime = null, string? EndTime = null);
 
+public record EmployeeOrderRequest(int[]? Ids);
+
 public record EmployeeDto(int Id, string FirstName, string LastName, bool IsActive, int DisplayOrder);
 
 public record AttendanceEntryDto(DateOnly Date, AttendanceStatus Status, decimal? Hours, string? Notes, string? StartTime, string? EndTime);

@@ -268,4 +268,32 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.True(ids.IndexOf(first) < ids.IndexOf(a));
         Assert.True(ids.IndexOf(a) < ids.IndexOf(b));
     }
+
+    [Fact]
+    public async Task Employees_ReorderSetsDisplayOrderFromTheGivenIds()
+    {
+        var a = await CreateEmployee("Aaa", "Reorder");
+        var b = await CreateEmployee("Bbb", "Reorder");
+        var c = await CreateEmployee("Ccc", "Reorder");
+
+        var response = await client.PutAsJsonAsync("/api/employees/order", new { ids = new[] { c, a, b } });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var listed = (await client.GetFromJsonAsync<List<EmployeeDto>>("/api/employees", OrdersTestSupport.Json))!.Select(x => x.Id).ToList();
+        Assert.True(listed.IndexOf(c) < listed.IndexOf(a));
+        Assert.True(listed.IndexOf(a) < listed.IndexOf(b));
+        var month = (await Month("2026-10")).Employees.Select(x => x.Id).ToList();
+        Assert.True(month.IndexOf(c) < month.IndexOf(a));
+        Assert.True(month.IndexOf(a) < month.IndexOf(b));
+    }
+
+    [Fact]
+    public async Task Employees_ReorderValidatesIds()
+    {
+        var a = await CreateEmployee("Ddd", "Reorder");
+
+        await OrdersTestSupport.AssertValidationError(await client.PutAsJsonAsync("/api/employees/order", new { ids = Array.Empty<int>() }), "ids");
+        await OrdersTestSupport.AssertValidationError(await client.PutAsJsonAsync("/api/employees/order", new { ids = new[] { a, a } }), "ids");
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync("/api/employees/order", new { ids = new[] { a, 99999 } })).StatusCode);
+    }
 }

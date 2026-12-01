@@ -47,7 +47,7 @@ describe('AttendanceEmployees', () => {
 
     const create = http.expectOne('/api/employees');
     expect(create.request.method).toBe('POST');
-    expect(create.request.body).toEqual({ firstName: 'Jan', lastName: 'Kowalski', displayOrder: 0, isActive: true });
+    expect(create.request.body).toEqual({ firstName: 'Jan', lastName: 'Kowalski', displayOrder: 4, isActive: true });
     create.flush({ id: 8, firstName: 'Jan', lastName: 'Kowalski', isActive: true, displayOrder: 0 });
     http.expectOne('/api/employees').flush([ANNA]);
     expect(changed).toBe(1);
@@ -75,6 +75,26 @@ describe('AttendanceEmployees', () => {
     expect(update.request.body).toEqual({ firstName: 'Anna', lastName: 'Nowak', displayOrder: 3, isActive: false });
     update.flush({ ...ANNA, isActive: false });
     http.expectOne('/api/employees').flush([{ ...ANNA, isActive: false }]);
+  });
+
+  it('zmienia kolejność pracowników strzałkami i odświeża listę', () => {
+    const olek: EmployeeDto = { id: 8, firstName: 'Olek', lastName: 'Zet', isActive: true, displayOrder: 4 };
+    fixture.componentInstance['employees'].set([ANNA, olek]);
+    fixture.detectChanges();
+    const arrows = (label: string): HTMLButtonElement[] => Array.from(root().querySelectorAll<HTMLButtonElement>(`button[aria-label="${label}"]`));
+
+    expect(arrows('W górę')[0].disabled).toBe(true);
+    expect(arrows('W dół')[1].disabled).toBe(true);
+    arrows('W górę')[1].click();
+
+    const reorder = http.expectOne('/api/employees/order');
+    expect(reorder.request.method).toBe('PUT');
+    expect(reorder.request.body).toEqual({ ids: [8, 7] });
+    reorder.flush(null);
+    http.expectOne('/api/employees').flush([olek, ANNA]);
+    fixture.detectChanges();
+    expect(changed).toBe(1);
+    expect(Array.from(root().querySelectorAll('tbody td:nth-child(3)')).map((cell) => cell.textContent?.trim())).toEqual(['Zet', 'Nowak']);
   });
 
   it('usuwa pracownika po potwierdzeniu', () => {

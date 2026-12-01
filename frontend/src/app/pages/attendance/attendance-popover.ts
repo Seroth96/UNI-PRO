@@ -1,9 +1,11 @@
 ﻿import { Component, computed, input, output, signal } from '@angular/core';
 import { AttendanceEntryDto, AttendanceEntryRequest, AttendanceStatus } from '../../models/api.models';
 import { DEFAULT_END, DEFAULT_START, STATUS_INFO, computeHours, formatHours } from '../../shared/attendance';
+import { TimeSelect } from './time-select';
 
 @Component({
   selector: 'app-attendance-popover',
+  imports: [TimeSelect],
   host: { '(document:keydown.escape)': 'closed.emit()' },
   template: `
     <div class="backdrop" (click)="closed.emit()"></div>
@@ -12,14 +14,14 @@ import { DEFAULT_END, DEFAULT_START, STATUS_INFO, computeHours, formatHours } fr
         <b>{{ employeeName() }}</b>
         <span>{{ date() }}</span>
       </p>
-      <label>
+      <div class="row">
         Od
-        <input type="time" aria-label="Od" [value]="start()" (input)="onStart($event)" />
-      </label>
-      <label>
+        <app-time-select label="Od" [value]="start()" (changed)="startInput.set($event)" />
+      </div>
+      <div class="row">
         Do
-        <input type="time" aria-label="Do" [value]="end()" (input)="onEnd($event)" />
-      </label>
+        <app-time-select label="Do" [value]="end()" (changed)="endInput.set($event)" />
+      </div>
       <p class="worked">
         Czas pracy
         <b>{{ workedText() }}</b>
@@ -39,7 +41,7 @@ import { DEFAULT_END, DEFAULT_START, STATUS_INFO, computeHours, formatHours } fr
             [disabled]="busy() || (info.status === 'Present' && invalid())"
             (click)="choose(info.status)"
           >
-            {{ info.status === 'Present' ? 'Obecny (' + workedText() + ')' : info.label }}
+            {{ info.status === 'Present' ? (timesChanged() ? 'Zatwierdź' : 'Obecny') + ' (' + workedText() + ')' : info.label }}
           </button>
         }
       </div>
@@ -85,7 +87,8 @@ import { DEFAULT_END, DEFAULT_START, STATUS_INFO, computeHours, formatHours } fr
       margin: 0;
     }
 
-    label {
+    label,
+    .row {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -144,23 +147,18 @@ export class AttendancePopover {
 
   protected readonly statuses = STATUS_INFO;
   private readonly notesInput = signal<string | null>(null);
-  private readonly startInput = signal<string | null>(null);
-  private readonly endInput = signal<string | null>(null);
+  protected readonly startInput = signal<string | null>(null);
+  protected readonly endInput = signal<string | null>(null);
 
   protected readonly start = computed(() => this.startInput() ?? this.entry()?.startTime ?? DEFAULT_START);
   protected readonly end = computed(() => this.endInput() ?? this.entry()?.endTime ?? DEFAULT_END);
+  protected readonly timesChanged = computed(
+    () => this.start() !== (this.entry()?.startTime ?? DEFAULT_START) || this.end() !== (this.entry()?.endTime ?? DEFAULT_END),
+  );
   protected readonly notes = computed(() => this.notesInput() ?? this.entry()?.notes ?? '');
   protected readonly worked = computed(() => computeHours(this.start(), this.end()));
   protected readonly invalid = computed(() => this.worked() === null);
   protected readonly workedText = computed(() => formatHours(this.worked() ?? 0));
-
-  protected onStart(event: Event): void {
-    this.startInput.set((event.target as HTMLInputElement).value);
-  }
-
-  protected onEnd(event: Event): void {
-    this.endInput.set((event.target as HTMLInputElement).value);
-  }
 
   protected onNotes(event: Event): void {
     this.notesInput.set((event.target as HTMLInputElement).value);

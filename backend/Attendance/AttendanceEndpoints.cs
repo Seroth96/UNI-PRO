@@ -16,6 +16,7 @@ public static class AttendanceEndpoints
         var employees = app.MapGroup("/api/employees");
         employees.MapGet("/", GetEmployees);
         employees.MapPost("/", CreateEmployee);
+        employees.MapPut("/order", ReorderEmployees);
         employees.MapPut("/{id:int}", UpdateEmployee);
         employees.MapDelete("/{id:int}", DeleteEmployee);
 
@@ -74,6 +75,29 @@ public static class AttendanceEndpoints
         employee.DisplayOrder = request.DisplayOrder;
         await db.SaveChangesAsync(ct);
         return Results.Ok(ToDto(employee));
+    }
+
+    private static async Task<IResult> ReorderEmployees(EmployeeOrderRequest request, AppDbContext db, CancellationToken ct)
+    {
+        var ids = request.Ids ?? [];
+        if (ids.Length == 0 || ids.Distinct().Count() != ids.Length)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["ids"] = ["Podaj niepowtarzające się identyfikatory pracowników."] });
+        }
+
+        var employees = await db.Employees.Active().Where(x => ids.Contains(x.Id)).ToListAsync(ct);
+        if (employees.Count != ids.Length)
+        {
+            return Results.NotFound();
+        }
+
+        foreach (var employee in employees)
+        {
+            employee.DisplayOrder = Array.IndexOf(ids, employee.Id);
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> DeleteEmployee(int id, AppDbContext db, CancellationToken ct)

@@ -48,11 +48,20 @@ describe('AttendancePage', () => {
     Array.from(root(fixture).querySelectorAll<HTMLButtonElement>('tbody .cell-button'));
   const texts = (nodes: ArrayLike<Element>): string[] => Array.from(nodes).map((node) => node.textContent?.trim() ?? '');
 
+  const select = (fixture: ComponentFixture<AttendancePage>, label: string, part: 'godzina' | 'minuty'): HTMLSelectElement =>
+    root(fixture).querySelector<HTMLSelectElement>(`app-attendance-popover select[aria-label="${label}, ${part}"]`)!;
+
+  const timeOf = (fixture: ComponentFixture<AttendancePage>, label: string): string =>
+    `${select(fixture, label, 'godzina').value}:${select(fixture, label, 'minuty').value}`;
+
   const setTime = (fixture: ComponentFixture<AttendancePage>, label: string, value: string): void => {
-    const input = root(fixture).querySelector<HTMLInputElement>(`app-attendance-popover input[aria-label="${label}"]`)!;
-    input.value = value;
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    const [hour, minute] = value.split(':');
+    for (const [part, chosen] of [['godzina', hour], ['minuty', minute]] as const) {
+      const field = select(fixture, label, part);
+      field.value = chosen;
+      field.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
   };
 
   afterEach(() => {
@@ -187,8 +196,8 @@ describe('AttendancePage', () => {
     const popover = root(fixture).querySelector('app-attendance-popover')!;
 
     expect(popover.querySelector('input[aria-label="Godziny"]')).toBeNull();
-    expect(popover.querySelector<HTMLInputElement>('input[aria-label="Od"]')?.value).toBe('07:00');
-    expect(popover.querySelector<HTMLInputElement>('input[aria-label="Do"]')?.value).toBe('15:00');
+    expect(timeOf(fixture, 'Od')).toBe('07:00');
+    expect(timeOf(fixture, 'Do')).toBe('15:00');
     expect(popover.querySelector('.worked')?.textContent).toContain('8 h');
     popover.querySelector<HTMLButtonElement>('.choice.st-present')?.click();
 
@@ -216,6 +225,46 @@ describe('AttendancePage', () => {
     http.expectOne(isMonth).flush({ month: '2026-12', employees: [ANNA] });
   });
 
+  it('zamienia przycisk Obecny na Zatwierdź po zmianie godzin i z powrotem po ich cofnięciu', async () => {
+    const fixture = await setup();
+
+    cells(fixture)[5].click();
+    fixture.detectChanges();
+    const label = (): string | undefined => root(fixture).querySelector('app-attendance-popover .choice.st-present')?.textContent?.trim();
+
+    expect(label()).toBe('Obecny (8 h)');
+    setTime(fixture, 'Do', '16:00');
+    expect(label()).toBe('Zatwierdź (9 h)');
+    setTime(fixture, 'Do', '15:00');
+    expect(label()).toBe('Obecny (8 h)');
+  });
+
+  it('porównuje zmianę godzin z zapisanym wpisem', async () => {
+    const fixture = await setup();
+
+    cells(fixture)[3].click();
+    fixture.detectChanges();
+    const label = (): string | undefined => root(fixture).querySelector('app-attendance-popover .choice.st-present')?.textContent?.trim();
+
+    expect(label()).toBe('Obecny (10,5 h)');
+    setTime(fixture, 'Od', '07:00');
+    expect(label()).toBe('Zatwierdź (9,5 h)');
+  });
+
+  it('wybiera czas z list godzin i minut co 5 minut, zachowując nietypowe minuty wpisu', async () => {
+    const fixture = await setup([{ ...ANNA, entries: [{ date: '2026-12-01', status: 'Present', hours: 8.02, notes: null, startTime: '07:03', endTime: '15:00' }] }]);
+
+    cells(fixture)[0].click();
+    fixture.detectChanges();
+    const minutes = Array.from(select(fixture, 'Od', 'minuty').options).map((option) => option.value);
+
+    expect(minutes).toHaveLength(13);
+    expect(minutes).toContain('55');
+    expect(minutes).toContain('03');
+    expect(select(fixture, 'Od', 'godzina').options).toHaveLength(24);
+    expect(timeOf(fixture, 'Od')).toBe('07:03');
+  });
+
   it('nie pozwala zapisać końca pracy przed początkiem', async () => {
     const fixture = await setup();
 
@@ -235,8 +284,8 @@ describe('AttendancePage', () => {
     cells(fixture)[3].click();
     fixture.detectChanges();
 
-    expect(root(fixture).querySelector<HTMLInputElement>('app-attendance-popover input[aria-label="Od"]')?.value).toBe('06:00');
-    expect(root(fixture).querySelector<HTMLInputElement>('app-attendance-popover input[aria-label="Do"]')?.value).toBe('16:30');
+    expect(timeOf(fixture, 'Od')).toBe('06:00');
+    expect(timeOf(fixture, 'Do')).toBe('16:30');
     expect(root(fixture).querySelector('app-attendance-popover .worked')?.textContent).toContain('10,5 h');
   });
 
