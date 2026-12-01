@@ -8,6 +8,8 @@ import {
   OrderRequest,
   OrderStageDto,
   ProductionTaskStatus,
+  UnitCuttingPartStatusDto,
+  UnitStageStatusDto,
 } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -59,5 +61,18 @@ export class OrdersService {
 
   setCuttingPartStatus(orderId: number, cuttingPartId: number, status: ProductionTaskStatus): Observable<OrderCuttingPartDto> {
     return this.http.patch<OrderCuttingPartDto>(`/api/orders/${orderId}/cutting-parts/${cuttingPartId}`, { status });
+  }
+
+  setUnitStageStatus(orderId: number, unitNumber: number, stageId: number, status: ProductionTaskStatus): Observable<UnitStageStatusDto> {
+    return this.http.patch<UnitStageStatusDto>(`/api/orders/${orderId}/units/${unitNumber}/stages/${stageId}`, { status });
+  }
+
+  setUnitCuttingPartStatus(
+    orderId: number,
+    unitNumber: number,
+    cuttingPartId: number,
+    status: ProductionTaskStatus,
+  ): Observable<UnitCuttingPartStatusDto> {
+    return this.http.patch<UnitCuttingPartStatusDto>(`/api/orders/${orderId}/units/${unitNumber}/cutting-parts/${cuttingPartId}`, { status });
   }
 }

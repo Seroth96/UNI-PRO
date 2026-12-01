@@ -77,12 +77,12 @@
 
 .col-qty {
   left: 27.5rem;
-  min-width: 3rem;
-  max-width: 3rem;
+  min-width: 4.25rem;
+  max-width: 4.25rem;
 }
 
 .col-deadline {
-  left: 30.5rem;
+  left: 31.75rem;
   min-width: 4.25rem;
   max-width: 4.25rem;
   border-right: 2px solid var(--primary) !important;
@@ -134,6 +134,16 @@
   opacity: 0.55;
 }
 
+.cnc-table tr.unit-row td {
+  background: #f1f3fb;
+}
+
+.cnc-table tr.unit-row td.col-model {
+  padding-left: 1.75rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .cnc-table td.empty {
   padding: 2rem;
   color: var(--muted);
@@ -146,8 +156,19 @@
     font-size: 11pt;
   }
 
-  .error-banner {
+  .error-banner,
+  .unit-toggle,
+  .cnc-table tr.unit-row {
     display: none !important;
+  }
+
+  .print-units .cnc-table tr.unit-row {
+    display: table-row !important;
+  }
+
+  .cnc-table tr.unit-row td {
+    padding-left: 1pt !important;
+    font-size: inherit;
   }
 
   .page {

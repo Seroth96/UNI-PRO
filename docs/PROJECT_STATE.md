@@ -125,6 +125,13 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 - **Legenda stale widoczna na dole** (`pages/cnc-legend`, bez przycisku i bez okna): cztery ikony statusów oraz wszystkie części ze słownika (skrót, pełna nazwa, znacznik CNC, w podpowiedzi typy domyślne). Układ strony wypełnia okno: tabela przewija się wewnątrz, a legenda zostaje na dole.
 - Druk: A4 poziomo, wszystkie 26 kolumn części mieści się na jednej stronie (`table-layout: fixed`, 6 pt, kolumna `LP` 4 mm, marginesy 7 mm), legenda nie jest drukowana, 31 zamówień mieści się na jednej stronie (tak samo w tabeli produkcji), tytuł „Zbiorcza tabela produkcji wentylatorów – detale CNC – <miesiąc>”. Wygląd wydruku sprawdzony w Edge z emulacją mediów `print`.
 
+**Sztuki zamówienia w `/produkcja` i `/cnc` (zamówienia z `quantity > 1`):**
+- W kolumnie `#` jest przycisk `▸`/`▾` (tylko dla `quantity > 1`; kolumna `#` ma 4,25 rem, `Termin` przesunięty odpowiednio w obu tabelach). Rozwinięcie pokazuje `quantity` podwierszy „Sztuka N z M” (wcięte, jasne tło, te same przyklejone kolumny) z klikalnymi `app-status-cell` dla każdego etapu (`/produkcja`) lub części (`/cnc`). Przycisk „Rozwiń wszystkie sztuki”/„Zwiń wszystkie sztuki” w pasku akcji działa dla wszystkich widocznych zamówień wielosztukowych. Stan rozwinięcia trzyma `shared/unit-expansion.ts` (po przeładowaniu strony wszystko jest zwinięte).
+- Klik w wierszu głównym działa jak dotąd i ustawia status wszystkich sztuk. Klik w sztukę wysyła `PATCH /api/orders/{id}/units/{unitNumber}/stages|cutting-parts/...`; wiersz główny i licznik przelicza się od razu po stronie klienta tą samą regułą co backend (`shared/order-units.ts`), a po odpowiedzi serwera przyjmowany jest jego `main`. Błąd cofa zmianę zamówienia do stanu sprzed kliknięcia i pokazuje baner (np. „…dla sztuki 3”).
+- Przy komórce wiersza głównego pojawia się licznik `5/12` (`doneCount/quantity`), gdy wykonano część, ale nie wszystkie sztuki (tooltip „Gotowe 5 z 12 sztuk”).
+- Druk: domyślnie podwiersze są ukryte (druk jak dotąd, tylko wiersze główne), przycisk rozwijania nie jest drukowany. Pole „Drukuj rozwinięte sztuki” (domyślnie odznaczone, obok „Drukuj”) włącza w druku podwiersze aktualnie rozwiniętych zamówień (klasa `print-units` na stronie). Sprawdzone w Edge z emulacją `print` w obu widokach.
+- Usunięcie zamówienia w `/produkcja` używa wspólnego `shared/confirm-dialog`.
+
 **Ikony statusów:** `shared/status-icon` rysuje SVG, każdy status ma inny kształt i kolor: `Todo` pusty szary okrąg, `InProgress` bursztynowy półwypełniony okrąg, `Done` zielony okrąg ze znacznikiem wyboru, `NotApplicable` spokojna jasnoszara kreska. Kształty różnią się, więc statusy są czytelne także na wydruku czarno-białym. Te same ikony są w tabelach, w legendzie i w druku.
 
 **Wspólne elementy:** `shared/status-cell` (przycisk z ikoną statusu, opcjonalny tooltip z opisem części), `shared/status-icon`, `shared/status.ts` (cykl i polskie etykiety), `shared/order-alert.ts` (wyróżnianie wierszy), `shared/order-filter-bar` i `shared/order-filter-state` (filtry miesiąc, typ, szukaj, ukryj gotowe, zarchiwizowane), `shared/cnc-columns.ts` (kolumny i dobór części CNC), przyciski i baner błędu (`.error-banner`) w globalnym `styles.css`, serwisy `DictionariesService` (cache `GET /api/dictionaries`), `OrdersService`, `HealthService`, modele w `models/api.models.ts`.
@@ -151,7 +158,7 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 | Panel słowników w UI i edycja słowników przez API (RF-6) | gotowe |
 | Dopracowanie `/produkcja`: legenda, sticky `#` i `Termin`, wydruk A4 (RF-4, RF-5, RNF-2) | gotowe |
 | Sztuki zamówienia `Quantity > 1`: backend i API (RF-2, RF-3) | gotowe |
-| Sztuki zamówienia `Quantity > 1`: UI podwierszy i druk (RF-2, RF-4, RF-5) | planowane (krok 8) |
+| Sztuki zamówienia `Quantity > 1`: UI podwierszy i druk (RF-2, RF-4, RF-5) | gotowe |
 | Lista obecności (RF-7) | planowane (krok 9) |
 | Materiał zamówienia (stal czarna, 304, 316) i typ `WT` wentylator transportowy (RF-1, RF-3) | gotowe |
 | Stylowanie marki, sticky, druk (RNF-2) | planowane, realizowane wraz z widokami |
@@ -169,5 +176,5 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 5. (gotowe) Panel słowników w UI i edycja słowników przez API (RF-6).
 6. (gotowe) Dopracowanie `/produkcja`: stała legenda na dole (4 ikony statusów + etapy ze słownika `productionStages`, ukryta w druku), `sticky` kolumny `#` i `Termin` w obu tabelach (`/produkcja` i `/cnc`), wydruk A4 poziomo spójny z `/cnc`, min. 31 wierszy na stronie (RF-4, RF-5, RNF-2).
 7. (gotowe) Sztuki zamówienia (`Quantity > 1`): backend, migracja i API, status per sztuka dla etapów i części CNC, przeliczanie wiersza głównego (`Done`/`NotApplicable`/`Todo` gdy wszystkie sztuki takie same, inaczej `InProgress`) (RF-2, RF-3). UI to krok 8.
-8. Sztuki zamówienia (`Quantity > 1`): UI rozwijanych podwierszy w `/produkcja` i `/cnc` (przycisk tylko dla `Quantity > 1`, klik w wierszu głównym ustawia wszystkie sztuki) oraz opcjonalny druk rozwiniętych sztuk, domyślnie tylko wiersze główne (RF-2, RF-4, RF-5).
+8. (gotowe) Sztuki zamówienia (`Quantity > 1`): UI rozwijanych podwierszy w `/produkcja` i `/cnc` (przycisk tylko dla `Quantity > 1`, klik w wierszu głównym ustawia wszystkie sztuki) oraz opcjonalny druk rozwiniętych sztuk, domyślnie tylko wiersze główne (RF-2, RF-4, RF-5).
 9. Lista obecności: pracownicy, widok miesięczny, statusy dnia, podsumowanie (RF-7).

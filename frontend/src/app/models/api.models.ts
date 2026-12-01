@@ -56,6 +56,37 @@ export interface OrderStageDto {
   readonly displayOrder: number;
   readonly status: ProductionTaskStatus;
   readonly completedAt: string | null;
+  readonly doneCount: number | null;
+}
+
+export interface OrderUnitStageDto {
+  readonly stageId: number;
+  readonly status: ProductionTaskStatus;
+}
+
+export interface OrderUnitCuttingPartDto {
+  readonly cuttingPartId: number;
+  readonly status: ProductionTaskStatus;
+}
+
+export interface OrderUnitDto {
+  readonly unitNumber: number;
+  readonly stages: readonly OrderUnitStageDto[];
+  readonly cuttingParts: readonly OrderUnitCuttingPartDto[];
+}
+
+export interface UnitStageStatusDto {
+  readonly unitNumber: number;
+  readonly stageId: number;
+  readonly status: ProductionTaskStatus;
+  readonly main: OrderStageDto;
+}
+
+export interface UnitCuttingPartStatusDto {
+  readonly unitNumber: number;
+  readonly cuttingPartId: number;
+  readonly status: ProductionTaskStatus;
+  readonly main: OrderCuttingPartDto;
 }
 
 export interface OrderCuttingPartDto {
@@ -67,6 +98,7 @@ export interface OrderCuttingPartDto {
   readonly columnGroup: string | null;
   readonly status: ProductionTaskStatus;
   readonly isRemoved: boolean;
+  readonly doneCount: number | null;
 }
 
 export interface OrderDto {
@@ -91,6 +123,7 @@ export interface OrderDto {
   readonly createdAt: string;
   readonly stages: readonly OrderStageDto[];
   readonly cuttingParts: readonly OrderCuttingPartDto[];
+  readonly units: readonly OrderUnitDto[];
 }
 
 export interface OrderRequest {

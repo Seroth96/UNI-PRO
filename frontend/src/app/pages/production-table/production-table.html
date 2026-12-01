@@ -1,7 +1,16 @@
-<section class="page">
+<section class="page" [class.print-units]="unitView.printUnits()">
   <h1 class="print-title">{{ printTitle() }}</h1>
 
   <app-order-filter-bar [state]="filters" [fanTypes]="fanTypes()">
+    @if (hasMultiUnitOrders()) {
+      <button type="button" class="secondary" (click)="unitView.toggleAll(orders())">
+        {{ unitView.allExpanded(orders()) ? 'Zwiń wszystkie sztuki' : 'Rozwiń wszystkie sztuki' }}
+      </button>
+    }
+    <label class="print-option">
+      <input type="checkbox" [checked]="unitView.printUnits()" (change)="unitView.onPrintUnitsChange($event)" />
+      Drukuj rozwinięte sztuki
+    </label>
     <button type="button" class="secondary" (click)="print()">Drukuj</button>
     <button type="button" class="primary" (click)="openCreate()">+ Nowe zamówienie</button>
   </app-order-filter-bar>
@@ -51,7 +60,21 @@
               {{ row.order.modelOrService }}
             </td>
             <td class="col-company">{{ row.order.company }}</td>
-            <td class="col-qty">{{ row.order.quantity }}</td>
+            <td class="col-qty">
+              @if (row.units.length > 0) {
+                <button
+                  type="button"
+                  class="unit-toggle"
+                  [attr.aria-expanded]="unitView.isExpanded(row.order.id)"
+                  [attr.aria-label]="(unitView.isExpanded(row.order.id) ? 'Zwiń sztuki zamówienia ' : 'Rozwiń sztuki zamówienia ') + row.order.orderNumber"
+                  [title]="unitView.isExpanded(row.order.id) ? 'Zwiń sztuki' : 'Rozwiń sztuki (' + row.order.quantity + ')'"
+                  (click)="unitView.toggle(row.order.id)"
+                >
+                  {{ unitView.isExpanded(row.order.id) ? '▾' : '▸' }}
+                </button>
+              }
+              {{ row.order.quantity }}
+            </td>
             <td class="col-deadline" [title]="row.order.deadline | date: 'dd.MM.yyyy'">{{ row.order.deadline | date: 'dd.MM' }}</td>
             @for (cell of row.cells; track cell.stage.id) {
               <td class="col-stage">
@@ -61,6 +84,9 @@
                     [label]="'Zamówienie ' + row.order.orderNumber + ', etap ' + cell.stage.code"
                     (changed)="onStatusChange(row.order, cell.stage, $event)"
                   />
+                  @if (progressVisible(row.order, cell.doneCount)) {
+                    <span class="unit-progress" [title]="'Gotowe ' + cell.doneCount + ' z ' + row.order.quantity + ' sztuk'">{{ cell.doneCount }}/{{ row.order.quantity }}</span>
+                  }
                 }
                 @if (cell.stage.code === 'Sil' && row.order.motorNote) {
                   <span class="motor-note">{{ row.order.motorNote }}</span>
@@ -72,6 +98,30 @@
               <button type="button" class="link danger" (click)="askDelete(row.order)">Usuń</button>
             </td>
           </tr>
+          @if (unitView.isExpanded(row.order.id)) {
+            @for (unit of row.units; track unit.unitNumber) {
+              <tr class="unit-row" [class.archived]="row.order.isArchived">
+                <td class="col-lp"></td>
+                <td class="col-model unit-label">Sztuka {{ unit.unitNumber }} z {{ row.order.quantity }}</td>
+                <td class="col-company"></td>
+                <td class="col-qty"></td>
+                <td class="col-deadline"></td>
+                @for (cell of row.cells; track cell.stage.id) {
+                  <td class="col-stage">
+                    @if (unit.cells[$index]; as status) {
+                      <app-status-cell
+                        [status]="status"
+                        [label]="'Zamówienie ' + row.order.orderNumber + ', sztuka ' + unit.unitNumber + ', etap ' + cell.stage.code"
+                        [tooltip]="'Sztuka ' + unit.unitNumber + ', ' + cell.stage.name"
+                        (changed)="onUnitStatusChange(row.order, unit.unitNumber, cell.stage, $event)"
+                      />
+                    }
+                  </td>
+                }
+                <td class="col-actions"></td>
+              </tr>
+            }
+          }
         } @empty {
           <tr>
             <td class="empty" [attr.colspan]="stages().length + 6">
@@ -98,17 +148,11 @@
 }
 
 @if (orderToDelete(); as order) {
-  <div class="backdrop" (click)="cancelDelete()">
-    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" (click)="$event.stopPropagation()">
-      <h2 id="delete-title">Usunąć zamówienie?</h2>
-      <p>
-        Zamówienie LP {{ order.orderNumber }} ({{ order.modelOrService }}, {{ order.company }}) zostanie usunięte i przestanie
-        być widoczne w aplikacji. Dane pozostają w bazie i administrator może je przywrócić.
-      </p>
-      <div class="dialog-actions">
-        <button type="button" class="secondary" (click)="cancelDelete()">Anuluj</button>
-        <button type="button" class="danger-button" [disabled]="deleting()" (click)="confirmDelete()">Usuń</button>
-      </div>
-    </div>
-  </div>
+  <app-confirm-dialog
+    title="Usunąć zamówienie?"
+    [message]="'Zamówienie LP ' + order.orderNumber + ' (' + order.modelOrService + ', ' + order.company + ') zostanie usunięte i przestanie być widoczne w aplikacji. Dane pozostają w bazie i administrator może je przywrócić.'"
+    [busy]="deleting()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
 }

@@ -1,0 +1,143 @@
+import { CNC_PARTS, makeCncOrder, makeOrder, makeUnits } from '../testing/fixtures';
+import {
+  aggregateStatus,
+  mergeSavedStage,
+  setPartStatus,
+  setStageStatus,
+  setUnitPartStatus,
+  setUnitStageStatus,
+  showProgress,
+} from './order-units';
+import { UnitExpansion } from './unit-expansion';
+
+describe('order-units', () => {
+  const order = () => makeUnits(makeOrder({ quantity: 3 }));
+  const stage = (value: ReturnType<typeof order>, id = 1) => value.stages.find((candidate) => candidate.stageId === id);
+
+  describe('aggregateStatus', () => {
+    it.each([
+      [['Done', 'Done'], 'Done'],
+      [['NotApplicable', 'NotApplicable'], 'NotApplicable'],
+      [['Todo', 'Todo'], 'Todo'],
+      [['Todo', 'Done'], 'InProgress'],
+      [['InProgress', 'InProgress'], 'InProgress'],
+      [['Done', 'NotApplicable'], 'InProgress'],
+    ] as const)('%j daje %s', (statuses, expected) => {
+      expect(aggregateStatus(statuses)).toBe(expected);
+    });
+  });
+
+  describe('setStageStatus', () => {
+    it('ustawia status wiersza głównego i wszystkich sztuk oraz liczy wykonane', () => {
+      const done = setStageStatus(order(), 1, 'Done');
+
+      expect(stage(done)?.status).toBe('Done');
+      expect(stage(done)?.doneCount).toBe(3);
+      expect(done.units.every((unit) => unit.stages.find((candidate) => candidate.stageId === 1)?.status === 'Done')).toBe(true);
+      expect(stage(setStageStatus(done, 1, 'Todo'))?.doneCount).toBe(0);
+    });
+
+    it('dla zamówienia jednosztukowego zmienia tylko wiersz główny i nie ustawia licznika', () => {
+      const single = setStageStatus(makeOrder(), 1, 'Done');
+
+      expect(stage(single)?.status).toBe('Done');
+      expect(stage(single)?.doneCount).toBeNull();
+      expect(single.units).toEqual([]);
+    });
+  });
+
+  describe('setUnitStageStatus', () => {
+    it('przelicza wiersz główny i licznik po zmianie jednej sztuki', () => {
+      let current = setUnitStageStatus(order(), 1, 1, 'Done');
+      expect(stage(current)?.status).toBe('InProgress');
+      expect(stage(current)?.doneCount).toBe(1);
+
+      current = setUnitStageStatus(setUnitStageStatus(current, 2, 1, 'Done'), 3, 1, 'Done');
+      expect(stage(current)?.status).toBe('Done');
+      expect(stage(current)?.doneCount).toBe(3);
+
+      current = setUnitStageStatus(current, 2, 1, 'Todo');
+      expect(stage(current)?.status).toBe('InProgress');
+      expect(stage(current)?.doneCount).toBe(2);
+    });
+
+    it('nie zmienia innych etapów ani innych sztuk', () => {
+      const current = setUnitStageStatus(order(), 2, 3, 'InProgress');
+
+      expect(stage(current, 1)?.status).toBe('Todo');
+      expect(current.units[0].stages.every((candidate) => candidate.status === 'Todo')).toBe(true);
+      expect(current.units[1].stages.find((candidate) => candidate.stageId === 3)?.status).toBe('InProgress');
+    });
+  });
+
+  describe('części CNC', () => {
+    const partOrder = () => makeUnits(makeCncOrder('WP', { quantity: 2 }));
+    const partId = CNC_PARTS[0].id;
+    const part = (value: ReturnType<typeof partOrder>) => value.cuttingParts.find((candidate) => candidate.cuttingPartId === partId);
+
+    it('status głównej części nadpisuje wszystkie sztuki', () => {
+      const done = setPartStatus(partOrder(), partId, 'Done');
+
+      expect(part(done)?.doneCount).toBe(2);
+      expect(done.units.every((unit) => unit.cuttingParts.find((candidate) => candidate.cuttingPartId === partId)?.status === 'Done')).toBe(true);
+    });
+
+    it('status sztuki przelicza wiersz główny części', () => {
+      const current = setUnitPartStatus(partOrder(), 1, partId, 'Done');
+
+      expect(part(current)?.status).toBe('InProgress');
+      expect(part(current)?.doneCount).toBe(1);
+      expect(part(setUnitPartStatus(current, 2, partId, 'Done'))?.status).toBe('Done');
+    });
+  });
+
+  describe('mergeSavedStage', () => {
+    it('przyjmuje status, datę ukończenia i licznik z odpowiedzi serwera', () => {
+      const merged = mergeSavedStage(order(), {
+        stageId: 8,
+        code: 'GOT',
+        name: 'Etap GOT',
+        displayOrder: 8,
+        status: 'Done',
+        completedAt: '2026-11-30T10:00:00Z',
+        doneCount: 3,
+      });
+
+      expect(stage(merged, 8)?.completedAt).toBe('2026-11-30T10:00:00Z');
+      expect(stage(merged, 8)?.doneCount).toBe(3);
+    });
+  });
+
+  describe('showProgress', () => {
+    it('pokazuje licznik tylko dla częściowo wykonanych zamówień wielosztukowych', () => {
+      expect(showProgress({ quantity: 12 }, 5)).toBe(true);
+      expect(showProgress({ quantity: 12 }, 0)).toBe(false);
+      expect(showProgress({ quantity: 12 }, 12)).toBe(false);
+      expect(showProgress({ quantity: 12 }, null)).toBe(false);
+      expect(showProgress({ quantity: 1 }, 1)).toBe(false);
+    });
+  });
+
+  describe('UnitExpansion', () => {
+    it('przełącza pojedyncze zamówienia i wszystkie wielosztukowe naraz', () => {
+      const view = new UnitExpansion();
+      const orders = [makeUnits(makeOrder({ id: 1, quantity: 2 })), makeOrder({ id: 2, quantity: 1 }), makeUnits(makeOrder({ id: 3, quantity: 5 }))];
+
+      view.toggle(1);
+      expect(view.isExpanded(1)).toBe(true);
+      expect(view.allExpanded(orders)).toBe(false);
+
+      view.toggleAll(orders);
+      expect(view.isExpanded(3)).toBe(true);
+      expect(view.isExpanded(2)).toBe(false);
+      expect(view.allExpanded(orders)).toBe(true);
+
+      view.toggleAll(orders);
+      expect(view.expanded().size).toBe(0);
+    });
+
+    it('opcja druku sztuk jest domyślnie wyłączona', () => {
+      expect(new UnitExpansion().printUnits()).toBe(false);
+    });
+  });
+});

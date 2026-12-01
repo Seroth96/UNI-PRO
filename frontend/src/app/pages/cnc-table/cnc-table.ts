@@ -4,11 +4,13 @@ import { MaterialBadge, materialBadge } from '../../shared/material-badge';
 import { DictionaryDto, OrderDto, OrderFilters, ProductionTaskStatus } from '../../models/api.models';
 import { DictionariesService } from '../../services/dictionaries.service';
 import { OrdersService } from '../../services/orders.service';
-import { CncCell, buildCncColumns, pickCell } from '../../shared/cnc-columns';
+import { CncCell, CncColumn, buildCncColumns, pickCell } from '../../shared/cnc-columns';
 import { isCarriedOver, monthLabel, monthShort } from '../../shared/date-utils';
 import { OrderAlert, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
+import { mergeSavedPart, replaceOrder, setPartStatus, setUnitPartStatus, showProgress } from '../../shared/order-units';
+import { UnitExpansion } from '../../shared/unit-expansion';
 import { StatusCell } from '../../shared/status-cell';
 import { CncLegend } from '../cnc-legend/cnc-legend';
 
@@ -18,6 +20,12 @@ interface CncRow {
   readonly material: MaterialBadge | null;
   readonly carriedFrom: string | null;
   readonly cells: readonly (CncCell | null)[];
+  readonly units: readonly UnitRow[];
+}
+
+interface UnitRow {
+  readonly unitNumber: number;
+  readonly cells: readonly (ProductionTaskStatus | null)[];
 }
 
 @Component({
@@ -33,6 +41,8 @@ export class CncTablePage {
   private requestSequence = 0;
 
   protected readonly filters = new OrderFilterState();
+  protected readonly unitView = new UnitExpansion();
+  protected readonly progressVisible = showProgress;
   protected readonly dictionary = signal<DictionaryDto | null>(null);
   protected readonly orders = signal<readonly OrderDto[]>([]);
   protected readonly loading = signal(true);
@@ -61,8 +71,14 @@ export class CncTablePage {
       carriedFrom: isCarriedOver(order.productionMonth, selectedMonth) ? monthShort(order.productionMonth) : null,
       material: materialBadge(order, materials),
       cells: columns.map((column) => pickCell(column, order)),
+      units: order.units.map((unit) => ({
+        unitNumber: unit.unitNumber,
+        cells: columns.map((column) => unit.cuttingParts.find((part) => part.cuttingPartId === column.part.id)?.status ?? null),
+      })),
     }));
   });
+
+  protected readonly hasMultiUnitOrders = computed(() => this.orders().some((order) => order.units.length > 0));
 
   constructor() {
     this.dictionariesService.load().subscribe({
@@ -81,16 +97,29 @@ export class CncTablePage {
   }
 
   protected onStatusChange(order: OrderDto, cell: CncCell, status: ProductionTaskStatus): void {
-    const previous = cell.part.status;
     const partId = cell.part.cuttingPartId;
 
     this.error.set(null);
-    this.applyPartStatus(order.id, partId, status);
+    this.orders.update((orders) => replaceOrder(orders, setPartStatus(this.current(order), partId, status)));
     this.ordersService.setCuttingPartStatus(order.id, partId, status).subscribe({
-      next: (saved) => this.applyPartStatus(order.id, partId, saved.status),
+      next: (saved) => this.orders.update((orders) => replaceOrder(orders, mergeSavedPart(this.current(order), saved))),
       error: () => {
-        this.applyPartStatus(order.id, partId, previous);
+        this.orders.update((orders) => replaceOrder(orders, order));
         this.error.set(`Nie udało się zapisać statusu detalu ${cell.part.code}. Zmiana została cofnięta.`);
+      },
+    });
+  }
+
+  protected onUnitStatusChange(order: OrderDto, unitNumber: number, column: CncColumn, status: ProductionTaskStatus): void {
+    const partId = column.part.id;
+
+    this.error.set(null);
+    this.orders.update((orders) => replaceOrder(orders, setUnitPartStatus(this.current(order), unitNumber, partId, status)));
+    this.ordersService.setUnitCuttingPartStatus(order.id, unitNumber, partId, status).subscribe({
+      next: (saved) => this.orders.update((orders) => replaceOrder(orders, mergeSavedPart(this.current(order), saved.main))),
+      error: () => {
+        this.orders.update((orders) => replaceOrder(orders, order));
+        this.error.set(`Nie udało się zapisać statusu detalu ${column.part.code} dla sztuki ${unitNumber}. Zmiana została cofnięta.`);
       },
     });
   }
@@ -114,18 +143,7 @@ export class CncTablePage {
     });
   }
 
-  private applyPartStatus(orderId: number, cuttingPartId: number, status: ProductionTaskStatus): void {
-    this.orders.update((orders) =>
-      orders.map((order) =>
-        order.id === orderId
-          ? {
-              ...order,
-              cuttingParts: order.cuttingParts.map((part) =>
-                part.cuttingPartId === cuttingPartId ? { ...part, status } : part,
-              ),
-            }
-          : order,
-      ),
-    );
+  private current(order: OrderDto): OrderDto {
+    return this.orders().find((candidate) => candidate.id === order.id) ?? order;
   }
 }
