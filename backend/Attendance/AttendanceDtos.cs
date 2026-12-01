@@ -1,0 +1,23 @@
+using Backend.Data;
+
+namespace Backend.Attendance;
+
+public record EmployeeRequest(string? FirstName, string? LastName, int DisplayOrder, bool IsActive = true);
+
+public record AttendanceEntryRequest(AttendanceStatus? Status, decimal? Hours, string? Notes);
+
+public record EmployeeDto(int Id, string FirstName, string LastName, bool IsActive, int DisplayOrder);
+
+public record AttendanceEntryDto(DateOnly Date, AttendanceStatus Status, decimal? Hours, string? Notes);
+
+public record AttendanceSummaryDto(int PresentDays, decimal TotalHours, int VacationDays, int SickLeaveDays, int AbsentDays);
+
+public record EmployeeAttendanceDto(
+    int Id,
+    string FirstName,
+    string LastName,
+    bool IsActive,
+    IReadOnlyList<AttendanceEntryDto> Entries,
+    AttendanceSummaryDto Summary);
+
+public record MonthAttendanceDto(string Month, IReadOnlyList<EmployeeAttendanceDto> Employees);

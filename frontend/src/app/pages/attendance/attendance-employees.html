@@ -1,0 +1,67 @@
+<div class="backdrop" (click)="closed.emit()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="employees-title" (click)="$event.stopPropagation()">
+    <h2 id="employees-title">Pracownicy</h2>
+
+    @if (error(); as message) {
+      <p class="error-banner" role="alert">{{ message }}</p>
+    }
+
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Imię</th>
+          <th>Nazwisko</th>
+          <th>Aktywny</th>
+          <th class="actions">Akcje</th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (editing() === 'new') {
+          <ng-container [ngTemplateOutlet]="editRow" />
+        }
+        @for (employee of employees(); track employee.id) {
+          @if (editing() === employee.id) {
+            <ng-container [ngTemplateOutlet]="editRow" />
+          } @else {
+            <tr [class.inactive]="!employee.isActive">
+              <td>{{ employee.firstName }}</td>
+              <td>{{ employee.lastName }}</td>
+              <td>{{ employee.isActive ? 'Tak' : 'Nie' }}</td>
+              <td class="actions">
+                <button type="button" class="link" [disabled]="editing() !== null" (click)="startEdit(employee)">Edytuj</button>
+                <button type="button" class="link danger" [disabled]="editing() !== null" (click)="askDelete(employee)">Usuń</button>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+
+    <div class="footer">
+      <button type="button" class="primary" [disabled]="editing() !== null" (click)="startAdd()">+ Dodaj pracownika</button>
+      <button type="button" class="secondary" (click)="closed.emit()">Zamknij</button>
+    </div>
+  </div>
+</div>
+
+<ng-template #editRow>
+  <tr class="editing" (keydown.enter)="save()">
+    <td><input type="text" aria-label="Imię" [value]="firstName()" (input)="onText('firstName', $event)" /></td>
+    <td><input type="text" aria-label="Nazwisko" [value]="lastName()" (input)="onText('lastName', $event)" /></td>
+    <td><input type="checkbox" aria-label="Aktywny" [checked]="isActive()" (change)="onActive($event)" /></td>
+    <td class="actions">
+      <button type="button" class="link" [disabled]="busy()" (click)="save()">Zapisz</button>
+      <button type="button" class="link" (click)="cancel()">Anuluj</button>
+    </td>
+  </tr>
+</ng-template>
+
+@if (pendingDelete(); as employee) {
+  <app-confirm-dialog
+    title="Usunąć pracownika?"
+    [message]="'Pracownik ' + employee.firstName + ' ' + employee.lastName + ' zniknie z listy. Jego wpisy obecności zostaną w bazie.'"
+    [busy]="busy()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="pendingDelete.set(null)"
+  />
+}

@@ -1,0 +1,272 @@
+.print-title {
+  display: none;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 6.5rem);
+  min-height: 24rem;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.toolbar input {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.month-name {
+  margin-left: 0.5rem;
+  font-weight: 600;
+  color: var(--primary);
+  text-transform: capitalize;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.table-wrap {
+  flex: 1;
+  min-height: 8rem;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.attendance-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.attendance-table th,
+.attendance-table td {
+  padding: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.attendance-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.25rem 0;
+  background: var(--primary);
+  color: #fff;
+}
+
+.attendance-table thead th.weekend {
+  background: #3a48a8;
+}
+
+.col-name {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  min-width: 13rem;
+  padding: 0 0.6rem !important;
+  text-align: left !important;
+}
+
+tbody .col-name {
+  z-index: 1;
+  font-weight: 600;
+}
+
+.col-day {
+  min-width: 2.1rem;
+}
+
+.col-sum {
+  min-width: 4.5rem;
+  padding: 0.25rem 0.4rem !important;
+}
+
+.day-number,
+.day-name {
+  display: block;
+}
+
+.day-name {
+  font-size: 0.7rem;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.attendance-table td.weekend {
+  background: #eef0f6;
+}
+
+.cell-button {
+  width: 100%;
+  min-height: 2rem;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cell-button:hover {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.sum {
+  padding: 0 0.4rem;
+  font-weight: 600;
+}
+
+.st-present {
+  color: var(--status-done);
+}
+
+.cell-button.st-present {
+  background: var(--status-done-bg);
+}
+
+.st-vacation {
+  color: #0b5394;
+}
+
+.st-sickleave {
+  color: #7a5b00;
+}
+
+.st-absent {
+  color: var(--danger);
+}
+
+.st-excused {
+  color: #7b3f98;
+}
+
+.inactive-tag {
+  margin-left: 0.4rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+
+tr.inactive .col-name {
+  color: var(--muted);
+}
+
+.empty {
+  padding: 1rem !important;
+  color: var(--muted);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.chip {
+  display: inline-block;
+  min-width: 1.6rem;
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.chip.weekend {
+  background: #eef0f6;
+}
+
+@media print {
+  .print-title {
+    display: block;
+    margin: 0 0 2mm;
+    font-size: 11pt;
+  }
+
+  .toolbar,
+  .error-banner,
+  .inactive-tag {
+    display: none !important;
+  }
+
+  .page {
+    display: block;
+    height: auto;
+    min-height: 0;
+  }
+
+  .table-wrap {
+    overflow: visible;
+    border: none;
+  }
+
+  .attendance-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+    font-size: 6.5pt;
+  }
+
+  .attendance-table th,
+  .attendance-table td {
+    border-color: #777;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .attendance-table thead th {
+    position: static;
+    padding: 1pt 0;
+  }
+
+  .col-name {
+    position: static;
+    width: 34mm;
+    min-width: 0;
+    padding: 0 1.5mm !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .col-day {
+    min-width: 0;
+  }
+
+  .col-sum {
+    width: 14mm;
+    min-width: 0;
+    padding: 1pt !important;
+    white-space: normal;
+  }
+
+  .cell-button {
+    min-height: 5.5mm;
+    font-size: 6.5pt;
+  }
+
+  .legend {
+    margin-top: 2mm;
+    font-size: 7pt;
+  }
+}

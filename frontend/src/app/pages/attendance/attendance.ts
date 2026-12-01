@@ -1,0 +1,148 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject, signal } from '@angular/core';
+import { AttendanceEntryDto, AttendanceEntryRequest, EmployeeAttendanceDto, MonthAttendanceDto } from '../../models/api.models';
+import { AttendanceService } from '../../services/attendance.service';
+import { STATUS_INFO, cellClass, cellText, daysOfMonth, shiftMonth } from '../../shared/attendance';
+import { currentMonth, monthLabel } from '../../shared/date-utils';
+import { problemMessage } from '../../shared/problem';
+import { AttendanceEmployees } from './attendance-employees';
+import { AttendancePopover } from './attendance-popover';
+
+interface AttendanceRow {
+  readonly employee: EmployeeAttendanceDto;
+  readonly entries: ReadonlyMap<string, AttendanceEntryDto>;
+}
+
+interface PopoverState {
+  readonly employee: EmployeeAttendanceDto;
+  readonly date: string;
+  readonly top: number;
+  readonly left: number;
+}
+
+const POPOVER_WIDTH = 270;
+const POPOVER_HEIGHT = 240;
+
+@Component({
+  selector: 'app-attendance',
+  imports: [AttendancePopover, AttendanceEmployees],
+  templateUrl: './attendance.html',
+  styleUrl: './attendance.css',
+})
+export class AttendancePage {
+  private readonly service = inject(AttendanceService);
+
+  protected readonly month = signal(currentMonth(new Date()));
+  protected readonly data = signal<MonthAttendanceDto | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly popover = signal<PopoverState | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly managing = signal(false);
+
+  protected readonly legend = STATUS_INFO;
+  protected readonly cellText = cellText;
+  protected readonly cellClass = cellClass;
+  protected readonly days = computed(() => daysOfMonth(this.month()));
+  protected readonly title = computed(() => `Lista obecności – ${monthLabel(this.month())}`);
+  protected readonly rows = computed<readonly AttendanceRow[]>(() =>
+    (this.data()?.employees ?? []).map((employee) => ({
+      employee,
+      entries: new Map(employee.entries.map((entry) => [entry.date, entry])),
+    })),
+  );
+  protected readonly popoverEntry = computed(() => {
+    const open = this.popover();
+    return open ? this.rows().find((row) => row.employee.id === open.employee.id)?.entries.get(open.date) : undefined;
+  });
+
+  constructor() {
+    this.load();
+  }
+
+  protected onMonthChange(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    if (/^\d{4}-\d{2}$/.test(value)) {
+      this.setMonth(value);
+    }
+  }
+
+  protected shift(delta: number): void {
+    this.setMonth(shiftMonth(this.month(), delta));
+  }
+
+  protected openCell(employee: EmployeeAttendanceDto, date: string, event: Event): void {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const left = Math.max(4, Math.min(rect.left, window.innerWidth - POPOVER_WIDTH));
+    const below = rect.bottom + 4;
+    const top = below + POPOVER_HEIGHT > window.innerHeight ? Math.max(4, rect.top - POPOVER_HEIGHT - 4) : below;
+    this.error.set(null);
+    this.popover.set({ employee, date, top, left });
+  }
+
+  protected closePopover(): void {
+    this.popover.set(null);
+  }
+
+  protected choose(request: AttendanceEntryRequest): void {
+    const open = this.popover();
+    if (!open) {
+      return;
+    }
+    this.busy.set(true);
+    this.service.saveEntry(open.employee.id, open.date, request).subscribe({
+      next: () => this.afterChange(),
+      error: (error: HttpErrorResponse) => this.fail(error, 'Nie udało się zapisać wpisu.'),
+    });
+  }
+
+  protected clear(): void {
+    const open = this.popover();
+    if (!open) {
+      return;
+    }
+    this.busy.set(true);
+    this.service.clearEntry(open.employee.id, open.date).subscribe({
+      next: () => this.afterChange(),
+      error: (error: HttpErrorResponse) => this.fail(error, 'Nie udało się wyczyścić wpisu.'),
+    });
+  }
+
+  protected reload(): void {
+    this.load();
+  }
+
+  protected print(): void {
+    window.print();
+  }
+
+  private setMonth(month: string): void {
+    this.month.set(month);
+    this.popover.set(null);
+    this.load();
+  }
+
+  private afterChange(): void {
+    this.busy.set(false);
+    this.popover.set(null);
+    this.load();
+  }
+
+  private fail(error: HttpErrorResponse, fallback: string): void {
+    this.busy.set(false);
+    this.popover.set(null);
+    this.error.set(problemMessage(error, fallback));
+  }
+
+  private load(): void {
+    const requested = this.month();
+    this.service.month(requested).subscribe({
+      next: (data) => {
+        if (requested === this.month()) {
+          this.data.set(data);
+          this.error.set(null);
+        }
+      },
+      error: (error: HttpErrorResponse) => this.error.set(problemMessage(error, 'Nie udało się wczytać listy obecności.')),
+    });
+  }
+}
