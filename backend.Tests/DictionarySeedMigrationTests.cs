@@ -16,7 +16,7 @@ public class DictionarySeedMigrationTests
 
         await db.Database.MigrateAsync();
 
-        Assert.Equal((4, 26, 38, 8), await CountRecords(db));
+        Assert.Equal((4, 28, 40, 8), await CountRecords(db));
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public class DictionarySeedMigrationTests
         await db.Database.MigrateAsync();
         await db.Database.MigrateAsync();
 
-        Assert.Equal((4, 26, 38, 8), await CountRecords(db));
+        Assert.Equal((4, 28, 40, 8), await CountRecords(db));
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class DictionarySeedMigrationTests
     }
 
     [Fact]
-    public async Task Migrate_GroupsPairedPartsIntoSevenColumnGroups()
+    public async Task Migrate_GroupsPairedPartsIntoEightColumnGroups()
     {
         await using var connection = await OpenConnection();
         await using var db = CreateContext(connection);
@@ -60,7 +60,7 @@ public class DictionarySeedMigrationTests
             .Select(x => new { x.Key, Count = x.Count() })
             .ToListAsync();
 
-        Assert.Equal(7, groups.Count);
+        Assert.Equal(8, groups.Count);
         Assert.All(groups, group => Assert.Equal(2, group.Count));
     }
 
@@ -184,6 +184,36 @@ public class DictionarySeedMigrationTests
         Assert.NotNull(orders[1].ShippedAt);
         Assert.Null(orders[2].ShippedAt);
         Assert.Null(orders[2].ReadyToShipAt);
+    }
+
+    [Fact]
+    public async Task Migrate_SplitsPodestPartsIntoSidesAndCopiesStatusesToExistingOrders()
+    {
+        await using var connection = await OpenConnection();
+        await using var db = CreateContext(connection);
+        await db.GetService<IMigrator>().MigrateAsync("20261201065201_AddOrderShipping");
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO Orders (Id, OrderNumber, ModelOrService, FanTypeId, MaterialId, Company, Quantity, Deadline, IsUrgent, ProductionMonth, CreatedAt) VALUES " +
+            "(1, 1, 'Wielosztukowe', 1, 1, 'BECZ', 2, '2026-12-15', 0, '2026-12', '2026-12-01T10:00:00+00:00')");
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO OrderCuttingParts (OrderId, CuttingPartId, Status) VALUES (1, 18, 'Done'), (1, 19, 'NotApplicable')");
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO OrderUnitCuttingParts (OrderId, UnitNumber, CuttingPartId, Status) VALUES (1, 1, 18, 'Done'), (1, 2, 18, 'Done')");
+
+        await db.Database.MigrateAsync();
+        await db.Database.MigrateAsync();
+
+        var parts = await db.CuttingParts.OrderBy(x => x.DisplayOrder).ToListAsync();
+        Assert.Equal(28, parts.Count);
+        Assert.Equal(["Pn", "PNS", "Pb1", "Pb2", "PBS1", "PBS2", "KW"], parts.Skip(15).Take(7).Select(x => x.Code));
+        Assert.Equal(parts.Select(x => x.DisplayOrder).Distinct().Count(), parts.Count);
+        var pb2 = parts.Single(x => x.Code == "Pb2");
+        var pbs2 = parts.Single(x => x.Code == "PBS2");
+        Assert.Contains(await db.FanTypeParts.ToListAsync(), x => x.FanTypeId == 1 && x.CuttingPartId == pb2.Id);
+        Assert.Contains(await db.FanTypeParts.ToListAsync(), x => x.FanTypeId == 2 && x.CuttingPartId == pbs2.Id);
+        Assert.Equal(ProductionTaskStatus.Done, (await db.OrderCuttingParts.SingleAsync(x => x.CuttingPartId == pb2.Id)).Status);
+        Assert.Equal(ProductionTaskStatus.NotApplicable, (await db.OrderCuttingParts.SingleAsync(x => x.CuttingPartId == pbs2.Id)).Status);
+        Assert.Equal(2, await db.OrderUnitCuttingParts.CountAsync(x => x.CuttingPartId == pb2.Id && x.Status == ProductionTaskStatus.Done));
     }
 
     private static async Task<SqliteConnection> OpenConnection()

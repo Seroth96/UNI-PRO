@@ -118,12 +118,12 @@ describe('DictionariesAdminPage', () => {
         .filter((item) => item.querySelector<HTMLInputElement>('input')?.checked)
         .map((item) => item.querySelector('b')?.textContent ?? '');
 
-    it('zaznacza części przypisane do pierwszego typu i pokazuje licznik tylko dla części CNC', async () => {
+    it('zaznacza części przypisane do pierwszego typu i pokazuje licznik wszystkich części, także spoza CNC', async () => {
       await setup();
 
-      expect(checkboxes().length).toBe(7);
-      expect(checked()).toEqual(['Ł', 'TW', 'S', 'TN', 'BN']);
-      expect(one('.counter').textContent).toContain('Wybrano 5 z 7');
+      expect(checkboxes().length).toBe(8);
+      expect(checked()).toEqual(['Ł', 'TW', 'S', 'TN', 'BN', 'Kszt']);
+      expect(one('.counter').textContent).toContain('Wybrano 6 z 8');
       expect(buttonByText('Zapisz przypisania').disabled).toBe(true);
     });
 
@@ -133,7 +133,7 @@ describe('DictionariesAdminPage', () => {
       checkboxes()[3].click();
       await settle();
 
-      expect(one('.counter').textContent).toContain('Wybrano 6 z 7');
+      expect(one('.counter').textContent).toContain('Wybrano 7 z 8');
       expect(buttonByText('Zapisz przypisania').disabled).toBe(false);
 
       checkboxes()[3].click();
@@ -152,7 +152,7 @@ describe('DictionariesAdminPage', () => {
       select.dispatchEvent(new Event('change'));
       await settle();
 
-      expect(checked()).toEqual(['Ł', 'TW', 'TW2', 'TN', 'PNK']);
+      expect(checked()).toEqual(['Ł', 'TW', 'TW2', 'TN', 'PNK', 'Kszt']);
       expect(buttonByText('Zapisz przypisania').disabled).toBe(true);
 
       select.value = '4';
@@ -160,7 +160,7 @@ describe('DictionariesAdminPage', () => {
       await settle();
 
       expect(checked()).toEqual([]);
-      expect(one('.counter').textContent).toContain('Wybrano 0 z 7');
+      expect(one('.counter').textContent).toContain('Wybrano 0 z 8');
     });
 
     it('zapisuje przypisania, w tym części spoza CNC, i odświeża słowniki', async () => {

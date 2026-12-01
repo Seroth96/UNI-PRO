@@ -10,10 +10,10 @@ public class OrderCreationTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private readonly HttpClient client = factory.CreateClient();
 
     [Theory]
-    [InlineData("WP", 19, 7)]
-    [InlineData("WPM", 19, 7)]
-    [InlineData("WT", 0, 26)]
-    [InlineData("USLUGA", 0, 26)]
+    [InlineData("WP", 20, 8)]
+    [InlineData("WPM", 20, 8)]
+    [InlineData("WT", 0, 28)]
+    [InlineData("USLUGA", 0, 28)]
     public async Task CreateOrder_GeneratesStagesAndCuttingPartsFromDictionaries(string fanTypeCode, int expectedTodo, int expectedNotApplicable)
     {
         var fanTypeId = await client.GetFanTypeId(fanTypeCode);
@@ -27,7 +27,7 @@ public class OrderCreationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(8, order.Stages.Count);
         Assert.All(order.Stages, stage => Assert.Equal(ProductionTaskStatus.Todo, stage.Status));
         Assert.Equal(["W", "Pst", "Sp", "Mal/Śr", "Wy", "Sil", "M", "GOT"], order.Stages.Select(x => x.Code));
-        Assert.Equal(26, order.CuttingParts.Count);
+        Assert.Equal(28, order.CuttingParts.Count);
         Assert.Equal(expectedTodo, order.CuttingParts.Count(x => x.Status == ProductionTaskStatus.Todo));
         Assert.Equal(expectedNotApplicable, order.CuttingParts.Count(x => x.Status == ProductionTaskStatus.NotApplicable));
     }
@@ -163,7 +163,7 @@ public class OrderCreationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var missing = await client.GetAsync("/api/orders/999999");
 
         Assert.Equal(created.Id, fetched.Id);
-        Assert.Equal(26, fetched.CuttingParts.Count);
+        Assert.Equal(28, fetched.CuttingParts.Count);
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
 }

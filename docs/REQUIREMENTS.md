@@ -33,8 +33,8 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
      15. `Pt` – Podest tarcza
      16. `Pn` – Podest płyta pod silnik lub całość z bokami do gięcia
      17. `PNS` – Płyta nośna silnika WPM (CNC)
-     18. `Pb` – Podest boki 1 i 2
-     19. `PBS` – Płyta boczna silnika 1 i 2 WPM (CNC)
+     18. `Pb` – Podest boki 1 i 2 *(w aplikacji dwa osobne boki: `Pb1` – Podest bok 1 i `Pb2` – Podest bok 2, każdy z własną kolumną i statusem)*
+     19. `PBS` – Płyta boczna silnika 1 i 2 WPM (CNC) *(w aplikacji `PBS1` i `PBS2`, tak jak `Pb`)*
      20. `KW` – Kołnierz wlotu (CNC)
      21. `PW` – Płyta wlotu WPM (CNC)
      22. `KU` – Kołnierz ustalający (CNC)
@@ -47,8 +47,8 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
    - Relacja wiele-do-wielu (`FanTypeId`, `CuttingPartId`, `IsDefault`).
    - **Domyślne przypisania (seed):**
      - **Wspólne (dla `WP` i `WPM`):** `Ł`, `TW`, `TN`, `Pai`, `Kszt`, `Rw`, `Pt`, `KU`, `Tul`, `Re`, `U`, `WS`.
-     - **Tylko dla `WP`:** `S`, `BN`, `BW`, `Ti`, `Pn`, `Pb`, `KW`.
-     - **Tylko dla `WPM`:** `TW2`, `PNK`, `PBK`, `Pan`, `PNS`, `PBS`, `PW`.
+     - **Tylko dla `WP`:** `S`, `BN`, `BW`, `Ti`, `Pn`, `Pb1`, `Pb2`, `KW`.
+     - **Tylko dla `WPM`:** `TW2`, `PNK`, `PBK`, `Pan`, `PNS`, `PBS1`, `PBS2`, `PW`.
      - **Dla `USLUGA` i `WT`:** brak domyślnych części (wszystkie startowo `NotApplicable`, z możliwością ręcznego odblokowania pojedynczych detali).
 
 4. **Słownik etapów głównych produkcji (`ProductionStage`):**

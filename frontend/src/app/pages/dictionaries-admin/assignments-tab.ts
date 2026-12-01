@@ -13,8 +13,8 @@ export class AssignmentsTab {
   private readonly edited = signal<ReadonlySet<number> | null>(null);
 
   protected readonly fanTypes = computed(() => [...(this.service.current()?.fanTypes ?? [])].sort((a, b) => a.displayOrder - b.displayOrder));
-  protected readonly cncParts = computed(() =>
-    (this.service.current()?.cuttingParts ?? []).filter((part) => part.isCnc).sort((a, b) => a.displayOrder - b.displayOrder),
+  protected readonly parts = computed(() =>
+    [...(this.service.current()?.cuttingParts ?? [])].sort((a, b) => a.displayOrder - b.displayOrder),
   );
   protected readonly fanTypeId = computed(() => this.pickedFanTypeId() ?? this.fanTypes()[0]?.id ?? null);
   private readonly saved = computed<ReadonlySet<number>>(() => {
@@ -22,7 +22,7 @@ export class AssignmentsTab {
     return new Set((this.service.current()?.fanTypeParts ?? []).filter((x) => x.fanTypeId === id).map((x) => x.cuttingPartId));
   });
   protected readonly selected = computed(() => this.edited() ?? this.saved());
-  protected readonly selectedCount = computed(() => this.cncParts().filter((part) => this.selected().has(part.id)).length);
+  protected readonly selectedCount = computed(() => this.parts().filter((part) => this.selected().has(part.id)).length);
   protected readonly dirty = computed(() => {
     const edited = this.edited();
     const saved = this.saved();
@@ -58,9 +58,9 @@ export class AssignmentsTab {
 
     this.saving.set(true);
     this.error.set(null);
-    const cncIds = new Set(this.cncParts().map((part) => part.id));
-    const untouched = [...this.saved()].filter((id) => !cncIds.has(id));
-    const ids = [...this.selected()].filter((id) => cncIds.has(id));
+    const partIds = new Set(this.parts().map((part) => part.id));
+    const untouched = [...this.saved()].filter((id) => !partIds.has(id));
+    const ids = [...this.selected()].filter((id) => partIds.has(id));
     this.service.saveFanTypeParts(fanTypeId, [...untouched, ...ids]).subscribe({
       next: () => {
         this.saving.set(false);
