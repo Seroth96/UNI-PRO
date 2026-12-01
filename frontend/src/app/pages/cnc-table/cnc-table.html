@@ -18,6 +18,10 @@
     <p class="error-banner" role="alert">{{ message }}</p>
   }
 
+  @if (archived()) {
+    <p class="archive-banner" role="status">{{ archiveNotice }}</p>
+  }
+
   <div class="table-wrap">
     <table class="cnc-table">
       <thead>
@@ -28,13 +32,14 @@
           <th class="col-qty">#</th>
           <th class="col-deadline">Termin</th>
           @for (column of columns(); track column.part.id) {
-            <th class="col-part" [class.removed-column]="column.removed" [title]="column.title">{{ column.label }}</th>
+            <th class="col-part" [class.filtered-out]="column.hidden" [class.removed-column]="column.removed" [title]="column.title">{{ column.label }}</th>
           }
         </tr>
       </thead>
       <tbody>
         @for (row of rows(); track row.order.id) {
           <tr
+            [class.filtered-out]="!row.visible"
             [class.urgent]="row.alert === 'urgent'"
             [class.overdue]="row.alert === 'overdue'"
             [attr.title]="row.alert === 'urgent' ? 'Pilne zamówienie' : row.alert === 'overdue' ? 'Termin minął' : null"
@@ -73,14 +78,14 @@
             </td>
             <td class="col-deadline" [title]="row.order.deadline | date: 'dd.MM.yyyy'">{{ row.order.deadline | date: 'dd.MM' }}</td>
             @for (cell of row.cells; track $index) {
-              <td class="col-part">
+              <td class="col-part" [class.filtered-out]="columns()[$index].hidden">
                 @if (cell !== null) {
                   <app-status-cell
                     kind="part"
                     [status]="cell.part.status"
                     [tooltip]="cell.title"
                     [label]="'Zamówienie ' + row.order.orderNumber + ', detal ' + cell.part.code"
-                    [disabled]="isLocked(row.order)"
+                    [disabled]="isLocked(row.order) || archived()"
                     (changed)="onStatusChange(row.order, cell, $event)"
                   />
                   @if (progressVisible(row.order, cell.part.doneCount)) {
@@ -91,21 +96,21 @@
             }
           </tr>
           @for (unit of row.units; track unit.unitNumber) {
-              <tr class="unit-row" [class.collapsed]="!unitView.isExpanded(row.order.id)">
+              <tr class="unit-row" [class.filtered-out]="!row.visible" [class.collapsed]="!unitView.isExpanded(row.order.id)">
                 <td class="col-lp"></td>
                 <td class="col-model unit-label">Sztuka {{ unit.unitNumber }} z {{ row.order.quantity }}</td>
                 <td class="col-company"></td>
                 <td class="col-qty"></td>
                 <td class="col-deadline"></td>
                 @for (column of columns(); track column.part.id) {
-                  <td class="col-part">
+                  <td class="col-part" [class.filtered-out]="column.hidden">
                     @if (unit.cells[$index]; as status) {
                       <app-status-cell
                         kind="part"
                         [status]="status"
                         [tooltip]="'Sztuka ' + unit.unitNumber + ', ' + column.title"
                         [label]="'Zamówienie ' + row.order.orderNumber + ', sztuka ' + unit.unitNumber + ', detal ' + column.part.code"
-                        [disabled]="isLocked(row.order)"
+                        [disabled]="isLocked(row.order) || archived()"
                         (changed)="onUnitStatusChange(row.order, unit.unitNumber, column, $event)"
                       />
                     }
@@ -118,6 +123,11 @@
             <td class="empty" [attr.colspan]="columns().length + 5">
               {{ loading() ? 'Ładowanie...' : 'Brak zamówień dla wybranych filtrów.' }}
             </td>
+          </tr>
+        }
+        @if (rows().length > 0 && visibleCount() === 0) {
+          <tr class="no-print">
+            <td class="empty" [attr.colspan]="columns().length + 5">Brak zamówień dla wybranych filtrów.</td>
           </tr>
         }
       </tbody>

@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
-import { OrderFilters } from '../models/api.models';
-import { currentMonth } from './date-utils';
+import { OrderDto, OrderFilters } from '../models/api.models';
+import { currentMonth, isArchivedMonth } from './date-utils';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -11,6 +11,8 @@ export class OrderFilterState {
   readonly search = signal('');
   readonly hideDone = signal(false);
 
+  readonly archived = computed(() => isArchivedMonth(this.month()));
+
   readonly value = computed<OrderFilters>(() => ({
     month: this.month(),
     fanTypeCode: this.fanTypeCode(),
@@ -20,6 +22,21 @@ export class OrderFilterState {
   }));
 
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+  matches(order: OrderDto): boolean {
+    const fanTypeCode = this.fanTypeCode();
+    const search = this.search().trim().toLowerCase();
+    if (fanTypeCode && order.fanTypeCode !== fanTypeCode) {
+      return false;
+    }
+    if (this.hideDone() && order.stages.some((stage) => stage.code === 'GOT' && stage.status === 'Done')) {
+      return false;
+    }
+    return (
+      search === '' ||
+      [order.modelOrService, order.company, order.motorNote, order.notes].some((text) => text?.toLowerCase().includes(search))
+    );
+  }
 
   onFanTypeChange(event: Event): void {
     this.fanTypeCode.set(this.inputValue(event));

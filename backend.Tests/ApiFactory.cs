@@ -16,15 +16,23 @@ public class TestClock : TimeProvider
     public override DateTimeOffset GetUtcNow() => fixedNow ?? base.GetUtcNow();
 }
 
+public class LockedMonthsApiFactory : ApiFactory
+{
+    protected override int EditableMonthsBack => 2;
+}
+
 public class ApiFactory : WebApplicationFactory<Program>
 {
     private readonly string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
 
     public TestClock Clock { get; } = new();
 
+    protected virtual int EditableMonthsBack => 1200;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Default", $"Data Source={Path.Combine(directory, "unipro.db")}");
+        builder.UseSetting("Orders:EditableMonthsBack", EditableMonthsBack.ToString());
         builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(Clock));
     }
 

@@ -4,7 +4,6 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import {
   DictionaryDto,
   OrderDto,
-  OrderFilters,
   ProductionStageDto,
   ProductionTaskStatus,
   ShippingStatus,
@@ -12,7 +11,7 @@ import {
 import { DictionariesService } from '../../services/dictionaries.service';
 import { OrdersService } from '../../services/orders.service';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
-import { isCarriedOver, monthLabel, monthShort } from '../../shared/date-utils';
+import { ARCHIVE_NOTICE, isCarriedOver, monthLabel, monthShort } from '../../shared/date-utils';
 import { MaterialBadge, materialBadge } from '../../shared/material-badge';
 import { OrderAlert, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
@@ -52,6 +51,7 @@ interface Notice {
 
 interface OrderRow {
   readonly order: OrderDto;
+  readonly visible: boolean;
   readonly cells: readonly StageCell[];
   readonly alert: OrderAlert | null;
   readonly material: MaterialBadge | null;
@@ -74,6 +74,8 @@ export class ProductionTablePage {
   protected readonly filters = new OrderFilterState();
   protected readonly unitView = new UnitExpansion();
   protected readonly progressVisible = showProgress;
+  protected readonly archived = this.filters.archived;
+  protected readonly archiveNotice = ARCHIVE_NOTICE;
   protected readonly canEdit = canEdit;
   protected readonly canShowDelete = canShowDelete;
   protected readonly nextStep = nextShippingStep;
@@ -109,6 +111,7 @@ export class ProductionTablePage {
     const selectedMonth = this.filters.month();
     return this.orders().map((order) => ({
       order,
+      visible: this.filters.matches(order),
       alert: orderAlert(order, this.today),
       carriedFrom: isCarriedOver(order.productionMonth, selectedMonth) ? monthShort(order.productionMonth) : null,
       material: materialBadge(order, materials),
@@ -123,6 +126,8 @@ export class ProductionTablePage {
     }));
   });
 
+  protected readonly visibleCount = computed(() => this.rows().filter((row) => row.visible).length);
+
   constructor() {
     this.dictionariesService.load().subscribe({
       next: (dictionary) => this.dictionary.set(dictionary),
@@ -130,9 +135,9 @@ export class ProductionTablePage {
     });
 
     effect(() => {
-      const filters = this.filters.value();
+      const month = this.filters.month();
       this.reloadTick();
-      untracked(() => this.loadOrders(filters));
+      untracked(() => this.loadOrders(month));
     });
   }
 
@@ -170,7 +175,7 @@ export class ProductionTablePage {
 
   protected moveShipping(order: OrderDto, status: ShippingStatus): void {
     this.error.set(null);
-    this.ordersService.setShipping(order.id, status).subscribe({
+    this.ordersService.setShipping(order.id, status, this.filters.month()).subscribe({
       next: (saved) => this.orders.update((orders) => replaceOrder(orders, saved)),
       error: (error: HttpErrorResponse) => this.error.set(problemMessage(error, 'Nie udało się zmienić statusu wysyłki.')),
     });
@@ -256,10 +261,10 @@ export class ProductionTablePage {
     });
   }
 
-  private loadOrders(filters: OrderFilters): void {
+  private loadOrders(month: string): void {
     const sequence = ++this.requestSequence;
     this.loading.set(true);
-    this.ordersService.list(filters).subscribe({
+    this.ordersService.list({ month, fanTypeCode: '', search: '', hideDone: false, includeCarryOver: true }).subscribe({
       next: (orders) => {
         if (sequence === this.requestSequence) {
           this.orders.set(orders);

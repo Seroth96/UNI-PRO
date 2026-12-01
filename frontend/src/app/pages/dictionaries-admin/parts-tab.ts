@@ -20,7 +20,6 @@ export class PartsTab {
   readonly form = new FormGroup({
     code: textControl([notBlank]),
     name: textControl([notBlank]),
-    isCnc: new FormControl(true, { nonNullable: true }),
     displayOrder: new FormControl<number | null>(0, [Validators.required, Validators.min(0)]),
   });
 
@@ -35,13 +34,13 @@ export class PartsTab {
 
   protected startAdd(): void {
     const next = Math.max(0, ...this.rows().map((row) => row.displayOrder)) + 1;
-    this.form.reset({ code: '', name: '', isCnc: true, displayOrder: next });
+    this.form.reset({ code: '', name: '', displayOrder: next });
     this.columnGroup = null;
     this.open('new');
   }
 
   protected startEdit(row: CuttingPartDto): void {
-    this.form.reset({ code: row.code, name: row.name, isCnc: row.isCnc, displayOrder: row.displayOrder });
+    this.form.reset({ code: row.code, name: row.name, displayOrder: row.displayOrder });
     this.columnGroup = row.columnGroup;
     this.open(row.id);
   }
@@ -51,7 +50,7 @@ export class PartsTab {
     this.error.set(null);
   }
 
-  protected fieldError(name: 'code' | 'name' | 'displayOrder' | 'isCnc'): string | null {
+  protected fieldError(name: 'code' | 'name' | 'displayOrder'): string | null {
     const server = this.serverErrors()[name];
     if (server?.length) {
       return server[0];
@@ -73,7 +72,6 @@ export class PartsTab {
     const request = {
       code: value.code.trim(),
       name: value.name.trim(),
-      isCnc: value.isCnc,
       displayOrder: value.displayOrder,
       columnGroup: this.columnGroup,
     };

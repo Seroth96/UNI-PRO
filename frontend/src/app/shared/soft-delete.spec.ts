@@ -8,7 +8,7 @@ describe('oznaczanie usuniętych elementów', () => {
     ...order,
     cuttingParts: [
       ...order.cuttingParts,
-      { cuttingPartId: 99, code, name: 'Stara część', isCnc: true, displayOrder: 3.5, columnGroup: null, status: 'Done', isRemoved: true, doneCount: null },
+      { cuttingPartId: 99, code, name: 'Stara część', displayOrder: 3.5, columnGroup: null, status: 'Done', isRemoved: true, doneCount: null },
     ],
   });
 

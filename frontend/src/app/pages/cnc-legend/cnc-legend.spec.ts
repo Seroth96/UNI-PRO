@@ -40,15 +40,15 @@ describe('CncLegend', () => {
     expect(codes).toEqual(['Ł', 'TW', 'S', 'TW2', 'TN', 'BN', 'PNK', 'Kszt']);
   });
 
-  it('pokazuje pełną nazwę i znacznik CNC tylko dla części CNC', () => {
+  it('pokazuje kod i pełną nazwę części bez znacznika CNC', () => {
     const fixture = create();
 
     const items = Array.from(root(fixture).querySelectorAll('.parts li'));
 
-    expect(text(items[0])).toBe('Ł Łopatki CNC');
-    expect(items[0].querySelector('.cnc')?.textContent?.trim()).toBe('CNC');
-    expect(items[7].querySelector('.cnc')).toBeNull();
-    expect(text(items[7])).toBe('Kszt Kształtka');
+    expect(text(items[0])).toContain('Łopatki');
+    expect(text(items[0])).not.toContain('CNC');
+    expect(items[0].querySelector('.cnc')).toBeNull();
+    expect(text(items[7])).toBe('KsztKształtka');
   });
 
   it('w tooltipie wskazuje typy, dla których część jest domyślna', () => {

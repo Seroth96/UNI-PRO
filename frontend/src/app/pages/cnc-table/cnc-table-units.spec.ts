@@ -98,7 +98,7 @@ describe('CncTablePage: sztuki zamówienia', () => {
       unitNumber: 2,
       cuttingPartId: 1,
       status: 'InProgress',
-      main: { cuttingPartId: 1, code: 'Ł', name: 'Łopatki', isCnc: true, displayOrder: 1, columnGroup: null, status: 'InProgress', isRemoved: false, doneCount: 0 },
+      main: { cuttingPartId: 1, code: 'Ł', name: 'Łopatki', displayOrder: 1, columnGroup: null, status: 'InProgress', isRemoved: false, doneCount: 0 },
     });
     fixture.detectChanges();
 
@@ -132,7 +132,7 @@ describe('CncTablePage: sztuki zamówienia', () => {
       cuttingPartId: 1,
       code: 'Ł',
       name: 'Łopatki',
-      isCnc: true,
+     
       displayOrder: 1,
       columnGroup: null,
       status: 'InProgress',

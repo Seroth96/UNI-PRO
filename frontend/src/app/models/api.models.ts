@@ -15,7 +15,6 @@ export interface CuttingPartDto {
   readonly id: number;
   readonly code: string;
   readonly name: string;
-  readonly isCnc: boolean;
   readonly displayOrder: number;
   readonly columnGroup: string | null;
 }
@@ -95,7 +94,6 @@ export interface OrderCuttingPartDto {
   readonly cuttingPartId: number;
   readonly code: string;
   readonly name: string;
-  readonly isCnc: boolean;
   readonly displayOrder: number;
   readonly columnGroup: string | null;
   readonly status: ProductionTaskStatus;
@@ -174,7 +172,6 @@ export interface FanTypeRequest {
 export interface CuttingPartRequest {
   readonly code: string;
   readonly name: string;
-  readonly isCnc: boolean;
   readonly displayOrder: number;
   readonly columnGroup: string | null;
 }

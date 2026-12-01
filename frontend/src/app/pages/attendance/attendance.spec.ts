@@ -1,4 +1,4 @@
-﻿import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EmployeeAttendanceDto, MonthAttendanceDto } from '../../models/api.models';
@@ -313,6 +313,36 @@ describe('AttendancePage', () => {
     expect(clear.request.method).toBe('DELETE');
     clear.flush(null);
     http.expectOne(isMonth).flush({ month: '2026-12', employees: [ANNA] });
+  });
+
+  it('w miesiącu starszym niż 2 miesiące pokazuje pasek archiwum i nie otwiera okienka edycji', async () => {
+    const fixture = await setup();
+    const year = root(fixture).querySelector<HTMLSelectElement>('app-month-select select[aria-label="Rok"]')!;
+
+    year.value = '2026';
+    year.dispatchEvent(new Event('change'));
+    const month = root(fixture).querySelector<HTMLSelectElement>('app-month-select select[aria-label="Miesiąc"]')!;
+    month.value = '9';
+    month.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    http.match((request) => request.url === '/api/attendance').forEach((request) => request.flush({ month: '2026-09', employees: [ANNA] }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(root(fixture).querySelector('.archive-banner')?.textContent).toContain('Widok archiwalny');
+    const buttons = Array.from(root(fixture).querySelectorAll<HTMLButtonElement>('tbody .cell-button'));
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons.every((button) => button.disabled)).toBe(true);
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(root(fixture).querySelector('app-attendance-popover')).toBeNull();
+  });
+
+  it('w miesiącach do 2 miesięcy wstecz zostawia edycję włączoną', async () => {
+    const fixture = await setup();
+
+    expect(root(fixture).querySelector('.archive-banner')).toBeNull();
+    expect(cells(fixture)[0].disabled).toBe(false);
   });
 
   it('po zmianie miesiąca pobiera nowy miesiąc', async () => {

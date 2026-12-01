@@ -41,11 +41,11 @@ describe('buildCncColumns', () => {
     expect(buildCncColumns(shuffled, CNC_LINKS, 'WPM').map((column) => column.label)).toEqual(['Ł', 'TW', 'TW2', 'TN', 'PNK', 'Kszt']);
   });
 
-  it('buduje tooltipy z pełną nazwą i oznaczeniem CNC', () => {
+  it('buduje tooltipy z kodem i pełną nazwą części', () => {
     const columns = buildCncColumns(CNC_PARTS, CNC_LINKS, '');
 
-    expect(columns[0].title).toBe('Ł – Łopatki (CNC)');
-    expect(columns[2].title).toBe('S – Spirala (CNC)');
+    expect(columns[0].title).toBe('Ł – Łopatki');
+    expect(columns[2].title).toBe('S – Spirala');
     expect(columns[7].title).toBe('Kszt – Kształtka');
   });
 
@@ -64,7 +64,7 @@ describe('pickCell', () => {
     const cell = pickCell(column('Ł'), makeCncOrder('WP'));
 
     expect(cell?.part.code).toBe('Ł');
-    expect(cell?.title).toBe('Ł – Łopatki (CNC)');
+    expect(cell?.title).toBe('Ł – Łopatki');
     expect(cell?.part.status).toBe('Todo');
   });
 

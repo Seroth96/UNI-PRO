@@ -300,16 +300,16 @@ describe('DictionariesAdminPage', () => {
       await openTab('Części CNC');
     });
 
-    it('wyświetla części z oznaczeniem CNC', async () => {
+    it('wyświetla części bez kolumny i pola CNC', async () => {
       const rows = all('tbody tr');
 
       expect(rows.length).toBe(8);
       expect(rows[0].textContent).toContain('Ł');
-      expect(rows[0].textContent).toContain('Tak');
-      expect(rows[7].textContent).toContain('Nie');
+      expect(all('thead th').map((header) => header.textContent?.trim())).toEqual(['Kod', 'Nazwa', 'Kolejność', 'Akcje']);
+      expect(rows[0].textContent).not.toContain('Tak');
     });
 
-    it('dodaje część z domyślnie włączonym CNC', async () => {
+    it('dodaje część bez wysyłania oznaczenia CNC', async () => {
       buttonByText('+ Dodaj część').click();
       await settle();
       await type('input[aria-label=Kod]', 'X1');
@@ -317,7 +317,7 @@ describe('DictionariesAdminPage', () => {
       buttonByText('Zapisz').click();
 
       const post = http.expectOne('/api/dictionaries/cutting-parts');
-      expect(post.request.body).toEqual({ code: 'X1', name: 'Nowa część', isCnc: true, displayOrder: 14, columnGroup: null });
+      expect(post.request.body).toEqual({ code: 'X1', name: 'Nowa część', displayOrder: 14, columnGroup: null });
       post.flush({});
       http.expectOne('/api/dictionaries').flush(CNC_DICTIONARY);
       await settle();

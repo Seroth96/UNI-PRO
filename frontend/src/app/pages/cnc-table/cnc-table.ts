@@ -1,11 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { MaterialBadge, materialBadge } from '../../shared/material-badge';
-import { DictionaryDto, OrderDto, OrderFilters, ProductionTaskStatus } from '../../models/api.models';
+import { DictionaryDto, OrderDto, ProductionTaskStatus } from '../../models/api.models';
 import { DictionariesService } from '../../services/dictionaries.service';
 import { OrdersService } from '../../services/orders.service';
 import { CncCell, CncColumn, buildCncColumns, pickCell } from '../../shared/cnc-columns';
-import { isCarriedOver, monthLabel, monthShort } from '../../shared/date-utils';
+import { ARCHIVE_NOTICE, isCarriedOver, monthLabel, monthShort } from '../../shared/date-utils';
 import { OrderAlert, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
@@ -15,8 +15,13 @@ import { UnitExpansion } from '../../shared/unit-expansion';
 import { StatusCell } from '../../shared/status-cell';
 import { CncLegend } from '../cnc-legend/cnc-legend';
 
+interface ScreenColumn extends CncColumn {
+  readonly hidden: boolean;
+}
+
 interface CncRow {
   readonly order: OrderDto;
+  readonly visible: boolean;
   readonly alert: OrderAlert | null;
   readonly material: MaterialBadge | null;
   readonly carriedFrom: string | null;
@@ -44,6 +49,8 @@ export class CncTablePage {
   protected readonly filters = new OrderFilterState();
   protected readonly unitView = new UnitExpansion();
   protected readonly progressVisible = showProgress;
+  protected readonly archived = this.filters.archived;
+  protected readonly archiveNotice = ARCHIVE_NOTICE;
   protected readonly isLocked = isLocked;
   protected readonly dictionary = signal<DictionaryDto | null>(null);
   protected readonly orders = signal<readonly OrderDto[]>([]);
@@ -59,9 +66,10 @@ export class CncTablePage {
       `Zbiorcza tabela produkcji wentylatorów – detale CNC – ${this.filters.month() ? monthLabel(this.filters.month()) : 'wszystkie miesiące'}`,
   );
 
-  protected readonly columns = computed(() =>
-    buildCncColumns(this.cuttingParts(), this.fanTypeParts(), this.filters.fanTypeCode(), this.orders()),
-  );
+  protected readonly columns = computed<readonly ScreenColumn[]>(() => {
+    const shown = new Set(buildCncColumns(this.cuttingParts(), this.fanTypeParts(), this.filters.fanTypeCode(), this.orders()).map((column) => column.part.id));
+    return buildCncColumns(this.cuttingParts(), this.fanTypeParts(), '', this.orders()).map((column) => ({ ...column, hidden: !shown.has(column.part.id) }));
+  });
 
   protected readonly rows = computed<readonly CncRow[]>(() => {
     const columns = this.columns();
@@ -69,6 +77,7 @@ export class CncTablePage {
     const selectedMonth = this.filters.month();
     return this.orders().map((order) => ({
       order,
+      visible: this.filters.matches(order),
       alert: orderAlert(order, this.today),
       carriedFrom: isCarriedOver(order.productionMonth, selectedMonth) ? monthShort(order.productionMonth) : null,
       material: materialBadge(order, materials),
@@ -80,6 +89,8 @@ export class CncTablePage {
     }));
   });
 
+  protected readonly visibleCount = computed(() => this.rows().filter((row) => row.visible).length);
+
   protected readonly hasMultiUnitOrders = computed(() => this.orders().some((order) => order.units.length > 0));
 
   constructor() {
@@ -89,8 +100,8 @@ export class CncTablePage {
     });
 
     effect(() => {
-      const filters = this.filters.value();
-      untracked(() => this.loadOrders(filters));
+      const month = this.filters.month();
+      untracked(() => this.loadOrders(month));
     });
   }
 
@@ -126,10 +137,10 @@ export class CncTablePage {
     });
   }
 
-  private loadOrders(filters: OrderFilters): void {
+  private loadOrders(month: string): void {
     const sequence = ++this.requestSequence;
     this.loading.set(true);
-    this.ordersService.list(filters).subscribe({
+    this.ordersService.list({ month, fanTypeCode: '', search: '', hideDone: false, includeCarryOver: true }).subscribe({
       next: (orders) => {
         if (sequence === this.requestSequence) {
           this.orders.set(orders);

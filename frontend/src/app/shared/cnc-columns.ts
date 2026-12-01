@@ -12,8 +12,8 @@ export interface CncCell {
   readonly title: string;
 }
 
-export function partLabel(part: Pick<CuttingPartDto, 'code' | 'name' | 'isCnc'>): string {
-  return `${part.code} – ${part.name}${part.isCnc ? ' (CNC)' : ''}`;
+export function partLabel(part: Pick<CuttingPartDto, 'code' | 'name'>): string {
+  return `${part.code} – ${part.name}`;
 }
 
 export function buildCncColumns(
@@ -37,7 +37,6 @@ export function buildCncColumns(
           id: part.cuttingPartId,
           code: part.code,
           name: part.name,
-          isCnc: part.isCnc,
           displayOrder: part.displayOrder,
           columnGroup: part.columnGroup,
         };

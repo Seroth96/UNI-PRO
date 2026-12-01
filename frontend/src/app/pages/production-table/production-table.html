@@ -13,11 +13,17 @@
     </label>
     <button type="button" class="secondary" (click)="openTrash()">Usunięte</button>
     <button type="button" class="secondary" (click)="print()">Drukuj</button>
-    <button type="button" class="primary" (click)="openCreate()">+ Nowe zamówienie</button>
+    @if (!archived()) {
+      <button type="button" class="primary" (click)="openCreate()">+ Nowe zamówienie</button>
+    }
   </app-order-filter-bar>
 
   @if (error(); as message) {
     <p class="error-banner" role="alert">{{ message }}</p>
+  }
+
+  @if (archived()) {
+    <p class="archive-banner" role="status">{{ archiveNotice }}</p>
   }
 
   @if (notice(); as current) {
@@ -40,7 +46,7 @@
           <th class="col-qty">#</th>
           <th class="col-deadline">Termin</th>
           @for (stage of stages(); track stage.id) {
-            <th class="col-stage" [title]="stage.name">{{ stage.code }}</th>
+            <th class="col-stage" [class.col-motor]="stage.code === 'Sil'" [title]="stage.name">{{ stage.code }}</th>
           }
           <th class="col-actions">Akcje</th>
         </tr>
@@ -48,6 +54,7 @@
       <tbody>
         @for (row of rows(); track row.order.id) {
           <tr
+            [class.filtered-out]="!row.visible"
             [class.urgent]="row.alert === 'urgent'"
             [class.overdue]="row.alert === 'overdue'"
             [class.ready]="isFinalStageDone(row.order)"
@@ -92,12 +99,12 @@
             </td>
             <td class="col-deadline" [title]="row.order.deadline | date: 'dd.MM.yyyy'">{{ row.order.deadline | date: 'dd.MM' }}</td>
             @for (cell of row.cells; track cell.stage.id) {
-              <td class="col-stage">
+              <td class="col-stage" [class.col-motor]="cell.stage.code === 'Sil'">
                 @if (cell.status !== null) {
                   <app-status-cell
                     [status]="cell.status"
                     [label]="'Zamówienie ' + row.order.orderNumber + ', etap ' + cell.stage.code"
-                    [disabled]="isLocked(row.order)"
+                    [disabled]="isLocked(row.order) || archived()"
                     (changed)="onStatusChange(row.order, cell.stage, $event)"
                   />
                   @if (progressVisible(row.order, cell.doneCount)) {
@@ -110,35 +117,35 @@
               </td>
             }
             <td class="col-actions">
-              @if (canEdit(row.order)) {
+              @if (canEdit(row.order) && !archived()) {
                 <button type="button" class="link" (click)="openEdit(row.order)">Edytuj</button>
                 @if (canShowDelete(row.order, row.carriedFrom !== null)) {
                   <button type="button" class="link danger" (click)="askDelete(row.order)">Usuń</button>
                 }
               }
-              @if (nextStep(row.order); as step) {
+              @if (!archived() && nextStep(row.order); as step) {
                 <button type="button" class="primary step" (click)="moveShipping(row.order, step.next)">{{ step.label }}</button>
               }
-              @if (previousStatus(row.order); as previous) {
+              @if (!archived() && previousStatus(row.order); as previous) {
                 <button type="button" class="link" title="Cofnij ostatni krok wysyłki" (click)="moveShipping(row.order, previous)">Cofnij</button>
               }
             </td>
           </tr>
           @for (unit of row.units; track unit.unitNumber) {
-              <tr class="unit-row" [class.collapsed]="!unitView.isExpanded(row.order.id)">
+              <tr class="unit-row" [class.filtered-out]="!row.visible" [class.collapsed]="!unitView.isExpanded(row.order.id)">
                 <td class="col-lp"></td>
                 <td class="col-model unit-label">Sztuka {{ unit.unitNumber }} z {{ row.order.quantity }}</td>
                 <td class="col-company"></td>
                 <td class="col-qty"></td>
                 <td class="col-deadline"></td>
                 @for (cell of row.cells; track cell.stage.id) {
-                  <td class="col-stage">
+                  <td class="col-stage" [class.col-motor]="cell.stage.code === 'Sil'">
                     @if (unit.cells[$index]; as status) {
                       <app-status-cell
                         [status]="status"
                         [label]="'Zamówienie ' + row.order.orderNumber + ', sztuka ' + unit.unitNumber + ', etap ' + cell.stage.code"
                         [tooltip]="'Sztuka ' + unit.unitNumber + ', ' + cell.stage.name"
-                        [disabled]="isLocked(row.order)"
+                        [disabled]="isLocked(row.order) || archived()"
                         (changed)="onUnitStatusChange(row.order, unit.unitNumber, cell.stage, $event)"
                       />
                     }
@@ -152,6 +159,11 @@
             <td class="empty" [attr.colspan]="stages().length + 6">
               {{ loading() ? 'Ładowanie...' : 'Brak zamówień dla wybranych filtrów.' }}
             </td>
+          </tr>
+        }
+        @if (rows().length > 0 && visibleCount() === 0) {
+          <tr class="no-print">
+            <td class="empty" [attr.colspan]="stages().length + 6">Brak zamówień dla wybranych filtrów.</td>
           </tr>
         }
       </tbody>

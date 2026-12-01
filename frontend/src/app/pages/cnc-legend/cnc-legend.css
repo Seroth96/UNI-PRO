@@ -48,16 +48,6 @@
   color: var(--primary);
 }
 
-.cnc {
-  margin-left: 0.2rem;
-  padding: 0 0.25rem;
-  border-radius: 3px;
-  background: #e8ebfa;
-  color: var(--primary);
-  font-size: 0.65rem;
-  font-weight: 700;
-}
-
 @media print {
   .legend {
     display: none;

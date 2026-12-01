@@ -17,7 +17,7 @@ public static class OrderShipping
     public static bool IsFinalStageDone(Order order) =>
         order.Stages.Any(x => x.ProductionStage.Code == "GOT" && x.Status == ProductionTaskStatus.Done);
 
-    public static string? Transition(Order order, ShippingStatus target)
+    public static string? Transition(Order order, ShippingStatus target, DateTime now)
     {
         var current = StatusOf(order);
         if (target == current + 1)
@@ -27,7 +27,6 @@ public static class OrderShipping
                 return "Najpierw oznacz etap GOT jako gotowy.";
             }
 
-            var now = DateTime.UtcNow;
             switch (target)
             {
                 case ShippingStatus.ReadyToShip:
