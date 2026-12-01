@@ -27,6 +27,7 @@ import {
   previousShippingStatus,
 } from '../../shared/order-shipping';
 import { usePrintOrientation } from '../../shared/print-page';
+import { fillerCount } from '../../shared/print-rows';
 import { problemMessage } from '../../shared/problem';
 import { UnitExpansion } from '../../shared/unit-expansion';
 import { StatusCell } from '../../shared/status-cell';
@@ -127,6 +128,7 @@ export class ProductionTablePage {
     }));
   });
 
+  protected readonly fillerRows = computed(() => fillerCount(this.rows().length));
   protected readonly visibleCount = computed(() => this.rows().filter((row) => row.visible).length);
 
   constructor() {

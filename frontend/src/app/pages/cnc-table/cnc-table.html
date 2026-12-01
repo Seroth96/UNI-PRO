@@ -119,10 +119,22 @@
               </tr>
           }
         } @empty {
-          <tr>
+          <tr class="no-print">
             <td class="empty" [attr.colspan]="columns().length + 5">
               {{ loading() ? 'Ładowanie...' : 'Brak zamówień dla wybranych filtrów.' }}
             </td>
+          </tr>
+        }
+        @for (filler of fillerRows(); track filler) {
+          <tr class="print-filler" aria-hidden="true">
+            <td class="col-lp"></td>
+            <td class="col-model"></td>
+            <td class="col-company"></td>
+            <td class="col-qty"></td>
+            <td class="col-deadline"></td>
+            @for (column of columns(); track column.part.id) {
+              <td class="col-part"></td>
+            }
           </tr>
         }
         @if (rows().length > 0 && visibleCount() === 0) {

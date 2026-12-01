@@ -81,7 +81,7 @@ describe('ProductionTablePage', () => {
       makeOrder({ id: 2, productionMonth: currentMonth(new Date()) }),
     ]);
 
-    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr'));
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.print-filler)'));
     const badge = rows[0].querySelector<HTMLElement>('.carried');
 
     expect(badge?.textContent).toContain('↪');
@@ -101,7 +101,7 @@ describe('ProductionTablePage', () => {
   it('pokazuje dane zamówienia z polskim formatem terminu i notatką przy silniku', async () => {
     const fixture = await setup([makeOrder({ deadline: '2026-12-15', motorNote: 'D', orderNumber: 7 })]);
 
-    const row = root(fixture).querySelector('tbody tr') as HTMLElement;
+    const row = root(fixture).querySelector('tbody tr:not(.print-filler)') as HTMLElement;
 
     expect(row.querySelector('.col-lp')?.textContent?.trim()).toBe('7');
     expect(row.querySelector('.col-model')?.textContent).toContain('WP256/401RD90');
@@ -119,7 +119,7 @@ describe('ProductionTablePage', () => {
       makeOrder({ id: 3, materialId: 3, materialCode: '316', materialName: 'Stal kwasoodporna 316' }),
     ]);
 
-    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr'));
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.print-filler)'));
     const badges = rows.map((row) => row.querySelector<HTMLElement>('.material'));
 
     expect(badges[0]).toBeNull();
@@ -135,7 +135,7 @@ describe('ProductionTablePage', () => {
       makeOrder({ id: 2, fanTypeCode: 'STARY', fanTypeRemoved: true, materialId: 9, materialCode: 'X9', materialName: 'Stary materiał', materialRemoved: true }),
     ]);
 
-    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr'));
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.print-filler)'));
 
     expect(rows[0].querySelector('.removed-mark')).toBeNull();
     expect(rows[1].querySelector('.fan-type')?.textContent?.trim()).toBe('STARY');
@@ -152,7 +152,7 @@ describe('ProductionTablePage', () => {
       makeOrder({ id: 4 }),
     ]);
 
-    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr'));
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.print-filler)'));
 
     expect(rows.map((row) => row.classList.contains('urgent'))).toEqual([true, false, false, false]);
     expect(rows.map((row) => row.classList.contains('overdue'))).toEqual([false, true, false, false]);
@@ -195,7 +195,7 @@ describe('ProductionTablePage', () => {
     checkbox.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    const rows = Array.from(root(fixture).querySelectorAll('tbody tr'));
+    const rows = Array.from(root(fixture).querySelectorAll('tbody tr:not(.print-filler)'));
     expect(rows.map((row) => row.classList.contains('filtered-out'))).toEqual([true, false]);
   });
 
@@ -208,7 +208,7 @@ describe('ProductionTablePage', () => {
     await new Promise((resolve) => setTimeout(resolve, 350));
     fixture.detectChanges();
 
-    const rows = Array.from(root(fixture).querySelectorAll('tbody tr'));
+    const rows = Array.from(root(fixture).querySelectorAll('tbody tr:not(.print-filler)'));
     expect(rows[0].classList.contains('filtered-out')).toBe(true);
     expect(rows[1].classList.contains('no-print')).toBe(true);
     expect(rows[1].textContent).toContain('Brak zamówień dla wybranych filtrów');
@@ -219,7 +219,7 @@ describe('ProductionTablePage', () => {
       makeOrder({ id: 1, fanTypeCode: 'WP', company: 'BECZ', modelOrService: 'WP256' }),
       makeOrder({ id: 2, fanTypeCode: 'WPM', company: 'UN', modelOrService: 'WPM400', motorNote: 'GAL' }),
     ]);
-    const hidden = (): boolean[] => Array.from(root(fixture).querySelectorAll('tbody tr')).map((row) => row.classList.contains('filtered-out'));
+    const hidden = (): boolean[] => Array.from(root(fixture).querySelectorAll('tbody tr:not(.print-filler)')).map((row) => row.classList.contains('filtered-out'));
     const typeSelect = root(fixture).querySelector('.filters select:not([aria-label])') as HTMLSelectElement;
 
     typeSelect.value = 'WPM';

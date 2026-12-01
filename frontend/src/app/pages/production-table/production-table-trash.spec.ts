@@ -71,7 +71,7 @@ describe('ProductionTablePage: usunięte zamówienia', () => {
 
     expect(root(fixture).querySelector('.notice')?.textContent).toContain('Przywrócono zamówienie WP440 (BECZ).');
     expect(button(fixture, 'Cofnij usunięcie')).toBeUndefined();
-    expect(root(fixture).querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(root(fixture).querySelectorAll('tbody tr:not(.print-filler)')).toHaveLength(1);
   });
 
   it('pozwala zamknąć komunikat', async () => {
@@ -113,7 +113,7 @@ describe('ProductionTablePage: usunięte zamówienia', () => {
     fixture.detectChanges();
 
     expect(root(fixture).querySelector('.notice')?.textContent).toContain('Przywrócono zamówienie Stare (BECZ).');
-    expect(root(fixture).querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(root(fixture).querySelectorAll('tbody tr:not(.print-filler)')).toHaveLength(1);
 
     root(fixture).querySelector<HTMLButtonElement>('app-removed-orders .actions button')?.click();
     fixture.detectChanges();
