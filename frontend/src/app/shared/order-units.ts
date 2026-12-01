@@ -1,3 +1,4 @@
+import { currentMonth } from './date-utils';
 import {
   OrderCuttingPartDto,
   OrderDto,
@@ -24,7 +25,7 @@ export function showProgress(order: Pick<OrderDto, 'quantity'>, doneCount: numbe
   return order.quantity > 1 && doneCount !== null && doneCount > 0 && doneCount < order.quantity;
 }
 
-export function setStageStatus(order: OrderDto, stageId: number, status: ProductionTaskStatus): OrderDto {
+function applyStageStatus(order: OrderDto, stageId: number, status: ProductionTaskStatus): OrderDto {
   const count = order.units.length;
   return {
     ...order,
@@ -38,7 +39,7 @@ export function setStageStatus(order: OrderDto, stageId: number, status: Product
   };
 }
 
-export function setPartStatus(order: OrderDto, cuttingPartId: number, status: ProductionTaskStatus): OrderDto {
+function applyPartStatus(order: OrderDto, cuttingPartId: number, status: ProductionTaskStatus): OrderDto {
   const count = order.units.length;
   return {
     ...order,
@@ -52,7 +53,7 @@ export function setPartStatus(order: OrderDto, cuttingPartId: number, status: Pr
   };
 }
 
-export function setUnitStageStatus(order: OrderDto, unitNumber: number, stageId: number, status: ProductionTaskStatus): OrderDto {
+function applyUnitStageStatus(order: OrderDto, unitNumber: number, stageId: number, status: ProductionTaskStatus): OrderDto {
   const units: readonly OrderUnitDto[] = order.units.map((unit) =>
     unit.unitNumber === unitNumber
       ? { ...unit, stages: unit.stages.map((unitStage) => (unitStage.stageId === stageId ? { ...unitStage, status } : unitStage)) }
@@ -71,7 +72,7 @@ export function setUnitStageStatus(order: OrderDto, unitNumber: number, stageId:
   };
 }
 
-export function setUnitPartStatus(order: OrderDto, unitNumber: number, cuttingPartId: number, status: ProductionTaskStatus): OrderDto {
+function applyUnitPartStatus(order: OrderDto, unitNumber: number, cuttingPartId: number, status: ProductionTaskStatus): OrderDto {
   const units: readonly OrderUnitDto[] = order.units.map((unit) =>
     unit.unitNumber === unitNumber
       ? { ...unit, cuttingParts: unit.cuttingParts.map((unitPart) => (unitPart.cuttingPartId === cuttingPartId ? { ...unitPart, status } : unitPart)) }
@@ -92,11 +93,11 @@ export function setUnitPartStatus(order: OrderDto, unitNumber: number, cuttingPa
   };
 }
 
-export function mergeSavedStage(order: OrderDto, saved: OrderStageDto): OrderDto {
+function applySavedStage(order: OrderDto, saved: OrderStageDto): OrderDto {
   return { ...order, stages: order.stages.map((stage) => (stage.stageId === saved.stageId ? { ...stage, ...saved } : stage)) };
 }
 
-export function mergeSavedPart(order: OrderDto, saved: OrderCuttingPartDto): OrderDto {
+function applySavedPart(order: OrderDto, saved: OrderCuttingPartDto): OrderDto {
   return {
     ...order,
     cuttingParts: order.cuttingParts.map((part) => (part.cuttingPartId === saved.cuttingPartId ? { ...part, ...saved } : part)),
@@ -106,3 +107,31 @@ export function mergeSavedPart(order: OrderDto, saved: OrderCuttingPartDto): Ord
 export function replaceOrder(orders: readonly OrderDto[], replacement: OrderDto): readonly OrderDto[] {
   return orders.map((order) => (order.id === replacement.id ? replacement : order));
 }
+
+export function deleteAllowed(order: OrderDto): boolean {
+  const anyDone =
+    order.stages.some((stage) => stage.status === 'Done') ||
+    order.cuttingParts.some((part) => part.status === 'Done') ||
+    order.units.some((unit) => unit.stages.some((stage) => stage.status === 'Done') || unit.cuttingParts.some((part) => part.status === 'Done'));
+  return !anyDone && order.shippingStatus === 'None' && order.productionMonth >= currentMonth(new Date());
+}
+
+function withCanDelete(order: OrderDto): OrderDto {
+  return { ...order, canDelete: deleteAllowed(order) };
+}
+
+export const setStageStatus = (order: OrderDto, stageId: number, status: ProductionTaskStatus): OrderDto =>
+  withCanDelete(applyStageStatus(order, stageId, status));
+
+export const setPartStatus = (order: OrderDto, cuttingPartId: number, status: ProductionTaskStatus): OrderDto =>
+  withCanDelete(applyPartStatus(order, cuttingPartId, status));
+
+export const setUnitStageStatus = (order: OrderDto, unitNumber: number, stageId: number, status: ProductionTaskStatus): OrderDto =>
+  withCanDelete(applyUnitStageStatus(order, unitNumber, stageId, status));
+
+export const setUnitPartStatus = (order: OrderDto, unitNumber: number, cuttingPartId: number, status: ProductionTaskStatus): OrderDto =>
+  withCanDelete(applyUnitPartStatus(order, unitNumber, cuttingPartId, status));
+
+export const mergeSavedStage = (order: OrderDto, saved: OrderStageDto): OrderDto => withCanDelete(applySavedStage(order, saved));
+
+export const mergeSavedPart = (order: OrderDto, saved: OrderCuttingPartDto): OrderDto => withCanDelete(applySavedPart(order, saved));

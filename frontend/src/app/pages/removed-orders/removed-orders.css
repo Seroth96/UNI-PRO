@@ -1,0 +1,81 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(20, 33, 112, 0.45);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(48rem, 100%);
+  max-height: 100%;
+  padding: 1.25rem 1.5rem;
+  background: #fff;
+  border-radius: 8px;
+}
+
+h2 {
+  margin: 0 0 0.25rem;
+  color: var(--primary);
+}
+
+.note,
+.empty {
+  color: var(--muted);
+}
+
+.table-wrap {
+  overflow: auto;
+  border: 1px solid var(--border);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+th {
+  position: sticky;
+  top: 0;
+  background: var(--primary);
+  color: #fff;
+}
+
+.fan-type {
+  padding: 0 0.3rem;
+  border-radius: 3px;
+  background: #e8ebfa;
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.qty {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
+@media print {
+  .backdrop {
+    display: none;
+  }
+}

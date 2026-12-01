@@ -32,6 +32,7 @@ import { UnitExpansion } from '../../shared/unit-expansion';
 import { StatusCell } from '../../shared/status-cell';
 import { OrderFormModal } from '../order-form-modal/order-form-modal';
 import { ProductionLegend } from '../production-legend/production-legend';
+import { RemovedOrders } from '../removed-orders/removed-orders';
 
 interface StageCell {
   readonly stage: ProductionStageDto;
@@ -42,6 +43,11 @@ interface StageCell {
 interface UnitRow {
   readonly unitNumber: number;
   readonly cells: readonly (ProductionTaskStatus | null)[];
+}
+
+interface Notice {
+  readonly message: string;
+  readonly restoreId: number | null;
 }
 
 interface OrderRow {
@@ -55,7 +61,7 @@ interface OrderRow {
 
 @Component({
   selector: 'app-production-table',
-  imports: [DatePipe, StatusCell, OrderFilterBar, OrderFormModal, ProductionLegend, ConfirmDialog],
+  imports: [DatePipe, StatusCell, OrderFilterBar, OrderFormModal, ProductionLegend, ConfirmDialog, RemovedOrders],
   templateUrl: './production-table.html',
   styleUrl: './production-table.css',
 })
@@ -86,6 +92,8 @@ export class ProductionTablePage {
   protected readonly editedOrder = signal<OrderDto | null>(null);
   protected readonly orderToDelete = signal<OrderDto | null>(null);
   protected readonly deleting = signal(false);
+  protected readonly trashOpen = signal(false);
+  protected readonly notice = signal<Notice | null>(null);
 
   protected readonly stages = computed(() => this.dictionary()?.productionStages ?? []);
   protected readonly fanTypes = computed(() => this.dictionary()?.fanTypes ?? []);
@@ -168,6 +176,31 @@ export class ProductionTablePage {
     });
   }
 
+  protected openTrash(): void {
+    this.trashOpen.set(true);
+  }
+
+  protected closeTrash(): void {
+    this.trashOpen.set(false);
+  }
+
+  protected onRestored(restored: OrderDto): void {
+    this.notice.set({ message: `Przywrócono zamówienie LP ${restored.orderNumber} (${restored.modelOrService}).`, restoreId: null });
+    this.reloadTick.update((tick) => tick + 1);
+  }
+
+  protected undoDelete(restoreId: number): void {
+    this.error.set(null);
+    this.ordersService.restore(restoreId).subscribe({
+      next: (restored) => this.onRestored(restored),
+      error: (error: HttpErrorResponse) => this.error.set(problemMessage(error, 'Nie udało się przywrócić zamówienia.')),
+    });
+  }
+
+  protected dismissNotice(): void {
+    this.notice.set(null);
+  }
+
   protected openCreate(): void {
     this.editedOrder.set(null);
     this.editorOpen.set(true);
@@ -211,6 +244,7 @@ export class ProductionTablePage {
       next: () => {
         this.deleting.set(false);
         this.orderToDelete.set(null);
+        this.notice.set({ message: `Usunięto zamówienie LP ${order.orderNumber} (${order.modelOrService}).`, restoreId: order.id });
         this.reloadTick.update((tick) => tick + 1);
       },
       error: (error: HttpErrorResponse) => {

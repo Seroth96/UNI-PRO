@@ -11,12 +11,23 @@
       <input type="checkbox" [checked]="unitView.printUnits()" (change)="unitView.onPrintUnitsChange($event)" />
       Drukuj rozwinięte sztuki
     </label>
+    <button type="button" class="secondary" (click)="openTrash()">Usunięte</button>
     <button type="button" class="secondary" (click)="print()">Drukuj</button>
     <button type="button" class="primary" (click)="openCreate()">+ Nowe zamówienie</button>
   </app-order-filter-bar>
 
   @if (error(); as message) {
     <p class="error-banner" role="alert">{{ message }}</p>
+  }
+
+  @if (notice(); as current) {
+    <p class="success-banner notice" role="status">
+      {{ current.message }}
+      @if (current.restoreId !== null) {
+        <button type="button" class="link" (click)="undoDelete(current.restoreId)">Cofnij usunięcie</button>
+      }
+      <button type="button" class="link" aria-label="Zamknij komunikat" (click)="dismissNotice()">✕</button>
+    </p>
   }
 
   <div class="table-wrap">
@@ -152,6 +163,10 @@
   <app-production-legend [stages]="stages()" />
 </section>
 
+@if (trashOpen()) {
+  <app-removed-orders (restored)="onRestored($event)" (closed)="closeTrash()" />
+}
+
 @if (editorOpen()) {
   <app-order-form-modal
     [order]="editedOrder()"
@@ -166,7 +181,7 @@
 @if (orderToDelete(); as order) {
   <app-confirm-dialog
     title="Usunąć zamówienie?"
-    [message]="'Zamówienie LP ' + order.orderNumber + ' (' + order.modelOrService + ', ' + order.company + ') zostanie usunięte i przestanie być widoczne w aplikacji. Dane pozostają w bazie i administrator może je przywrócić.'"
+    [message]="'Zamówienie LP ' + order.orderNumber + ' (' + order.modelOrService + ', ' + order.company + ') zostanie usunięte i przestanie być widoczne w aplikacji. Możesz je przywrócić przyciskiem „Usunięte”.'"
     [busy]="deleting()"
     (confirmed)="confirmDelete()"
     (cancelled)="cancelDelete()"
