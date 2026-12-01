@@ -187,20 +187,54 @@ describe('ProductionTablePage', () => {
     expect(root(fixture).querySelector('.error-banner')?.textContent).toContain('Nie udało się zapisać statusu etapu Sp');
   });
 
-  it('przeładowuje listę z parametrem hideDone po zaznaczeniu filtra', async () => {
-    const fixture = await setup();
+  it('ukrywa na ekranie gotowe zamówienia po zaznaczeniu filtra, bez ponownego pobierania listy', async () => {
+    const fixture = await setup([withStageStatus(makeOrder({ id: 1 }), 'GOT', 'Done'), makeOrder({ id: 2 })]);
     const checkbox = root(fixture).querySelectorAll<HTMLInputElement>('.filters input[type="checkbox"]')[0];
 
     checkbox.checked = true;
     checkbox.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    const request = http.expectOne((req) => isOrdersList(req) && req.params.get('hideDone') === 'true');
-    request.flush([]);
-    await fixture.whenStable();
+    const rows = Array.from(root(fixture).querySelectorAll('tbody tr'));
+    expect(rows.map((row) => row.classList.contains('filtered-out'))).toEqual([true, false]);
+  });
+
+  it('pokazuje komunikat na ekranie, gdy filtry ukrywają wszystkie wiersze, ale zostawia je do wydruku', async () => {
+    const fixture = await setup([makeOrder({ id: 1, company: 'BECZ' })]);
+    const search = root(fixture).querySelector<HTMLInputElement>('.filters input[type="search"], .filters input[type="text"]')!;
+
+    search.value = 'zzz';
+    search.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 350));
     fixture.detectChanges();
 
-    expect(root(fixture).querySelector('td.empty')?.textContent).toContain('Brak zamówień');
+    const rows = Array.from(root(fixture).querySelectorAll('tbody tr'));
+    expect(rows[0].classList.contains('filtered-out')).toBe(true);
+    expect(rows[1].classList.contains('no-print')).toBe(true);
+    expect(rows[1].textContent).toContain('Brak zamówień dla wybranych filtrów');
+  });
+
+  it('filtr typu i wyszukiwarka działają po stronie klienta na pełnej liście miesiąca', async () => {
+    const fixture = await setup([
+      makeOrder({ id: 1, fanTypeCode: 'WP', company: 'BECZ', modelOrService: 'WP256' }),
+      makeOrder({ id: 2, fanTypeCode: 'WPM', company: 'UN', modelOrService: 'WPM400', motorNote: 'GAL' }),
+    ]);
+    const hidden = (): boolean[] => Array.from(root(fixture).querySelectorAll('tbody tr')).map((row) => row.classList.contains('filtered-out'));
+    const typeSelect = root(fixture).querySelector('.filters select:not([aria-label])') as HTMLSelectElement;
+
+    typeSelect.value = 'WPM';
+    typeSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(hidden()).toEqual([true, false]);
+
+    typeSelect.value = '';
+    typeSelect.dispatchEvent(new Event('change'));
+    const search = root(fixture).querySelector<HTMLInputElement>('.filters input[type="search"], .filters input[type="text"]')!;
+    search.value = 'gal';
+    search.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+    expect(hidden()).toEqual([true, false]);
   });
 
   it('usuwa zamówienie dopiero po potwierdzeniu', async () => {

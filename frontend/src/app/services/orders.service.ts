@@ -62,8 +62,8 @@ export class OrdersService {
     return this.http.post<OrderDto>(`/api/orders/${id}/restore`, null);
   }
 
-  setShipping(orderId: number, status: ShippingStatus): Observable<OrderDto> {
-    return this.http.patch<OrderDto>(`/api/orders/${orderId}/shipping`, { status });
+  setShipping(orderId: number, status: ShippingStatus, month: string): Observable<OrderDto> {
+    return this.http.patch<OrderDto>(`/api/orders/${orderId}/shipping`, { status, month });
   }
 
   setStageStatus(orderId: number, stageId: number, status: ProductionTaskStatus): Observable<OrderStageDto> {

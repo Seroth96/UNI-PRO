@@ -56,12 +56,12 @@ describe('DictionariesService', () => {
       [() => service.updateFanType(1, { code: 'A', name: 'B', displayOrder: 1 }).subscribe(), 'PUT', '/api/dictionaries/fan-types/1'],
       [() => service.deleteFanType(1).subscribe(), 'DELETE', '/api/dictionaries/fan-types/1'],
       [
-        () => service.createCuttingPart({ code: 'A', name: 'B', isCnc: true, displayOrder: 1, columnGroup: null }).subscribe(),
+        () => service.createCuttingPart({ code: 'A', name: 'B', displayOrder: 1, columnGroup: null }).subscribe(),
         'POST',
         '/api/dictionaries/cutting-parts',
       ],
       [
-        () => service.updateCuttingPart(2, { code: 'A', name: 'B', isCnc: true, displayOrder: 1, columnGroup: null }).subscribe(),
+        () => service.updateCuttingPart(2, { code: 'A', name: 'B', displayOrder: 1, columnGroup: null }).subscribe(),
         'PUT',
         '/api/dictionaries/cutting-parts/2',
       ],

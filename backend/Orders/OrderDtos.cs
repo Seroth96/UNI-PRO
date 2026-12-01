@@ -28,7 +28,7 @@ public record RemovedOrderDto(
     string ProductionMonth,
     DateTime RemovedAt);
 
-public record ShippingRequest(ShippingStatus? Status);
+public record ShippingRequest(ShippingStatus? Status, string? Month = null);
 
 public record OrderStageDto(int StageId, string Code, string Name, int DisplayOrder, ProductionTaskStatus Status, DateTime? CompletedAt, int? DoneCount);
 

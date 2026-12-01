@@ -1,13 +1,5 @@
-﻿.print-sheets,
-.print-title {
+.print-sheets {
   display: none;
-}
-
-.page {
-  display: flex;
-  flex-direction: column;
-  height: calc(100vh - 6.5rem);
-  min-height: 24rem;
 }
 
 .toolbar {

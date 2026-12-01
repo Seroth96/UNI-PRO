@@ -1,4 +1,4 @@
-﻿<section class="page" [class.staff-print]="staffPrint()">
+<section class="page" [class.staff-print]="staffPrint()">
   <div class="toolbar">
     <button type="button" class="secondary" aria-label="Poprzedni miesiąc" (click)="shift(-1)">‹</button>
     <app-month-select [value]="month()" (changed)="setMonth($event)" />
@@ -15,6 +15,10 @@
 
   @if (error(); as message) {
     <p class="error-banner" role="alert">{{ message }}</p>
+  }
+
+  @if (archived()) {
+    <p class="archive-banner" role="status">{{ archiveNotice }}</p>
   }
 
   <div class="table-wrap">
@@ -86,7 +90,7 @@
             @if (entry && entry.status !== 'Present') {
               <td class="absence c-od" colspan="2">
                 @if (interactive) {
-                  <button type="button" [class]="'cell-button ' + cellClass(entry)" [attr.aria-label]="row.employee.lastName + ' ' + day.date" [title]="entry.notes ?? ''" (click)="openCell(row.employee, day.date, $event)">{{ absenceCode(entry) }}</button>
+                  <button type="button" [disabled]="archived()" [class]="'cell-button ' + cellClass(entry)" [attr.aria-label]="row.employee.lastName + ' ' + day.date" [title]="entry.notes ?? ''" (click)="openCell(row.employee, day.date, $event)">{{ absenceCode(entry) }}</button>
                 } @else {
                   <span [class]="'cell-text ' + cellClass(entry)">{{ absenceCode(entry) }}</span>
                 }
@@ -95,14 +99,14 @@
               @let present = entry && !staff ? entry : undefined;
               <td class="time c-od">
                 @if (interactive) {
-                  <button type="button" [class]="'cell-button ' + cellClass(present)" [attr.aria-label]="row.employee.lastName + ' ' + day.date" [title]="present?.notes ?? ''" (click)="openCell(row.employee, day.date, $event)">{{ present?.startTime }}</button>
+                  <button type="button" [disabled]="archived()" [class]="'cell-button ' + cellClass(present)" [attr.aria-label]="row.employee.lastName + ' ' + day.date" [title]="present?.notes ?? ''" (click)="openCell(row.employee, day.date, $event)">{{ present?.startTime }}</button>
                 } @else {
                   {{ present?.startTime }}
                 }
               </td>
               <td class="time">
                 @if (interactive) {
-                  <button type="button" [class]="'cell-button ' + cellClass(present)" [attr.aria-label]="row.employee.lastName + ' ' + day.date + ' do'" [title]="present?.notes ?? ''" (click)="openCell(row.employee, day.date, $event)">{{ present?.endTime }}</button>
+                  <button type="button" [disabled]="archived()" [class]="'cell-button ' + cellClass(present)" [attr.aria-label]="row.employee.lastName + ' ' + day.date + ' do'" [title]="present?.notes ?? ''" (click)="openCell(row.employee, day.date, $event)">{{ present?.endTime }}</button>
                 } @else {
                   {{ present?.endTime }}
                 }

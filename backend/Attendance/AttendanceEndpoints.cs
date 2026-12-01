@@ -1,5 +1,6 @@
 using System.Globalization;
 using Backend.Data;
+using Backend.Orders;
 using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Attendance;
@@ -146,11 +147,16 @@ public static class AttendanceEndpoints
         return Results.Ok(new MonthAttendanceDto(month!, [.. rows]));
     }
 
-    private static async Task<IResult> SaveEntry(int employeeId, string date, AttendanceEntryRequest request, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> SaveEntry(int employeeId, string date, AttendanceEntryRequest request, AppDbContext db, MonthLock monthLock, CancellationToken ct)
     {
         if (!TryParseDate(date, out var day))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["date"] = ["Data musi mieć format RRRR-MM-DD."] });
+        }
+
+        if (monthLock.IsLocked(date[..7]))
+        {
+            return LockedMonth();
         }
 
         if (!await db.Employees.Active().AnyAsync(x => x.Id == employeeId, ct))
@@ -182,11 +188,19 @@ public static class AttendanceEndpoints
         return Results.Ok(ToDto(entry));
     }
 
-    private static async Task<IResult> ClearEntry(int employeeId, string date, AppDbContext db, CancellationToken ct)
+    private static IResult LockedMonth() =>
+        Results.Problem(detail: MonthLock.Message, statusCode: StatusCodes.Status409Conflict, title: "Konflikt");
+
+    private static async Task<IResult> ClearEntry(int employeeId, string date, AppDbContext db, MonthLock monthLock, CancellationToken ct)
     {
         if (!TryParseDate(date, out var day))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["date"] = ["Data musi mieć format RRRR-MM-DD."] });
+        }
+
+        if (monthLock.IsLocked(date[..7]))
+        {
+            return LockedMonth();
         }
 
         if (!await db.Employees.Active().AnyAsync(x => x.Id == employeeId, ct))

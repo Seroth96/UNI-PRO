@@ -121,12 +121,17 @@ public static class OrderEndpoints
         return Results.Ok(removed);
     }
 
-    private static async Task<IResult> RestoreOrder(int id, AppDbContext db, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> RestoreOrder(int id, AppDbContext db, TimeProvider clock, MonthLock monthLock, CancellationToken ct)
     {
         var order = await db.Orders.FirstOrDefaultAsync(x => x.Id == id && x.RemovedAt != null, ct);
         if (order is null)
         {
             return Results.NotFound();
+        }
+
+        if (monthLock.IsLocked(order.ProductionMonth))
+        {
+            return Conflict(MonthLock.Message);
         }
 
         var currentMonth = MonthBoundary.CurrentMonth(clock);
@@ -145,7 +150,7 @@ public static class OrderEndpoints
         return order is null ? Results.NotFound() : Results.Ok(ToDto(order));
     }
 
-    private static async Task<IResult> CreateOrder(OrderRequest request, AppDbContext db, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> CreateOrder(OrderRequest request, AppDbContext db, TimeProvider clock, MonthLock monthLock, CancellationToken ct)
     {
         var errors = await OrderValidator.ValidateAsync(db, request, ct);
         if (errors.Count > 0)
@@ -154,6 +159,11 @@ public static class OrderEndpoints
         }
 
         var month = request.ProductionMonth!;
+        if (monthLock.IsLocked(month))
+        {
+            return Conflict(MonthLock.Message);
+        }
+
         if (month == MonthBoundary.CurrentMonth(clock))
         {
             await OrderNumbering.EnsureRolloverAsync(db, month, ct);
@@ -195,12 +205,17 @@ public static class OrderEndpoints
         return Results.Created($"/api/orders/{order.Id}", ToDto(created));
     }
 
-    private static async Task<IResult> UpdateOrder(int id, OrderRequest request, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> UpdateOrder(int id, OrderRequest request, AppDbContext db, TimeProvider clock, MonthLock monthLock, CancellationToken ct)
     {
         var order = await LoadForUpdate(db, id, ct);
         if (order is null)
         {
             return Results.NotFound();
+        }
+
+        if (monthLock.IsLocked(order))
+        {
+            return Conflict(MonthLock.Message);
         }
 
         if (OrderShipping.IsLocked(order))
@@ -212,6 +227,11 @@ public static class OrderEndpoints
         if (errors.Count > 0)
         {
             return Results.ValidationProblem(errors);
+        }
+
+        if (monthLock.IsLocked(request.ProductionMonth!))
+        {
+            return Conflict(MonthLock.Message);
         }
 
         var defaultPartIds = await GetDefaultPartIds(db, request.FanTypeId, ct);
@@ -260,12 +280,17 @@ public static class OrderEndpoints
         return Results.Ok(ToDto(updated));
     }
 
-    private static async Task<IResult> DeleteOrder(int id, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> DeleteOrder(int id, AppDbContext db, TimeProvider clock, MonthLock monthLock, CancellationToken ct)
     {
         var order = await LoadForUpdate(db, id, ct);
         if (order is null)
         {
             return Results.NotFound();
+        }
+
+        if (monthLock.IsLocked(order))
+        {
+            return Conflict(MonthLock.Message);
         }
 
         if (OrderShipping.DeleteBlockReason(order) is { } reason)
@@ -278,8 +303,27 @@ public static class OrderEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> UpdateShipping(int id, ShippingRequest request, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> UpdateShipping(int id, ShippingRequest request, AppDbContext db, TimeProvider clock, MonthLock monthLock, CancellationToken ct)
     {
+        var currentMonth = MonthBoundary.CurrentMonth(clock);
+        if (request.Month is not null)
+        {
+            if (!OrderValidator.IsValidMonth(request.Month))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["month"] = [OrderValidator.InvalidMonthMessage] });
+            }
+
+            if (string.CompareOrdinal(request.Month, currentMonth) > 0)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["month"] = [FutureMonthMessage] });
+            }
+
+            if (monthLock.IsLocked(request.Month))
+            {
+                return Conflict(MonthLock.Message);
+            }
+        }
+
         if (request.Status is null || !Enum.IsDefined(request.Status.Value))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]>
@@ -294,7 +338,15 @@ public static class OrderEndpoints
             return Results.NotFound();
         }
 
-        if (OrderShipping.Transition(order, request.Status.Value) is { } error)
+        if (monthLock.IsLocked(order))
+        {
+            return Conflict(MonthLock.Message);
+        }
+
+        var stamp = request.Month is not null && string.CompareOrdinal(request.Month, currentMonth) < 0
+            ? MonthBoundary.EndOfMonthUtc(request.Month)
+            : clock.GetUtcNow().UtcDateTime;
+        if (OrderShipping.Transition(order, request.Status.Value, stamp) is { } error)
         {
             return Conflict(error);
         }
@@ -307,7 +359,7 @@ public static class OrderEndpoints
     private static IResult Conflict(string message) =>
         Results.Problem(detail: message, statusCode: StatusCodes.Status409Conflict, title: "Konflikt");
 
-    private static async Task<IResult> UpdateStageStatus(int id, int stageId, StatusRequest request, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> UpdateStageStatus(int id, int stageId, StatusRequest request, AppDbContext db, TimeProvider clock, MonthLock monthLock, CancellationToken ct)
     {
         if (!IsValidStatus(request.Status))
         {
@@ -321,6 +373,11 @@ public static class OrderEndpoints
             return Results.NotFound();
         }
 
+        if (monthLock.IsLocked(order))
+        {
+            return Conflict(MonthLock.Message);
+        }
+
         if (OrderShipping.IsLocked(order))
         {
             return Conflict(OrderShipping.LockedMessage);
@@ -331,7 +388,7 @@ public static class OrderEndpoints
         return Results.Ok(ToStageDto(order, stage));
     }
 
-    private static async Task<IResult> UpdateUnitStageStatus(int id, int unitNumber, int stageId, StatusRequest request, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> UpdateUnitStageStatus(int id, int unitNumber, int stageId, StatusRequest request, AppDbContext db, TimeProvider clock, MonthLock monthLock, CancellationToken ct)
     {
         if (!IsValidStatus(request.Status))
         {
@@ -339,6 +396,11 @@ public static class OrderEndpoints
         }
 
         var order = await LoadForUpdate(db, id, ct);
+        if (order is not null && monthLock.IsLocked(order))
+        {
+            return Conflict(MonthLock.Message);
+        }
+
         if (order is not null && OrderShipping.IsLocked(order))
         {
             return Conflict(OrderShipping.LockedMessage);
@@ -353,7 +415,7 @@ public static class OrderEndpoints
         return Results.Ok(new UnitStageStatusDto(unitNumber, stageId, request.Status!.Value, ToStageDto(order, main)));
     }
 
-    private static async Task<IResult> UpdateUnitCuttingPartStatus(int id, int unitNumber, int cuttingPartId, StatusRequest request, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> UpdateUnitCuttingPartStatus(int id, int unitNumber, int cuttingPartId, StatusRequest request, AppDbContext db, TimeProvider clock, MonthLock monthLock, CancellationToken ct)
     {
         if (!IsValidStatus(request.Status))
         {
@@ -361,6 +423,11 @@ public static class OrderEndpoints
         }
 
         var order = await LoadForUpdate(db, id, ct);
+        if (order is not null && monthLock.IsLocked(order))
+        {
+            return Conflict(MonthLock.Message);
+        }
+
         if (order is not null && OrderShipping.IsLocked(order))
         {
             return Conflict(OrderShipping.LockedMessage);
@@ -375,7 +442,7 @@ public static class OrderEndpoints
         return Results.Ok(new UnitCuttingPartStatusDto(unitNumber, cuttingPartId, request.Status!.Value, ToPartDto(order, main)));
     }
 
-    private static async Task<IResult> UpdateCuttingPartStatus(int id, int cuttingPartId, StatusRequest request, AppDbContext db, CancellationToken ct)
+    private static async Task<IResult> UpdateCuttingPartStatus(int id, int cuttingPartId, StatusRequest request, AppDbContext db, TimeProvider clock, MonthLock monthLock, CancellationToken ct)
     {
         if (!IsValidStatus(request.Status))
         {
@@ -387,6 +454,11 @@ public static class OrderEndpoints
         if (order is null || part is null)
         {
             return Results.NotFound();
+        }
+
+        if (monthLock.IsLocked(order))
+        {
+            return Conflict(MonthLock.Message);
         }
 
         if (OrderShipping.IsLocked(order))

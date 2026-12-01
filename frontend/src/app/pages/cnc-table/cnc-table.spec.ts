@@ -35,19 +35,20 @@ describe('CncTablePage', () => {
     return fixture;
   }
 
-  async function chooseFanType(fixture: ComponentFixture<CncTablePage>, code: string, orders: readonly OrderDto[]): Promise<void> {
+  async function chooseFanType(fixture: ComponentFixture<CncTablePage>, code: string): Promise<void> {
     const select = root(fixture).querySelector('.filters select:not([aria-label])') as HTMLSelectElement;
     select.value = code;
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    http.expectOne((req) => isOrdersList(req) && req.params.get('fanTypeCode') === code).flush(orders);
     await fixture.whenStable();
-    fixture.detectChanges();
   }
 
   const root = (fixture: ComponentFixture<CncTablePage>): HTMLElement => fixture.nativeElement as HTMLElement;
 
   const headers = (fixture: ComponentFixture<CncTablePage>): string[] =>
+    Array.from(root(fixture).querySelectorAll('th.col-part:not(.filtered-out)')).map((header) => header.textContent?.trim() ?? '');
+
+  const allHeaders = (fixture: ComponentFixture<CncTablePage>): string[] =>
     Array.from(root(fixture).querySelectorAll('th.col-part')).map((header) => header.textContent?.trim() ?? '');
 
   const rowButtons = (fixture: ComponentFixture<CncTablePage>, rowIndex: number): HTMLButtonElement[] =>
@@ -63,7 +64,7 @@ describe('CncTablePage', () => {
 
     expect(headers(fixture)).toEqual(['Ł', 'TW', 'S', 'TW2', 'TN', 'BN', 'PNK', 'Kszt']);
     expect(headers(fixture).some((label) => label.includes('/'))).toBe(false);
-    expect(root(fixture).querySelectorAll<HTMLElement>('th.col-part')[2].title).toBe('S – Spirala (CNC)');
+    expect(root(fixture).querySelectorAll<HTMLElement>('th.col-part')[2].title).toBe('S – Spirala');
   });
 
   it('pokazuje kolumny bazowe: LP, model, firma, ilość i termin jako dzień i miesiąc', async () => {
@@ -93,7 +94,7 @@ describe('CncTablePage', () => {
     const prepared = { ...order, cuttingParts: order.cuttingParts.map((part) => (part.code === 'Ł' ? { ...part, status: 'InProgress' as const } : part)) };
     const fixture = await setup([prepared]);
 
-    expect(rowButtons(fixture, 0)[0].title).toBe('Ł – Łopatki (CNC): Przygotowane do wycięcia');
+    expect(rowButtons(fixture, 0)[0].title).toBe('Ł – Łopatki: Przygotowane do wycięcia');
     expect(rowButtons(fixture, 0)[0].getAttribute('aria-label')).toBe('Zamówienie 1, detal Ł: Przygotowane do wycięcia');
   });
 
@@ -138,24 +139,46 @@ describe('CncTablePage', () => {
   it('w tooltipie komórki podaje nazwę części i status', async () => {
     const fixture = await setup();
 
-    expect(rowButtons(fixture, 0)[2].title).toBe('S – Spirala (CNC): Do zrobienia');
-    expect(rowButtons(fixture, 1)[3].title).toBe('TW2 – Tarcza wlotowa druga WPM (CNC): Do zrobienia');
-    expect(rowButtons(fixture, 2)[0].title).toBe('Ł – Łopatki (CNC): Nie dotyczy');
+    expect(rowButtons(fixture, 0)[2].title).toBe('S – Spirala: Do zrobienia');
+    expect(rowButtons(fixture, 1)[3].title).toBe('TW2 – Tarcza wlotowa druga WPM: Do zrobienia');
+    expect(rowButtons(fixture, 2)[0].title).toBe('Ł – Łopatki: Nie dotyczy');
   });
 
-  it('po wybraniu typu WP pokazuje tylko części przypisane do WP i prosi o zamówienia tego typu', async () => {
+  it('po wybraniu typu WP pokazuje na ekranie tylko części przypisane do WP, bez nowego zapytania', async () => {
     const fixture = await setup();
 
-    await chooseFanType(fixture, 'WP', [makeCncOrder('WP')]);
+    await chooseFanType(fixture, 'WP');
 
     expect(headers(fixture)).toEqual(['Ł', 'TW', 'S', 'TN', 'BN', 'Kszt']);
-    expect(rowButtons(fixture, 0)).toHaveLength(6);
+    expect(root(fixture).querySelectorAll('tbody tr:first-child td.col-part:not(.filtered-out)')).toHaveLength(6);
+  });
+
+  it('do wydruku zawsze zostawia w tabeli wszystkie kolumny części i wszystkie wiersze mimo filtra typu', async () => {
+    const fixture = await setup();
+
+    await chooseFanType(fixture, 'WP');
+
+    expect(allHeaders(fixture)).toEqual(['Ł', 'TW', 'S', 'TW2', 'TN', 'BN', 'PNK', 'Kszt']);
+    expect(Array.from(root(fixture).querySelectorAll('th.col-part.filtered-out')).map((header) => header.textContent?.trim())).toEqual(['TW2', 'PNK']);
+    expect(root(fixture).querySelectorAll('tbody tr')).toHaveLength(3);
+    expect(root(fixture).querySelectorAll('tbody tr:not(.filtered-out)')).toHaveLength(1);
+    expect(root(fixture).querySelectorAll('tbody tr.filtered-out')).toHaveLength(2);
+  });
+
+  it('po wyczyszczeniu filtra typu znów pokazuje wszystkie kolumny i wiersze na ekranie', async () => {
+    const fixture = await setup();
+    await chooseFanType(fixture, 'WP');
+
+    await chooseFanType(fixture, '');
+
+    expect(headers(fixture)).toHaveLength(8);
+    expect(root(fixture).querySelectorAll('tbody tr.filtered-out')).toHaveLength(0);
   });
 
   it('po wybraniu typu WPM pokazuje części przypisane do WPM', async () => {
     const fixture = await setup();
 
-    await chooseFanType(fixture, 'WPM', [makeCncOrder('WPM')]);
+    await chooseFanType(fixture, 'WPM');
 
     expect(headers(fixture)).toEqual(['Ł', 'TW', 'TW2', 'TN', 'PNK', 'Kszt']);
   });
@@ -163,7 +186,7 @@ describe('CncTablePage', () => {
   it('dla WT bez przypisań w słowniku pokazuje wszystkie części', async () => {
     const fixture = await setup();
 
-    await chooseFanType(fixture, 'WT', [makeCncOrder('WT')]);
+    await chooseFanType(fixture, 'WT');
 
     expect(headers(fixture)).toEqual(['Ł', 'TW', 'S', 'TW2', 'TN', 'BN', 'PNK', 'Kszt']);
   });
@@ -179,7 +202,7 @@ describe('CncTablePage', () => {
     };
     const fixture = await setup(defaultOrders(), dictionary);
 
-    await chooseFanType(fixture, 'WT', [makeCncOrder('WT')]);
+    await chooseFanType(fixture, 'WT');
 
     expect(headers(fixture)).toEqual(['Ł', 'TN']);
   });
@@ -194,7 +217,7 @@ describe('CncTablePage', () => {
     const request = http.expectOne('/api/orders/1/cutting-parts/1');
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({ status: 'InProgress' });
-    request.flush({ cuttingPartId: 1, code: 'Ł', name: 'Łopatki', isCnc: true, displayOrder: 1, columnGroup: null, status: 'InProgress' });
+    request.flush({ cuttingPartId: 1, code: 'Ł', name: 'Łopatki', displayOrder: 1, columnGroup: null, status: 'InProgress' });
     fixture.detectChanges();
 
     expect(statuses(fixture, 0)[0]).toBe('InProgress');
@@ -209,7 +232,7 @@ describe('CncTablePage', () => {
 
     const request = http.expectOne('/api/orders/2/cutting-parts/4');
     expect(request.request.body).toEqual({ status: 'InProgress' });
-    request.flush({ cuttingPartId: 4, code: 'TW2', name: 'Tarcza wlotowa druga WPM', isCnc: true, displayOrder: 4, columnGroup: 'S-TW2', status: 'InProgress' });
+    request.flush({ cuttingPartId: 4, code: 'TW2', name: 'Tarcza wlotowa druga WPM', displayOrder: 4, columnGroup: 'S-TW2', status: 'InProgress' });
     fixture.detectChanges();
 
     expect(statuses(fixture, 0)[3]).toBe('InProgress');
@@ -250,10 +273,25 @@ describe('CncTablePage', () => {
     expect(Array.from(root(fixture).querySelectorAll('.filters button')).map((button) => button.textContent?.trim())).toEqual(['Drukuj']);
     expect(root(fixture).querySelectorAll('app-cnc-legend .parts li')).toHaveLength(8);
 
-    await chooseFanType(fixture, 'WP', [makeCncOrder('WP')]);
+    await chooseFanType(fixture, 'WP');
 
     expect(root(fixture).querySelectorAll('app-cnc-legend .parts li')).toHaveLength(8);
     expect(root(fixture).querySelectorAll('app-cnc-legend .status app-status-icon')).toHaveLength(4);
+  });
+
+  it('w miesiącu archiwalnym pokazuje pasek i blokuje zmianę statusów, a przy filtrze nadal zostawia wszystkie kolumny w tabeli', async () => {
+    const fixture = await setup();
+    const year = root(fixture).querySelector<HTMLSelectElement>('app-month-select select[aria-label="Rok"]')!;
+    year.value = String(new Date().getFullYear() - 1);
+    year.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    http.match(isOrdersList).forEach((request) => request.flush(defaultOrders()));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(root(fixture).querySelector('.archive-banner')?.textContent).toContain('tylko do odczytu');
+    expect(rowButtons(fixture, 0).every((button) => button.disabled)).toBe(true);
+    expect(allHeaders(fixture)).toHaveLength(8);
   });
 
   it('ustawia tytuł wydruku dla tabeli detali CNC', async () => {

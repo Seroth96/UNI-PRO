@@ -90,7 +90,7 @@ describe('ProductionTablePage: wysyłka i usuwanie', () => {
     actionButton(fixture, 'Do wysyłki')?.click();
     const request = http.expectOne('/api/orders/1/shipping');
     expect(request.request.method).toBe('PATCH');
-    expect(request.request.body).toEqual({ status: 'ReadyToShip' });
+    expect(request.request.body).toEqual({ status: 'ReadyToShip', month: currentMonth(new Date()) });
     request.flush(finished({ canDelete: false, shippingStatus: 'ReadyToShip', readyToShipAt: '2026-12-01T08:00:00Z' }));
     fixture.detectChanges();
 
@@ -120,7 +120,7 @@ describe('ProductionTablePage: wysyłka i usuwanie', () => {
     actionButton(fixture, 'Cofnij')?.click();
 
     const request = http.expectOne('/api/orders/1/shipping');
-    expect(request.request.body).toEqual({ status: 'ReadyToShip' });
+    expect(request.request.body).toEqual({ status: 'ReadyToShip', month: currentMonth(new Date()) });
     request.flush(finished({ canDelete: false, shippingStatus: 'ReadyToShip' }));
   });
 

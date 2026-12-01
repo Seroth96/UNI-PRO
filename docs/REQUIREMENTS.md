@@ -115,28 +115,31 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 - Materiał jest pokazany jako mały znaczek przy modelu (`304`, `316`), z pełną nazwą w tooltipie. Dla stali czarnej (domyślnej) znaczka nie ma.
 - **Stała legenda na dole ekranu** (jak w `/cnc`, bez przycisku i bez okna): cztery ikony statusów oraz etapy ze słownika `productionStages` (skrót i pełna nazwa), generowana ze słownika. Legenda jest ukryta w druku.
 - Kolumny `#` i `Termin` są przyklejone (`sticky`) po lewej stronie, razem z `LP`, `Typ / Model / Usługa` i `Firma`; to samo w tabeli `/cnc`.
-- **Druk:** spójny z `/cnc`: A4 poziomo, zwarty układ, co najmniej 31 wierszy na stronie, tytuł „Zbiorcza tabela produkcji – <miesiąc>”.
+- **Druk:** spójny z `/cnc`: A4 poziomo, zwarty układ, co najmniej 31 wierszy na stronie, tytuł „Zbiorcza tabela produkcji – <miesiąc>”. **Wydruk zawsze zawiera pełną tabelę wybranego miesiąca, niezależnie od aktywnych filtrów** (typ, wyszukiwarka, „Ukryj gotowe”); filtry działają tylko na ekranie i po zamknięciu okna drukowania zostają. Nagłówki kolumn i nazwy modeli są duże i pogrubione, kolumna `Sil` jest dwa razy szersza od pozostałych etapów (także na ekranie), żeby `MotorNote` był czytelny.
 - **Zamówienia wielosztukowe (`Quantity > 1`):** wiersz główny ma przycisk rozwijania podwierszy (po jednym na każdą sztukę `1..Quantity`) ze statusami etapów per sztuka. Dla `Quantity == 1` przycisku nie ma. Kliknięcie komórki w wierszu głównym ustawia status dla wszystkich sztuk naraz, kliknięcie komórki podwiersza zmienia tylko tę sztukę i przelicza wiersz główny (reguły w RF-2). Domyślnie wydruk pokazuje wyłącznie wiersze główne; podwiersze są drukowane tylko wtedy, gdy użytkownik włączy taką opcję.
 
 ### RF-5. Moduł: Tabela detali CNC (wycinanie)
 - Widok tabelaryczny generowany dynamicznie na podstawie słowników `CuttingPart` i `FanTypePart`.
-- Kolumny: `LP`, `Model / Usługa`, `Firma`, `#`, `Termin` (dzień i miesiąc, `dd.MM`, pełna data w podpowiedzi) + kolumny części CNC. Nie ma osobnej kolumny z typem wentylatora, bo wynika z nazwy modelu.
+- Kolumny: `LP`, `Model / Usługa`, `Firma`, `#`, `Termin` (dzień i miesiąc, `dd.MM`, pełna data w podpowiedzi) + kolumny części CNC. Nie ma osobnej kolumny z typem wentylatora, bo wynika z nazwy modelu. Interfejs nie pokazuje oznaczenia „CNC” przy częściach (ani w słowniku, ani w legendzie, ani w podpowiedziach).
 - **Każda część ma własną kolumnę** (bez łączenia par w kolumny z nagłówkiem typu `S / TW2`). Wszystkie kolumny części są takie same dla każdego zamówienia, a części niedotyczące danego typu pokazują status „Nie dotyczy”.
 - Filtrowanie po typie (`Wszystkie` / `WP` / `WPM` / `WT` / `USLUGA`):
   - Gdy typ ma przypisane części w słowniku `FanTypePart`, pokazujemy tylko kolumny przypisane do tego typu. Dotyczy to także `WT`: jego części pochodzą ze słowników tak samo jak dla pozostałych typów.
-  - Dla `Wszystkie` oraz typu bez przypisań w słowniku pokazujemy wszystkie części.
+  - Dla `Wszystkie` oraz typu bez przypisań w słowniku pokazujemy wszystkie części. Filtr dotyczy tylko ekranu: **wydruk zawsze ma wszystkie kolumny części** (28).
 - Kliknięcie w komórkę przełącza 4-stanowy status identycznie jak w tabeli głównej.
 - **Zamówienia wielosztukowe (`Quantity > 1`):** wiersz główny ma przycisk rozwijania podwierszy (po jednym na każdą sztukę `1..Quantity`) ze statusami części CNC per sztuka (np. wycięte 5 z 12). Dla `Quantity == 1` przycisku nie ma. Kliknięcie w wierszu głównym ustawia status dla wszystkich sztuk naraz, kliknięcie sztuki zmienia tylko ją i przelicza wiersz główny (reguły w RF-2). Domyślnie wydruk pokazuje wyłącznie wiersze główne; podwiersze są drukowane tylko wtedy, gdy użytkownik włączy taką opcję.
 - **Tooltip:** Najechanie na każdy skrót (`Ł`, `TW`, `PNK` itd.) wyświetla jego pełną nazwę z legendy.
-- **Legenda skrótów jest cały czas widoczna na dole widoku** (bez przycisku i bez okna), generowana w 100% ze słownika z bazy. Zawiera cztery ikony statusów oraz wszystkie części (skrót, pełna nazwa, oznaczenie CNC, w podpowiedzi typy domyślne). Legenda nie jest drukowana, bo przy długiej liście zaśmiecałaby wydruk.
+- **Legenda skrótów jest cały czas widoczna na dole widoku** (bez przycisku i bez okna), generowana w 100% ze słownika z bazy. Zawiera cztery ikony statusów oraz wszystkie części (skrót, pełna nazwa, w podpowiedzi typy domyślne). Legenda nie jest drukowana, bo przy długiej liście zaśmiecałaby wydruk.
 - **Druk:** A4 poziomo, wszystkie kolumny części mieszczą się na jednej stronie (zwarty układ, wąska kolumna `LP`, wąskie marginesy), tytuł „Zbiorcza tabela produkcji wentylatorów – detale CNC – <miesiąc>”. Przy około 30 zamówieniach tabela mieści się na jednej stronie.
+
+- **Blokada archiwum (dotyczy `/produkcja`, `/cnc` i `/obecnosc`):** tabele starsze niż 2 miesiące wstecz względem bieżącego miesiąca w `Europe/Warsaw` są tylko do odczytu (w grudniu 2026 edytowalne są grudzień, listopad i październik). API zwraca `409` z komunikatem „Tabela starsza niż 2 miesiące jest zablokowana do edycji.”, a interfejs pokazuje pasek „Widok archiwalny (tylko do odczytu)” i wyłącza akcje edycji. Niezapłacone zamówienia przeniesione z dawnych miesięcy pozostają edytowalne, bo należą do bieżącej tabeli.
+- **Miesiąc przy statusie wysyłki:** zmiana statusu wysyłki (np. „Zapłacone”) w tabeli wcześniejszego miesiąca zapisuje datę w tym miesiącu, więc zamówienie zostaje w tabeli tego miesiąca i nie przenosi się na bieżący.
 
 ### RF-6. Moduł: Zarządzanie słownikami (prosty panel administracyjny)
 - Podgląd i prosta edycja słowników (`Typy wentylatorów`, `Części CNC`, `Przypisania części do typów`), aby w przyszłości można było dodać nowy detal bez zmian w kodzie.
 
 ### RF-7. Moduł: Lista obecności (prosty moduł dodatkowy)
 - Zarządzanie listą pracowników (imię, nazwisko, aktywny/nieaktywny).
-- Widok miesięczny **pionowy**: wiersze = dni wybranego miesiąca (weekendy wyróżnione wizualnie), a każdy pracownik ma własną grupę kolumn (`Status`, `Od`, `Do`, `Podpis`), więc tabela poszerza się wraz z liczbą pracowników.
+- Widok miesięczny **pionowy**: wiersze = dni wybranego miesiąca (weekendy wyróżnione wizualnie), a każdy pracownik ma własną grupę kolumn (`Od`, `Do`, `Podpis`), więc tabela poszerza się wraz z liczbą pracowników.
 - Kliknięcie w dzień pozwala szybko oznaczyć status: `Obecny` (domyślnie 07:00–15:00), `Urlop`, `L4`, `Nieobecny`, `Nieobecność usprawiedliwiona`.
 - Godziny pracy wynikają wyłącznie z godziny rozpoczęcia i zakończenia (różnica `Do` − `Od`, domyślnie 07:00–15:00 = 8 h); nadgodziny to po prostu dłuższy zakres. Dla nieobecności godziny są zerowane.
 - Weekendy i polskie święta ustawowe (w tym Wigilia, Boże Ciało) są wyszarzone na ekranie i wydruku.

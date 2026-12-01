@@ -13,12 +13,7 @@
     @for (item of parts(); track item.part.id) {
       <li [title]="item.hint">
         <b>{{ item.part.code }}</b>
-        <span>
-          {{ item.part.name }}
-          @if (item.part.isCnc) {
-            <span class="cnc">CNC</span>
-          }
-        </span>
+        <span>{{ item.part.name }}</span>
       </li>
     }
   </ul>

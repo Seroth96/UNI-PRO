@@ -30,14 +30,14 @@ export const DICTIONARY: DictionaryDto = {
 };
 
 export const CNC_PARTS: readonly CuttingPartDto[] = [
-  { id: 1, code: 'Ł', name: 'Łopatki', isCnc: true, displayOrder: 1, columnGroup: null },
-  { id: 2, code: 'TW', name: 'Tarcza wlotowa', isCnc: true, displayOrder: 2, columnGroup: null },
-  { id: 3, code: 'S', name: 'Spirala', isCnc: true, displayOrder: 3, columnGroup: 'S-TW2' },
-  { id: 4, code: 'TW2', name: 'Tarcza wlotowa druga WPM', isCnc: true, displayOrder: 4, columnGroup: 'S-TW2' },
-  { id: 5, code: 'TN', name: 'Tarcza nośna', isCnc: true, displayOrder: 5, columnGroup: null },
-  { id: 6, code: 'BN', name: 'Bok nośny', isCnc: true, displayOrder: 6, columnGroup: 'BN-PNK' },
-  { id: 7, code: 'PNK', name: 'Płyta nośna korpusu WPM', isCnc: true, displayOrder: 7, columnGroup: 'BN-PNK' },
-  { id: 13, code: 'Kszt', name: 'Kształtka', isCnc: false, displayOrder: 13, columnGroup: null },
+  { id: 1, code: 'Ł', name: 'Łopatki', displayOrder: 1, columnGroup: null },
+  { id: 2, code: 'TW', name: 'Tarcza wlotowa', displayOrder: 2, columnGroup: null },
+  { id: 3, code: 'S', name: 'Spirala', displayOrder: 3, columnGroup: 'S-TW2' },
+  { id: 4, code: 'TW2', name: 'Tarcza wlotowa druga WPM', displayOrder: 4, columnGroup: 'S-TW2' },
+  { id: 5, code: 'TN', name: 'Tarcza nośna', displayOrder: 5, columnGroup: null },
+  { id: 6, code: 'BN', name: 'Bok nośny', displayOrder: 6, columnGroup: 'BN-PNK' },
+  { id: 7, code: 'PNK', name: 'Płyta nośna korpusu WPM', displayOrder: 7, columnGroup: 'BN-PNK' },
+  { id: 13, code: 'Kszt', name: 'Kształtka', displayOrder: 13, columnGroup: null },
 ];
 
 const assign = (fanTypeId: number, fanTypeCode: string, partIds: readonly number[]): readonly FanTypePartDto[] =>
@@ -66,7 +66,6 @@ export function makeCncOrder(fanTypeCode: string, overrides: Partial<OrderDto> =
       cuttingPartId: part.id,
       code: part.code,
       name: part.name,
-      isCnc: part.isCnc,
       displayOrder: part.displayOrder,
       columnGroup: part.columnGroup,
       status: CNC_LINKS.some((link) => link.fanTypeId === fanTypeId && link.cuttingPartId === part.id) ? 'Todo' : 'NotApplicable',

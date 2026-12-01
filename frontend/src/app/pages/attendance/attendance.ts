@@ -4,7 +4,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { AttendanceEntryDto, AttendanceEntryRequest, EmployeeAttendanceDto, MonthAttendanceDto } from '../../models/api.models';
 import { AttendanceService } from '../../services/attendance.service';
 import { PRINT_EMPLOYEES_PER_PAGE, STATUS_INFO, absenceCode, cellClass, chunk, daysOfMonth, formatHours, shiftMonth } from '../../shared/attendance';
-import { currentMonth, monthLabel } from '../../shared/date-utils';
+import { ARCHIVE_NOTICE, currentMonth, isArchivedMonth, monthLabel } from '../../shared/date-utils';
 import { MonthSelect } from '../../shared/month-select';
 import { problemMessage } from '../../shared/problem';
 import { AttendanceEmployees } from './attendance-employees';
@@ -42,6 +42,8 @@ export class AttendancePage {
   protected readonly managing = signal(false);
   protected readonly staffPrint = signal(false);
 
+  protected readonly archived = computed(() => isArchivedMonth(this.month()));
+  protected readonly archiveNotice = ARCHIVE_NOTICE;
   protected readonly legend = STATUS_INFO;
   protected readonly absenceCode = absenceCode;
   protected readonly cellClass = cellClass;
@@ -74,6 +76,10 @@ export class AttendancePage {
   }
 
   protected openCell(employee: EmployeeAttendanceDto, date: string, event: Event): void {
+    if (this.archived()) {
+      return;
+    }
+
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const left = Math.max(4, Math.min(rect.left, window.innerWidth - POPOVER_WIDTH));
     const below = rect.bottom + 4;
