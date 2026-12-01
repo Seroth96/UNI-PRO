@@ -32,6 +32,7 @@ nav a {
   padding: 0 0.9rem;
   white-space: nowrap;
   color: #fff;
+  font-weight: 600;
   text-decoration: none;
   border-bottom: 3px solid transparent;
 }
@@ -76,6 +77,8 @@ main {
   }
 
   main {
-    padding: 0;
+    padding: 7mm;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
   }
 }
