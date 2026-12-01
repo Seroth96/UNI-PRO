@@ -1,0 +1,57 @@
+<div class="backdrop" (click)="closed.emit()">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="removed-title" (click)="$event.stopPropagation()">
+    <h2 id="removed-title">Usunięte zamówienia</h2>
+    <p class="note">Usunięte zamówienia nie znikają z bazy. Możesz je tutaj przywrócić.</p>
+
+    @if (error(); as message) {
+      <p class="error-banner" role="alert">{{ message }}</p>
+    }
+
+    @if (orders(); as list) {
+      @if (list.length === 0) {
+        <p class="empty">Kosz jest pusty.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>LP</th>
+                <th>Model / Usługa</th>
+                <th>Firma</th>
+                <th>Miesiąc</th>
+                <th>Usunięto</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (order of list; track order.id) {
+                <tr>
+                  <td>{{ order.orderNumber }}</td>
+                  <td>
+                    <span class="fan-type">{{ order.fanTypeCode }}</span>
+                    {{ order.modelOrService }}
+                    @if (order.quantity > 1) {
+                      <span class="qty">({{ order.quantity }} szt.)</span>
+                    }
+                  </td>
+                  <td>{{ order.company }}</td>
+                  <td>{{ monthLabel(order.productionMonth) }}</td>
+                  <td>{{ order.removedAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+                  <td>
+                    <button type="button" class="primary" [disabled]="busyId() === order.id" (click)="restore(order)">Przywróć</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else {
+      <p class="empty">Wczytywanie…</p>
+    }
+
+    <div class="actions">
+      <button type="button" class="secondary" (click)="closed.emit()">Zamknij</button>
+    </div>
+  </div>
+</div>

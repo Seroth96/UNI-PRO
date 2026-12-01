@@ -17,6 +17,17 @@ public record OrderRequest(
 
 public record StatusRequest(ProductionTaskStatus? Status);
 
+public record RemovedOrderDto(
+    int Id,
+    int OrderNumber,
+    string ModelOrService,
+    string FanTypeCode,
+    string Company,
+    int Quantity,
+    DateOnly Deadline,
+    string ProductionMonth,
+    DateTime RemovedAt);
+
 public record ShippingRequest(ShippingStatus? Status);
 
 public record OrderStageDto(int StageId, string Code, string Name, int DisplayOrder, ProductionTaskStatus Status, DateTime? CompletedAt, int? DoneCount);

@@ -10,7 +10,9 @@ public static class OrderEndpoints
         var group = app.MapGroup("/api/orders");
 
         group.MapGet("/", GetOrders);
+        group.MapGet("/removed", GetRemovedOrders);
         group.MapGet("/{id:int}", GetOrder);
+        group.MapPost("/{id:int}/restore", RestoreOrder);
         group.MapPost("/", CreateOrder);
         group.MapPut("/{id:int}", UpdateOrder);
         group.MapDelete("/{id:int}", DeleteOrder);
@@ -80,6 +82,33 @@ public static class OrderEndpoints
         }
 
         return Results.Ok(orders.Select(ToDto));
+    }
+
+    private static async Task<IResult> GetRemovedOrders(AppDbContext db, CancellationToken ct)
+    {
+        var removed = await db.Orders
+            .AsNoTracking()
+            .Where(x => x.RemovedAt != null)
+            .OrderByDescending(x => x.RemovedAt)
+            .ThenByDescending(x => x.Id)
+            .Select(x => new RemovedOrderDto(x.Id, x.OrderNumber, x.ModelOrService, x.FanType.Code, x.Company, x.Quantity, x.Deadline, x.ProductionMonth, x.RemovedAt!.Value))
+            .ToListAsync(ct);
+        return Results.Ok(removed);
+    }
+
+    private static async Task<IResult> RestoreOrder(int id, AppDbContext db, CancellationToken ct)
+    {
+        var order = await db.Orders.FirstOrDefaultAsync(x => x.Id == id && x.RemovedAt != null, ct);
+        if (order is null)
+        {
+            return Results.NotFound();
+        }
+
+        order.RemovedAt = null;
+        await db.SaveChangesAsync(ct);
+
+        var restored = await OrdersWithDetails(db).AsNoTracking().SingleAsync(x => x.Id == id, ct);
+        return Results.Ok(ToDto(restored));
     }
 
     private static async Task<IResult> GetOrder(int id, AppDbContext db, CancellationToken ct)

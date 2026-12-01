@@ -8,6 +8,7 @@ import {
   OrderRequest,
   OrderStageDto,
   ProductionTaskStatus,
+  RemovedOrderDto,
   ShippingStatus,
   UnitCuttingPartStatusDto,
   UnitStageStatusDto,
@@ -51,6 +52,14 @@ export class OrdersService {
 
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`/api/orders/${id}`);
+  }
+
+  listRemoved(): Observable<RemovedOrderDto[]> {
+    return this.http.get<RemovedOrderDto[]>('/api/orders/removed');
+  }
+
+  restore(id: number): Observable<OrderDto> {
+    return this.http.post<OrderDto>(`/api/orders/${id}/restore`, null);
   }
 
   setShipping(orderId: number, status: ShippingStatus): Observable<OrderDto> {

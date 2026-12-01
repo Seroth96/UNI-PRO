@@ -132,6 +132,18 @@ export interface OrderDto {
   readonly canDelete: boolean;
 }
 
+export interface RemovedOrderDto {
+  readonly id: number;
+  readonly orderNumber: number;
+  readonly modelOrService: string;
+  readonly fanTypeCode: string;
+  readonly company: string;
+  readonly quantity: number;
+  readonly deadline: string;
+  readonly productionMonth: string;
+  readonly removedAt: string;
+}
+
 export interface OrderRequest {
   readonly modelOrService: string;
   readonly fanTypeId: number;
