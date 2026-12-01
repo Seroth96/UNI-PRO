@@ -65,7 +65,7 @@ export class AttendancePage {
   constructor() {
     const document = inject(DOCUMENT);
     const pageRule = document.createElement('style');
-    pageRule.textContent = '@page { size: A4 portrait; margin: 7mm; }';
+    pageRule.textContent = '@page { size: A4 portrait; margin: 0; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }';
     document.head.appendChild(pageRule);
     inject(DestroyRef).onDestroy(() => pageRule.remove());
     this.load();
