@@ -17,6 +17,39 @@ namespace Backend.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("Backend.Data.AttendanceEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal?>("Hours")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("AttendanceEntries");
+                });
+
             modelBuilder.Entity("Backend.Data.CuttingPart", b =>
                 {
                     b.Property<int>("Id")
@@ -276,6 +309,36 @@ namespace Backend.Migrations
                             IsCnc = false,
                             Name = "Wspornik"
                         });
+                });
+
+            modelBuilder.Entity("Backend.Data.Employee", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Employees");
                 });
 
             modelBuilder.Entity("Backend.Data.FanType", b =>
@@ -926,6 +989,17 @@ namespace Backend.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Backend.Data.AttendanceEntry", b =>
+                {
+                    b.HasOne("Backend.Data.Employee", "Employee")
+                        .WithMany("Entries")
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+                });
+
             modelBuilder.Entity("Backend.Data.FanTypePart", b =>
                 {
                     b.HasOne("Backend.Data.CuttingPart", "CuttingPart")
@@ -1043,6 +1117,11 @@ namespace Backend.Migrations
             modelBuilder.Entity("Backend.Data.CuttingPart", b =>
                 {
                     b.Navigation("FanTypes");
+                });
+
+            modelBuilder.Entity("Backend.Data.Employee", b =>
+                {
+                    b.Navigation("Entries");
                 });
 
             modelBuilder.Entity("Backend.Data.FanType", b =>

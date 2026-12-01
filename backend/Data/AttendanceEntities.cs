@@ -1,0 +1,32 @@
+namespace Backend.Data;
+
+public enum AttendanceStatus
+{
+    Present,
+    Vacation,
+    SickLeave,
+    Absent,
+    Excused,
+}
+
+public class Employee : ISoftDeletable
+{
+    public int Id { get; set; }
+    public required string FirstName { get; set; }
+    public required string LastName { get; set; }
+    public bool IsActive { get; set; } = true;
+    public int DisplayOrder { get; set; }
+    public DateTime? RemovedAt { get; set; }
+    public List<AttendanceEntry> Entries { get; set; } = [];
+}
+
+public class AttendanceEntry
+{
+    public int Id { get; set; }
+    public int EmployeeId { get; set; }
+    public Employee Employee { get; set; } = null!;
+    public DateOnly Date { get; set; }
+    public AttendanceStatus Status { get; set; }
+    public decimal? Hours { get; set; }
+    public string? Notes { get; set; }
+}

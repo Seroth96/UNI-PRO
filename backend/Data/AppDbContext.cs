@@ -15,6 +15,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<OrderCuttingPart> OrderCuttingParts => Set<OrderCuttingPart>();
     public DbSet<OrderUnitStage> OrderUnitStages => Set<OrderUnitStage>();
     public DbSet<OrderUnitCuttingPart> OrderUnitCuttingParts => Set<OrderUnitCuttingPart>();
+    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<AttendanceEntry> AttendanceEntries => Set<AttendanceEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -104,6 +106,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
             entity.HasOne(x => x.Order).WithMany(x => x.UnitCuttingParts).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(x => x.CuttingPart).WithMany().HasForeignKey(x => x.CuttingPartId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Employee>(entity =>
+        {
+            entity.Property(x => x.FirstName).HasMaxLength(64);
+            entity.Property(x => x.LastName).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<AttendanceEntry>(entity =>
+        {
+            entity.HasIndex(x => new { x.EmployeeId, x.Date }).IsUnique();
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(x => x.Hours).HasPrecision(4, 2);
+            entity.Property(x => x.Notes).HasMaxLength(500);
+            entity.HasOne(x => x.Employee).WithMany(x => x.Entries).HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         });
 
         var removedAtConverter = new ValueConverter<DateTime?, DateTime?>(

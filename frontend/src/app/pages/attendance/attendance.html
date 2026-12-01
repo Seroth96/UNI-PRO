@@ -1,0 +1,98 @@
+<section class="page">
+  <h1 class="print-title">{{ title() }}</h1>
+
+  <div class="toolbar">
+    <button type="button" class="secondary" aria-label="Poprzedni miesiąc" (click)="shift(-1)">‹</button>
+    <input type="month" aria-label="Miesiąc" [value]="month()" (change)="onMonthChange($event)" />
+    <button type="button" class="secondary" aria-label="Następny miesiąc" (click)="shift(1)">›</button>
+    <span class="month-name">{{ title() }}</span>
+    <span class="spacer"></span>
+    <button type="button" class="secondary" (click)="print()">Drukuj</button>
+    <button type="button" class="primary" (click)="managing.set(true)">+ Pracownik</button>
+  </div>
+
+  @if (error(); as message) {
+    <p class="error-banner" role="alert">{{ message }}</p>
+  }
+
+  <div class="table-wrap">
+    <table class="attendance-table">
+      <thead>
+        <tr>
+          <th class="col-name">Pracownik</th>
+          @for (day of days(); track day.date) {
+            <th class="col-day" [class.weekend]="day.weekend">
+              <span class="day-number">{{ day.day }}</span>
+              <span class="day-name">{{ day.weekday }}</span>
+            </th>
+          }
+          <th class="col-sum">Dni obecne</th>
+          <th class="col-sum">Godziny</th>
+          <th class="col-sum">Urlop</th>
+          <th class="col-sum">L4</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.employee.id) {
+          <tr [class.inactive]="!row.employee.isActive">
+            <th class="col-name" scope="row">
+              {{ row.employee.lastName }} {{ row.employee.firstName }}
+              @if (!row.employee.isActive) {
+                <span class="inactive-tag">nieaktywny</span>
+              }
+            </th>
+            @for (day of days(); track day.date) {
+              <td class="cell" [class.weekend]="day.weekend">
+                <button
+                  type="button"
+                  [class]="'cell-button ' + cellClass(row.entries.get(day.date))"
+                  [attr.aria-label]="row.employee.lastName + ' ' + day.date"
+                  [title]="row.entries.get(day.date)?.notes ?? ''"
+                  (click)="openCell(row.employee, day.date, $event)"
+                >{{ cellText(row.entries.get(day.date)) }}</button>
+              </td>
+            }
+            <td class="sum">{{ row.employee.summary.presentDays }}</td>
+            <td class="sum">{{ row.employee.summary.totalHours }}</td>
+            <td class="sum">{{ row.employee.summary.vacationDays }}</td>
+            <td class="sum">{{ row.employee.summary.sickLeaveDays }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td class="empty" [attr.colspan]="days().length + 5">
+              Brak pracowników. Dodaj ich przyciskiem „+ Pracownik”.
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <ul class="legend" aria-label="Legenda">
+    <li><span class="chip st-present">8</span> Obecny (liczba godzin, np. 10 przy nadgodzinach)</li>
+    @for (info of legend; track info.status) {
+      @if (info.code) {
+        <li><span [class]="'chip st-' + info.status.toLowerCase()">{{ info.code }}</span> {{ info.label }}</li>
+      }
+    }
+    <li><span class="chip weekend">&nbsp;</span> Weekend</li>
+  </ul>
+</section>
+
+@if (popover(); as open) {
+  <app-attendance-popover
+    [employeeName]="open.employee.lastName + ' ' + open.employee.firstName"
+    [date]="open.date"
+    [entry]="popoverEntry()"
+    [top]="open.top"
+    [left]="open.left"
+    [busy]="busy()"
+    (chosen)="choose($event)"
+    (cleared)="clear()"
+    (closed)="closePopover()"
+  />
+}
+
+@if (managing()) {
+  <app-attendance-employees (changed)="reload()" (closed)="managing.set(false)" />
+}

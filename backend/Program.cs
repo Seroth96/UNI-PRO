@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Text.Json.Serialization;
+using Backend.Attendance;
 using Backend.Data;
 using Backend.Dictionaries;
 using Backend.Orders;
@@ -29,6 +30,7 @@ app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
 
 app.MapDictionaryEndpoints();
 app.MapOrderEndpoints();
+app.MapAttendanceEndpoints();
 
 app.MapFallback("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");

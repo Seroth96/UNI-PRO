@@ -191,3 +191,57 @@ export interface ValidationProblem {
   readonly detail?: string;
   readonly errors?: Readonly<Record<string, readonly string[]>>;
 }
+
+export const ATTENDANCE_STATUSES = ['Present', 'Vacation', 'SickLeave', 'Absent', 'Excused'] as const;
+
+export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
+
+export interface EmployeeDto {
+  readonly id: number;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly isActive: boolean;
+  readonly displayOrder: number;
+}
+
+export interface EmployeeRequest {
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly displayOrder: number;
+  readonly isActive: boolean;
+}
+
+export interface AttendanceEntryDto {
+  readonly date: string;
+  readonly status: AttendanceStatus;
+  readonly hours: number | null;
+  readonly notes: string | null;
+}
+
+export interface AttendanceEntryRequest {
+  readonly status: AttendanceStatus;
+  readonly hours: number | null;
+  readonly notes: string | null;
+}
+
+export interface AttendanceSummaryDto {
+  readonly presentDays: number;
+  readonly totalHours: number;
+  readonly vacationDays: number;
+  readonly sickLeaveDays: number;
+  readonly absentDays: number;
+}
+
+export interface EmployeeAttendanceDto {
+  readonly id: number;
+  readonly firstName: string;
+  readonly lastName: string;
+  readonly isActive: boolean;
+  readonly entries: readonly AttendanceEntryDto[];
+  readonly summary: AttendanceSummaryDto;
+}
+
+export interface MonthAttendanceDto {
+  readonly month: string;
+  readonly employees: readonly EmployeeAttendanceDto[];
+}
