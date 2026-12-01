@@ -1,4 +1,4 @@
-﻿using Backend.Data;
+using Backend.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
