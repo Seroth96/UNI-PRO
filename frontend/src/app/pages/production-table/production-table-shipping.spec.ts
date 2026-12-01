@@ -53,6 +53,23 @@ describe('ProductionTablePage: wysyłka i usuwanie', () => {
     expect(actions(fixture)).toEqual(['Edytuj']);
   });
 
+  it('chowa Usuń od razu po zaznaczeniu etapu jako gotowego, bez przeładowania listy', async () => {
+    const fixture = await setup([fresh()]);
+    const stageButton = row(fixture).querySelector<HTMLButtonElement>('.col-stage button');
+
+    stageButton?.click();
+    fixture.detectChanges();
+    http.expectOne('/api/orders/1/stages/1').flush({ stageId: 1, code: 'W', name: 'Etap W', displayOrder: 1, status: 'InProgress', completedAt: null, doneCount: null });
+    expect(actions(fixture)).toEqual(['Edytuj', 'Usuń']);
+
+    row(fixture).querySelector<HTMLButtonElement>('.col-stage button')?.click();
+    fixture.detectChanges();
+    http.expectOne('/api/orders/1/stages/1').flush({ stageId: 1, code: 'W', name: 'Etap W', displayOrder: 1, status: 'Done', completedAt: null, doneCount: null });
+    fixture.detectChanges();
+
+    expect(actions(fixture)).toEqual(['Edytuj']);
+  });
+
   it('chowa Usuń dla zamówienia przeniesionego z poprzedniego miesiąca', async () => {
     const fixture = await setup([fresh({ id: 1, productionMonth: '2000-01' }), fresh({ id: 2 })]);
 

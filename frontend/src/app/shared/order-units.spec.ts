@@ -1,4 +1,5 @@
 import { CNC_PARTS, makeCncOrder, makeOrder, makeUnits } from '../testing/fixtures';
+import { currentMonth } from './date-utils';
 import {
   aggregateStatus,
   mergeSavedStage,
@@ -105,6 +106,37 @@ describe('order-units', () => {
 
       expect(stage(merged, 8)?.completedAt).toBe('2026-11-30T10:00:00Z');
       expect(stage(merged, 8)?.doneCount).toBe(3);
+    });
+  });
+
+  describe('canDelete po zmianie statusu', () => {
+    const month = currentMonth(new Date());
+    const current = (quantity = 1) => makeUnits(makeOrder({ quantity, productionMonth: month, canDelete: true }));
+
+    it('chowa możliwość usunięcia, gdy etap, część lub sztuka dostaje status „Done”', () => {
+      expect(setStageStatus(current(), 1, 'Done').canDelete).toBe(false);
+      expect(setPartStatus(makeCncOrder('WP', { productionMonth: month, canDelete: true }), CNC_PARTS[0].id, 'Done').canDelete).toBe(false);
+      expect(setUnitStageStatus(current(3), 2, 1, 'Done').canDelete).toBe(false);
+    });
+
+    it('przywraca możliwość usunięcia po wycofaniu wszystkich „Done”', () => {
+      const done = setStageStatus(current(), 1, 'Done');
+
+      expect(setStageStatus(done, 1, 'Todo').canDelete).toBe(true);
+      expect(setStageStatus(done, 1, 'InProgress').canDelete).toBe(true);
+    });
+
+    it('status „W trakcie” nie blokuje usunięcia', () => {
+      expect(setStageStatus(current(), 1, 'InProgress').canDelete).toBe(true);
+      expect(setUnitStageStatus(current(3), 1, 1, 'InProgress').canDelete).toBe(true);
+    });
+
+    it('nie pozwala usunąć zamówienia z poprzedniego miesiąca ani w trakcie wysyłki', () => {
+      const past = makeOrder({ productionMonth: '2000-01', canDelete: false });
+      const shipping = makeOrder({ productionMonth: month, shippingStatus: 'ReadyToShip', canDelete: false });
+
+      expect(setStageStatus(past, 1, 'Todo').canDelete).toBe(false);
+      expect(setStageStatus(shipping, 1, 'Todo').canDelete).toBe(false);
     });
   });
 
