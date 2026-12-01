@@ -3,6 +3,7 @@ import {
   DictionaryDto,
   FanTypePartDto,
   OrderDto,
+  OrderUnitDto,
   ProductionStageDto,
   ProductionTaskStatus,
 } from '../models/api.models';
@@ -70,6 +71,7 @@ export function makeCncOrder(fanTypeCode: string, overrides: Partial<OrderDto> =
       columnGroup: part.columnGroup,
       status: CNC_LINKS.some((link) => link.fanTypeId === fanTypeId && link.cuttingPartId === part.id) ? 'Todo' : 'NotApplicable',
       isRemoved: false,
+      doneCount: null,
     })),
     ...overrides,
   });
@@ -107,9 +109,26 @@ export function makeOrder(overrides: Partial<OrderDto> = {}): OrderDto {
       displayOrder: stage.displayOrder,
       status: 'Todo' as ProductionTaskStatus,
       completedAt: null,
+      doneCount: null,
     })),
     cuttingParts: [],
+    units: [],
     ...overrides,
+  };
+}
+
+export function makeUnits(order: OrderDto): OrderDto {
+  const units: readonly OrderUnitDto[] = Array.from({ length: order.quantity }, (_, index) => ({
+    unitNumber: index + 1,
+    stages: order.stages.map((stage) => ({ stageId: stage.stageId, status: stage.status })),
+    cuttingParts: order.cuttingParts.map((part) => ({ cuttingPartId: part.cuttingPartId, status: part.status })),
+  }));
+  const doneCount = (status: ProductionTaskStatus): number | null => (status === 'Done' ? order.quantity : 0);
+  return {
+    ...order,
+    units,
+    stages: order.stages.map((stage) => ({ ...stage, doneCount: doneCount(stage.status) })),
+    cuttingParts: order.cuttingParts.map((part) => ({ ...part, doneCount: doneCount(part.status) })),
   };
 }
 

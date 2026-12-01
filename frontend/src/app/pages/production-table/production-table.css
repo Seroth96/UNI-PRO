@@ -91,12 +91,12 @@ button.link.danger {
 
 .col-qty {
   left: 29.5rem;
-  min-width: 3rem;
-  max-width: 3rem;
+  min-width: 4.25rem;
+  max-width: 4.25rem;
 }
 
 .col-deadline {
-  left: 32.5rem;
+  left: 33.75rem;
   min-width: 4.25rem;
   max-width: 4.25rem;
   border-right: 2px solid var(--primary) !important;
@@ -166,38 +166,19 @@ button.link.danger {
   opacity: 0.55;
 }
 
+.production-table tr.unit-row td {
+  background: #f1f3fb;
+}
+
+.production-table tr.unit-row td.col-model {
+  padding-left: 1.75rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .production-table td.empty {
   padding: 2rem;
   color: var(--muted);
-}
-
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(20, 33, 112, 0.45);
-}
-
-.dialog {
-  max-width: 28rem;
-  padding: 1.25rem 1.5rem;
-  background: #fff;
-  border-radius: 8px;
-}
-
-.dialog h2 {
-  margin-top: 0;
-  color: var(--primary);
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 1rem;
 }
 
 @media print {
@@ -209,8 +190,18 @@ button.link.danger {
 
   .error-banner,
   .col-actions,
-  .backdrop {
+  .unit-toggle,
+  .production-table tr.unit-row {
     display: none !important;
+  }
+
+  .print-units .production-table tr.unit-row {
+    display: table-row !important;
+  }
+
+  .production-table tr.unit-row td {
+    padding-left: 1pt !important;
+    font-size: inherit;
   }
 
   .page {

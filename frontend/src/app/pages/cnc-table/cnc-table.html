@@ -1,7 +1,16 @@
-<section class="page">
+<section class="page" [class.print-units]="unitView.printUnits()">
   <h1 class="print-title">{{ printTitle() }}</h1>
 
   <app-order-filter-bar [state]="filters" [fanTypes]="fanTypes()">
+    @if (hasMultiUnitOrders()) {
+      <button type="button" class="secondary" (click)="unitView.toggleAll(orders())">
+        {{ unitView.allExpanded(orders()) ? 'Zwiń wszystkie sztuki' : 'Rozwiń wszystkie sztuki' }}
+      </button>
+    }
+    <label class="print-option">
+      <input type="checkbox" [checked]="unitView.printUnits()" (change)="unitView.onPrintUnitsChange($event)" />
+      Drukuj rozwinięte sztuki
+    </label>
     <button type="button" class="secondary" (click)="print()">Drukuj</button>
   </app-order-filter-bar>
 
@@ -48,7 +57,21 @@
               {{ row.order.modelOrService }}
             </td>
             <td class="col-company">{{ row.order.company }}</td>
-            <td class="col-qty">{{ row.order.quantity }}</td>
+            <td class="col-qty">
+              @if (row.units.length > 0) {
+                <button
+                  type="button"
+                  class="unit-toggle"
+                  [attr.aria-expanded]="unitView.isExpanded(row.order.id)"
+                  [attr.aria-label]="(unitView.isExpanded(row.order.id) ? 'Zwiń sztuki zamówienia ' : 'Rozwiń sztuki zamówienia ') + row.order.orderNumber"
+                  [title]="unitView.isExpanded(row.order.id) ? 'Zwiń sztuki' : 'Rozwiń sztuki (' + row.order.quantity + ')'"
+                  (click)="unitView.toggle(row.order.id)"
+                >
+                  {{ unitView.isExpanded(row.order.id) ? '▾' : '▸' }}
+                </button>
+              }
+              {{ row.order.quantity }}
+            </td>
             <td class="col-deadline" [title]="row.order.deadline | date: 'dd.MM.yyyy'">{{ row.order.deadline | date: 'dd.MM' }}</td>
             @for (cell of row.cells; track $index) {
               <td class="col-part">
@@ -60,10 +83,37 @@
                     [label]="'Zamówienie ' + row.order.orderNumber + ', detal ' + cell.part.code"
                     (changed)="onStatusChange(row.order, cell, $event)"
                   />
+                  @if (progressVisible(row.order, cell.part.doneCount)) {
+                    <span class="unit-progress" [title]="'Gotowe ' + cell.part.doneCount + ' z ' + row.order.quantity + ' sztuk'">{{ cell.part.doneCount }}/{{ row.order.quantity }}</span>
+                  }
                 }
               </td>
             }
           </tr>
+          @if (unitView.isExpanded(row.order.id)) {
+            @for (unit of row.units; track unit.unitNumber) {
+              <tr class="unit-row" [class.archived]="row.order.isArchived">
+                <td class="col-lp"></td>
+                <td class="col-model unit-label">Sztuka {{ unit.unitNumber }} z {{ row.order.quantity }}</td>
+                <td class="col-company"></td>
+                <td class="col-qty"></td>
+                <td class="col-deadline"></td>
+                @for (column of columns(); track column.part.id) {
+                  <td class="col-part">
+                    @if (unit.cells[$index]; as status) {
+                      <app-status-cell
+                        kind="part"
+                        [status]="status"
+                        [tooltip]="'Sztuka ' + unit.unitNumber + ', ' + column.title"
+                        [label]="'Zamówienie ' + row.order.orderNumber + ', sztuka ' + unit.unitNumber + ', detal ' + column.part.code"
+                        (changed)="onUnitStatusChange(row.order, unit.unitNumber, column, $event)"
+                      />
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          }
         } @empty {
           <tr>
             <td class="empty" [attr.colspan]="columns().length + 5">

@@ -9,11 +9,14 @@ import {
 } from '../../models/api.models';
 import { DictionariesService } from '../../services/dictionaries.service';
 import { OrdersService } from '../../services/orders.service';
+import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { isCarriedOver, monthLabel, monthShort } from '../../shared/date-utils';
 import { MaterialBadge, materialBadge } from '../../shared/material-badge';
 import { OrderAlert, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
+import { mergeSavedStage, replaceOrder, setStageStatus, setUnitStageStatus, showProgress } from '../../shared/order-units';
+import { UnitExpansion } from '../../shared/unit-expansion';
 import { StatusCell } from '../../shared/status-cell';
 import { OrderFormModal } from '../order-form-modal/order-form-modal';
 import { ProductionLegend } from '../production-legend/production-legend';
@@ -21,6 +24,12 @@ import { ProductionLegend } from '../production-legend/production-legend';
 interface StageCell {
   readonly stage: ProductionStageDto;
   readonly status: ProductionTaskStatus | null;
+  readonly doneCount: number | null;
+}
+
+interface UnitRow {
+  readonly unitNumber: number;
+  readonly cells: readonly (ProductionTaskStatus | null)[];
 }
 
 interface OrderRow {
@@ -29,11 +38,12 @@ interface OrderRow {
   readonly alert: OrderAlert | null;
   readonly material: MaterialBadge | null;
   readonly carriedFrom: string | null;
+  readonly units: readonly UnitRow[];
 }
 
 @Component({
   selector: 'app-production-table',
-  imports: [DatePipe, StatusCell, OrderFilterBar, OrderFormModal, ProductionLegend],
+  imports: [DatePipe, StatusCell, OrderFilterBar, OrderFormModal, ProductionLegend, ConfirmDialog],
   templateUrl: './production-table.html',
   styleUrl: './production-table.css',
 })
@@ -44,6 +54,8 @@ export class ProductionTablePage {
   private requestSequence = 0;
 
   protected readonly filters = new OrderFilterState();
+  protected readonly unitView = new UnitExpansion();
+  protected readonly progressVisible = showProgress;
   private readonly reloadTick = signal(0);
 
   protected readonly dictionary = signal<DictionaryDto | null>(null);
@@ -59,6 +71,7 @@ export class ProductionTablePage {
   protected readonly stages = computed(() => this.dictionary()?.productionStages ?? []);
   protected readonly fanTypes = computed(() => this.dictionary()?.fanTypes ?? []);
   protected readonly materials = computed(() => this.dictionary()?.materials ?? []);
+  protected readonly hasMultiUnitOrders = computed(() => this.orders().some((order) => order.units.length > 0));
   protected readonly printTitle = computed(
     () => `Zbiorcza tabela produkcji – ${this.filters.month() ? monthLabel(this.filters.month()) : 'wszystkie miesiące'}`,
   );
@@ -72,9 +85,13 @@ export class ProductionTablePage {
       alert: orderAlert(order, this.today),
       carriedFrom: isCarriedOver(order.productionMonth, selectedMonth) ? monthShort(order.productionMonth) : null,
       material: materialBadge(order, materials),
-      cells: stages.map((stage) => ({
-        stage,
-        status: order.stages.find((orderStage) => orderStage.stageId === stage.id)?.status ?? null,
+      cells: stages.map((stage) => {
+        const orderStage = order.stages.find((candidate) => candidate.stageId === stage.id);
+        return { stage, status: orderStage?.status ?? null, doneCount: orderStage?.doneCount ?? null };
+      }),
+      units: order.units.map((unit) => ({
+        unitNumber: unit.unitNumber,
+        cells: stages.map((stage) => unit.stages.find((unitStage) => unitStage.stageId === stage.id)?.status ?? null),
       })),
     }));
   });
@@ -97,18 +114,29 @@ export class ProductionTablePage {
   }
 
   protected onStatusChange(order: OrderDto, stage: ProductionStageDto, status: ProductionTaskStatus): void {
-    const previous = order.stages.find((orderStage) => orderStage.stageId === stage.id)?.status;
-    if (previous === undefined) {
+    if (!order.stages.some((orderStage) => orderStage.stageId === stage.id)) {
       return;
     }
 
     this.error.set(null);
-    this.applyStageStatus(order.id, stage.id, status);
+    this.orders.update((orders) => replaceOrder(orders, setStageStatus(this.current(order), stage.id, status)));
     this.ordersService.setStageStatus(order.id, stage.id, status).subscribe({
-      next: (saved) => this.applyStageStatus(order.id, stage.id, saved.status),
+      next: (saved) => this.orders.update((orders) => replaceOrder(orders, mergeSavedStage(this.current(order), saved))),
       error: () => {
-        this.applyStageStatus(order.id, stage.id, previous);
+        this.orders.update((orders) => replaceOrder(orders, order));
         this.error.set(`Nie udało się zapisać statusu etapu ${stage.code}. Zmiana została cofnięta.`);
+      },
+    });
+  }
+
+  protected onUnitStatusChange(order: OrderDto, unitNumber: number, stage: ProductionStageDto, status: ProductionTaskStatus): void {
+    this.error.set(null);
+    this.orders.update((orders) => replaceOrder(orders, setUnitStageStatus(this.current(order), unitNumber, stage.id, status)));
+    this.ordersService.setUnitStageStatus(order.id, unitNumber, stage.id, status).subscribe({
+      next: (saved) => this.orders.update((orders) => replaceOrder(orders, mergeSavedStage(this.current(order), saved.main))),
+      error: () => {
+        this.orders.update((orders) => replaceOrder(orders, order));
+        this.error.set(`Nie udało się zapisać statusu etapu ${stage.code} dla sztuki ${unitNumber}. Zmiana została cofnięta.`);
       },
     });
   }
@@ -185,16 +213,7 @@ export class ProductionTablePage {
     });
   }
 
-  private applyStageStatus(orderId: number, stageId: number, status: ProductionTaskStatus): void {
-    this.orders.update((orders) =>
-      orders.map((order) =>
-        order.id === orderId
-          ? {
-              ...order,
-              stages: order.stages.map((stage) => (stage.stageId === stageId ? { ...stage, status } : stage)),
-            }
-          : order,
-      ),
-    );
+  private current(order: OrderDto): OrderDto {
+    return this.orders().find((candidate) => candidate.id === order.id) ?? order;
   }
 }
