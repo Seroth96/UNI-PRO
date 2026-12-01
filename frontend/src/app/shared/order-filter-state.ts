@@ -9,14 +9,12 @@ export class OrderFilterState {
   readonly fanTypeCode = signal('');
   readonly search = signal('');
   readonly hideDone = signal(false);
-  readonly includeArchived = signal(false);
 
   readonly value = computed<OrderFilters>(() => ({
     month: this.month(),
     fanTypeCode: this.fanTypeCode(),
     search: this.search(),
     hideDone: this.hideDone(),
-    includeArchived: this.includeArchived(),
     includeCarryOver: true,
   }));
 
@@ -38,10 +36,6 @@ export class OrderFilterState {
 
   onHideDoneChange(event: Event): void {
     this.hideDone.set((event.target as HTMLInputElement).checked);
-  }
-
-  onIncludeArchivedChange(event: Event): void {
-    this.includeArchived.set((event.target as HTMLInputElement).checked);
   }
 
   private inputValue(event: Event): string {

@@ -176,7 +176,7 @@ public class OrderUpdateTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"/api/orders/{order.Id}", OrdersTestSupport.OrderBody(fanTypeId, month: "2029-09"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.SetStageStatus(order.Id, order.Stages[0].StageId, "Done")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.SetPartStatus(order.Id, PartId(order, "Ł"), "Done")).StatusCode);
-        Assert.DoesNotContain(await client.GetOrders("?month=2029-09&includeArchived=true"), x => x.Id == order.Id);
+        Assert.DoesNotContain(await client.GetOrders("?month=2029-09"), x => x.Id == order.Id);
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

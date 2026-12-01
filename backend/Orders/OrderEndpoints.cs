@@ -28,7 +28,6 @@ public static class OrderEndpoints
         string? search,
         CancellationToken ct,
         bool hideDone = false,
-        bool includeArchived = false,
         bool includeCarryOver = false)
     {
         if (month is not null && !OrderValidator.IsValidMonth(month))
@@ -56,11 +55,6 @@ public static class OrderEndpoints
         {
             var code = fanTypeCode.Trim().ToUpperInvariant();
             query = query.Where(x => x.FanType.Code == code);
-        }
-
-        if (!includeArchived)
-        {
-            query = query.Where(x => !x.IsArchived);
         }
 
         if (hideDone)
@@ -126,7 +120,6 @@ public static class OrderEndpoints
             MotorNote = Normalize(request.MotorNote),
             Notes = Normalize(request.Notes),
             ProductionMonth = month,
-            IsArchived = request.IsArchived,
             CreatedAt = DateTimeOffset.UtcNow,
             Stages = [.. stageIds.Select(stageId => new OrderStage { ProductionStageId = stageId, Status = ProductionTaskStatus.Todo })],
             CuttingParts = [.. partIds.Select(partId => new OrderCuttingPart { CuttingPartId = partId, Status = DefaultStatus(defaultPartIds, partId) })],
@@ -185,7 +178,6 @@ public static class OrderEndpoints
         order.MotorNote = Normalize(request.MotorNote);
         order.Notes = Normalize(request.Notes);
         order.ProductionMonth = request.ProductionMonth!;
-        order.IsArchived = request.IsArchived;
         OrderUnits.AlignUnits(order, previousQuantity, defaultPartIds);
         OrderUnits.RecomputeMain(order);
         await db.SaveChangesAsync(ct);
@@ -341,7 +333,6 @@ public static class OrderEndpoints
         order.MotorNote,
         order.Notes,
         order.ProductionMonth,
-        order.IsArchived,
         order.CreatedAt,
         [.. order.Stages.OrderBy(x => x.ProductionStage.DisplayOrder).Select(x => ToStageDto(order, x))],
         [.. VisibleParts(order).Select(x => ToPartDto(order, x))],

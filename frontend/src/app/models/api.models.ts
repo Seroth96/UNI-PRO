@@ -119,7 +119,6 @@ export interface OrderDto {
   readonly motorNote: string | null;
   readonly notes: string | null;
   readonly productionMonth: string;
-  readonly isArchived: boolean;
   readonly createdAt: string;
   readonly stages: readonly OrderStageDto[];
   readonly cuttingParts: readonly OrderCuttingPartDto[];
@@ -127,7 +126,6 @@ export interface OrderDto {
 }
 
 export interface OrderRequest {
-  readonly orderNumber: number | null;
   readonly modelOrService: string;
   readonly fanTypeId: number;
   readonly materialId: number;
@@ -138,7 +136,6 @@ export interface OrderRequest {
   readonly motorNote: string | null;
   readonly notes: string | null;
   readonly productionMonth: string;
-  readonly isArchived: boolean;
 }
 
 export interface OrderFilters {
@@ -146,7 +143,6 @@ export interface OrderFilters {
   readonly fanTypeCode: string;
   readonly search: string;
   readonly hideDone: boolean;
-  readonly includeArchived: boolean;
   readonly includeCarryOver: boolean;
 }
 

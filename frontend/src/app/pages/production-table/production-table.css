@@ -162,10 +162,6 @@ button.link.danger {
   font-weight: 700;
 }
 
-.production-table tr.archived td {
-  opacity: 0.55;
-}
-
 .production-table tr.unit-row td {
   background: #f1f3fb;
 }

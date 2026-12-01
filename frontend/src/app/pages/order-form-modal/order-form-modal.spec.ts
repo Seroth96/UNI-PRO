@@ -33,10 +33,10 @@ describe('OrderFormModal', () => {
 
   afterEach(() => http.verify());
 
-  it('podpowiada bieżący miesiąc filtra przy nowym zamówieniu', async () => {
+  it('używa miesiąca filtra jako miesiąca produkcji nowego zamówienia', async () => {
     const fixture = await setup();
 
-    expect(fixture.componentInstance.form.controls.productionMonth.value).toBe('2026-11');
+    expect(root(fixture).querySelector('.meta')?.textContent).toContain('listopad 2026');
     expect(root(fixture).querySelector('h2')?.textContent).toContain('Nowe zamówienie');
     expect(root(fixture).textContent).not.toContain('Zarchiwizowane');
   });
@@ -116,7 +116,7 @@ describe('OrderFormModal', () => {
       fanTypeId: 1,
       company: 'BECZ',
       quantity: 2,
-      deadline: '2026-12-15',
+      deadlineDay: 15, deadlineMonth: 12,
       isUrgent: true,
       motorNote: ' D ',
     });
@@ -126,7 +126,6 @@ describe('OrderFormModal', () => {
     const request = http.expectOne('/api/orders');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
-      orderNumber: null,
       modelOrService: 'WP256/401RD90',
       fanTypeId: 1,
       materialId: 1,
@@ -137,7 +136,6 @@ describe('OrderFormModal', () => {
       motorNote: 'D',
       notes: null,
       productionMonth: '2026-11',
-      isArchived: false,
     });
     request.flush(makeOrder({ id: 5 }));
     expect(saved.map((order) => order.id)).toEqual([5]);
@@ -150,7 +148,7 @@ describe('OrderFormModal', () => {
       fanTypeId: 1,
       materialId: 3,
       company: 'BECZ',
-      deadline: '2026-12-15',
+      deadlineDay: 15, deadlineMonth: 12,
     });
 
     submit(fixture);
@@ -166,7 +164,7 @@ describe('OrderFormModal', () => {
       modelOrService: 'WP',
       fanTypeId: 1,
       company: 'BECZ',
-      deadline: '2026-12-15',
+      deadlineDay: 15, deadlineMonth: 12,
     });
 
     submit(fixture);
@@ -180,7 +178,7 @@ describe('OrderFormModal', () => {
 
   it('pokazuje ogólny komunikat, gdy zapis zamówienia się nie powiedzie', async () => {
     const fixture = await setup();
-    fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'BECZ', deadline: '2026-12-15' });
+    fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'BECZ', deadlineDay: 15, deadlineMonth: 12 });
 
     submit(fixture);
     http.expectOne('/api/orders').flush(null, { status: 500, statusText: 'Server Error' });
@@ -189,20 +187,110 @@ describe('OrderFormModal', () => {
     expect(root(fixture).querySelector('.form-error')?.textContent).toContain('Nie udało się zapisać zamówienia');
   });
 
-  it('w trybie edycji wczytuje dane i zapisuje zmiany przez PUT, razem z archiwizacją', async () => {
-    const fixture = await setup(makeOrder({ id: 9, company: 'PIECO', motorNote: 'P', orderNumber: 4, materialId: 2 }));
+  it('w trybie edycji wczytuje dane i zapisuje zmiany przez PUT bez LP i archiwizacji', async () => {
+    const fixture = await setup(makeOrder({ id: 9, company: 'PIECO', motorNote: 'P', orderNumber: 4, materialId: 2, deadline: '2026-12-15' }));
 
     expect(root(fixture).querySelector('h2')?.textContent).toContain('Edycja zamówienia');
-    expect(root(fixture).textContent).toContain('Zarchiwizowane');
+    expect(root(fixture).textContent).not.toContain('Zarchiwizowane');
     expect(fixture.componentInstance.form.controls.company.value).toBe('PIECO');
+    expect(fixture.componentInstance.form.controls.deadlineDay.value).toBe(15);
+    expect(fixture.componentInstance.form.controls.deadlineMonth.value).toBe(12);
 
-    fixture.componentInstance.form.patchValue({ isArchived: true });
+    fixture.componentInstance.form.patchValue({ company: 'NOWA' });
     submit(fixture);
 
     const request = http.expectOne('/api/orders/9');
     expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toMatchObject({ orderNumber: 4, company: 'PIECO', motorNote: 'P', materialId: 2, isArchived: true });
+    expect(request.request.body).toMatchObject({ company: 'NOWA', motorNote: 'P', materialId: 2, deadline: '2026-12-15', productionMonth: '2026-11' });
+    expect(request.request.body).not.toHaveProperty('orderNumber');
+    expect(request.request.body).not.toHaveProperty('isArchived');
     request.flush(makeOrder({ id: 9 }));
+  });
+
+  describe('LP, miesiąc i termin', () => {
+    it('pokazuje, że LP nadawane jest automatycznie, i nie ma pola LP ani miesiąca do wpisania', async () => {
+      const fixture = await setup();
+
+      expect(root(fixture).querySelector('.meta')?.textContent).toContain('LP: nadawane automatycznie');
+      expect(root(fixture).querySelector('.meta')?.textContent).toContain('listopad 2026');
+      expect(root(fixture).querySelector('[formcontrolname="orderNumber"]')).toBeNull();
+      expect(root(fixture).querySelector('[formcontrolname="productionMonth"]')).toBeNull();
+    });
+
+    it('przy edycji pokazuje nadany numer LP tylko do odczytu', async () => {
+      const fixture = await setup(makeOrder({ orderNumber: 7 }));
+
+      expect(root(fixture).querySelector('.meta')?.textContent).toContain('LP: 7');
+      expect(root(fixture).querySelector('.meta')?.textContent).not.toContain('automatycznie');
+    });
+
+    it('termin to dzień i miesiąc, a miesiąc domyślnie jest miesiącem tabeli', async () => {
+      const fixture = await setup();
+
+      expect(root(fixture).querySelector('input[type="date"]')).toBeNull();
+      expect(fixture.componentInstance.form.controls.deadlineMonth.value).toBe(11);
+      expect(root(fixture).querySelectorAll('select[formcontrolname="deadlineMonth"] option')).toHaveLength(12);
+    });
+
+    it('dopisuje rok terminu z miesiąca tabeli, a wcześniejszy miesiąc przenosi na następny rok', async () => {
+      const fixture = await setup();
+      fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'BECZ', deadlineDay: 5, deadlineMonth: 1 });
+
+      submit(fixture);
+
+      const request = http.expectOne('/api/orders');
+      expect(request.request.body).toMatchObject({ deadline: '2027-01-05', productionMonth: '2026-11' });
+      request.flush(makeOrder({ id: 5 }));
+    });
+
+    it('podpowiada, gdy termin przypada w następnym roku', async () => {
+      const fixture = await setup();
+      fixture.componentInstance.form.patchValue({ deadlineDay: 5, deadlineMonth: 1 });
+      fixture.detectChanges();
+
+      expect(root(fixture).querySelector('.hint')?.textContent).toContain('2027');
+    });
+
+    it('odrzuca dzień, który nie istnieje w wybranym miesiącu', async () => {
+      const fixture = await setup();
+      fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'BECZ', deadlineDay: 31, deadlineMonth: 11 });
+
+      submit(fixture);
+
+      expect(root(fixture).textContent).toContain('Taki dzień nie istnieje w wybranym miesiącu.');
+      http.expectNone('/api/orders');
+    });
+
+    it('wymaga dnia terminu', async () => {
+      const fixture = await setup();
+      fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'BECZ' });
+
+      submit(fixture);
+
+      expect(root(fixture).textContent).toContain('To pole jest wymagane.');
+      http.expectNone('/api/orders');
+    });
+
+    it('przy edycji bez zmiany dnia i miesiąca zachowuje oryginalną datę, także z innego roku', async () => {
+      const fixture = await setup(makeOrder({ id: 3, deadline: '2099-12-31' }));
+
+      submit(fixture);
+
+      const request = http.expectOne('/api/orders/3');
+      expect(request.request.body).toMatchObject({ deadline: '2099-12-31' });
+      request.flush(makeOrder({ id: 3 }));
+    });
+
+    it('przy edycji używa miesiąca produkcji zamówienia, a nie miesiąca filtra', async () => {
+      const fixture = await setup(makeOrder({ id: 4, productionMonth: '2026-10', deadline: '2026-10-20' }));
+      fixture.componentInstance.form.patchValue({ deadlineDay: 25 });
+
+      submit(fixture);
+
+      const request = http.expectOne('/api/orders/4');
+      expect(request.request.body).toMatchObject({ productionMonth: '2026-10', deadline: '2026-10-25' });
+      request.flush(makeOrder({ id: 4 }));
+    });
   });
 
   it('emituje zamknięcie po anulowaniu', async () => {
