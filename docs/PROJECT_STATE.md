@@ -7,7 +7,10 @@
 .github/workflows/claude.yml   akcja @claude (issue, komentarze, PR)
 .github/workflows/ci.yml       build i testy backendu i frontendu, smoke test obrazu Dockera
 .github/workflows/migration-guard.yml  podgląd SQL migracji w PR i blokada ryzykownych operacji
+.github/workflows/pr-review.yml  review kodu modelem Opus po zielonym CI lub po etykiecie opus-review
 .github/CODEOWNERS             właściciel: @Seroth96
+.claude/agents/system-analyst.md  subagent (Opus): potrzeba biznesowa → specyfikacja Issue
+.claude/agents/qa-verifier.md  subagent (Sonnet): weryfikacja PASS/FAIL przed merge
 .claude/skills/uni-pro-start/  skill: uruchom aplikację w Dockerze i podaj link
 .claude/skills/uni-pro-stop/   skill: zatrzymaj Dockera i serwery dev
 backend/                       .NET Web API (EF Core + SQLite)
@@ -16,6 +19,7 @@ frontend/                      Angular (standalone, Signals)
 docs/PROJECT_STATE.md          ten plik
 docs/REQUIREMENTS.md           specyfikacja wymagań (RF i RNF)
 CLAUDE.md                      zasady pracy
+README.md                      opis projektu, uruchomienie, proces zespołu agentów
 UniPro.slnx                    rozwiązanie .NET
 Directory.Build.props          UseAppHost=false (bez generowania lokalnych .exe)
 Dockerfile                     multi-stage: Angular, publish .NET, aspnet 10 (alpine)
@@ -221,6 +225,7 @@ node scripts/import/import-orders.mjs http://localhost:8080 sciezka.json   # wł
 | Materiał zamówienia (stal czarna, 304, 316) i typ `WT` wentylator transportowy (RF-1, RF-3) | gotowe |
 | Poprawki tabel: LP zapisany i przeliczany przy przeniesieniu na nowy miesiąc, brak tabeli przyszłego miesiąca, szerokości kolumn, druk sztuk wszystkich zamówień (RF-3, RF-4, RF-5, RNF-2) | gotowe |
 | Kopie zapasowe SQLite (dzienne i przed migracją) oraz kontrola SQL migracji w PR (RNF-4) | gotowe |
+| README projektu i zespół agentów: `system-analyst`, `qa-verifier` (`.claude/agents/`), review Opusa (`pr-review.yml`) | gotowe |
 | Stylowanie marki, sticky, druk (RNF-2) | planowane, realizowane wraz z widokami |
 
 ## Pomysły na później (poza obecnym planem)

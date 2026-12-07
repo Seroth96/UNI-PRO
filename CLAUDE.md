@@ -33,6 +33,11 @@ Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zam�
 - CI (`.github/workflows/ci.yml`) powtarza build i testy backendu oraz frontendu na każdym PR do `main`, a job `docker` buduje obraz i robi smoke test kontenera.
 - Wyjątek: na komputerze właściciela Smart App Control blokuje uruchamianie lokalnie zbudowanych bibliotek .NET (błąd `0x800711C7`), także z `UseAppHost=false`, więc `dotnet test` i uruchomienie backendu działają tam tylko w CI albo w kontenerze. W takim przypadku napisz w opisie PR, że wynik pochodzi z CI.
 
+## Zespół agentów
+- Nową lub niejasną potrzebę biznesową najpierw przekaż agentowi `system-analyst` (`.claude/agents/`); koduj dopiero według jego kryteriów akceptacji. Poprawki oczywiste i drobne rób bez niego.
+- Po otwarciu PR i zielonym CI poproś o weryfikację agenta `qa-verifier`. Każdy `FAIL` popraw na tej samej gałęzi.
+- Komentarz z review Opusa (`<!-- opus-code-review -->`): każdy `[BLOCKER]` popraw przed merge albo uzasadnij w PR, dlaczego jest błędny; `[NIT]` jest opcjonalny.
+
 ## Uruchamianie
 - Skille projektu (`.claude/skills/`): `/uni-pro-start` uruchamia aplikację w Dockerze i podaje link, `/uni-pro-stop` zamyka kontener i serwery dev. Gdy użytkownik prosi o uruchomienie lub zamknięcie aplikacji, użyj ich.
 - Dev: `dotnet run --project backend --urls http://localhost:5241` oraz `cd frontend; npm start` (proxy `/api`).
