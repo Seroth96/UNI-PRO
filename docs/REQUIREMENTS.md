@@ -172,3 +172,8 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 - Małe, niezależne PR-y (jeden cel na PR).
 - Przed każdym PR: `dotnet build`, `dotnet test`, `npm run build` muszą przejść bez błędów.
 - Każdy PR aktualizuje `docs/PROJECT_STATE.md`.
+
+### RNF-4. Ochrona danych produkcyjnych
+- Aplikacja sama tworzy spójne kopie bazy SQLite bez zatrzymywania pracy: jedną dziennie (także po nocnym wyłączeniu komputera) w katalogu `backups` obok bazy. Kopie dzienne są trzymane 30 dni, a pierwsza z każdego miesiąca na stałe.
+- Przed każdą migracją istniejącej bazy powstaje snapshot, nigdy nieusuwany automatycznie. Bez udanego snapshotu migracja się nie wykonuje.
+- PR zmieniający migracje pokazuje w komentarzu pełny SQL zmian. Operacje mogące niszczyć lub przepisywać dane wymagają ręcznego zatwierdzenia etykietą `approved-data-migration`.

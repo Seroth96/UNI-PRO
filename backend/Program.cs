@@ -4,7 +4,6 @@ using Backend.Attendance;
 using Backend.Data;
 using Backend.Dictionaries;
 using Backend.Orders;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,6 +13,9 @@ EnsureSqliteDirectory(connectionString);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<MonthLock>();
+builder.Services.Configure<DatabaseBackupOptions>(builder.Configuration.GetSection("DatabaseBackup"));
+builder.Services.AddSingleton<SqliteBackupService>();
+builder.Services.AddHostedService<DailyBackupWorker>();
 builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -21,7 +23,9 @@ var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await scope.ServiceProvider.GetRequiredService<SqliteBackupService>().BackupBeforeMigrationAsync(db);
+    await db.Database.MigrateAsync();
 }
 
 app.UseDefaultFiles();
@@ -55,13 +59,7 @@ static async Task<bool> IsDatabaseReachable(AppDbContext db, CancellationToken c
 
 static void EnsureSqliteDirectory(string? connectionString)
 {
-    var dataSource = new SqliteConnectionStringBuilder(connectionString).DataSource;
-    if (string.IsNullOrWhiteSpace(dataSource) || dataSource == ":memory:" || dataSource.StartsWith("file:"))
-    {
-        return;
-    }
-
-    var directory = Path.GetDirectoryName(Path.GetFullPath(dataSource));
+    var directory = Path.GetDirectoryName(SqliteBackupService.FilePath(connectionString));
     if (!string.IsNullOrEmpty(directory))
     {
         Directory.CreateDirectory(directory);

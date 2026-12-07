@@ -6,6 +6,7 @@
 ```
 .github/workflows/claude.yml   akcja @claude (issue, komentarze, PR)
 .github/workflows/ci.yml       build i testy backendu i frontendu, smoke test obrazu Dockera
+.github/workflows/migration-guard.yml  podgląd SQL migracji w PR i blokada ryzykownych operacji
 .github/CODEOWNERS             właściciel: @Seroth96
 .claude/skills/uni-pro-start/  skill: uruchom aplikację w Dockerze i podaj link
 .claude/skills/uni-pro-stop/   skill: zatrzymaj Dockera i serwery dev
@@ -66,7 +67,7 @@ Lokalnie w trybie dev backend nasłuchuje na `http://localhost:5241`, w Dockerze
 ## Modele bazy
 Baza SQLite: `Data Source=unipro.db` (`ConnectionStrings:Default`), w Dockerze `Data Source=/app/data/unipro.db`. Katalog pliku bazy jest tworzony przy starcie, jeśli nie istnieje.
 
-Przy starcie aplikacja wykonuje `Database.Migrate()`. Seed słowników jest częścią migracji `InitialDictionaries` (dane w `backend/Data/DictionarySeedData.cs`, podpięte przez `HasData`), więc wykonuje się dokładnie raz na bazę i nie nadpisuje późniejszych zmian w danych. Zmiana seeda w przyszłości = zmiana w `DictionarySeedData.cs` i nowa migracja (EF wygeneruje w niej insert/update/delete różnicy).
+Przy starcie aplikacja wykonuje `Database.Migrate()`, a przed nim snapshot istniejącej bazy (sekcja „Kopie zapasowe i migracje”). Seed słowników jest częścią migracji `InitialDictionaries` (dane w `backend/Data/DictionarySeedData.cs`, podpięte przez `HasData`), więc wykonuje się dokładnie raz na bazę i nie nadpisuje późniejszych zmian w danych. Zmiana seeda w przyszłości = zmiana w `DictionarySeedData.cs` i nowa migracja (EF wygeneruje w niej insert/update/delete różnicy).
 
 | Tabela | Pola | Seed |
 |---|---|---|
@@ -101,6 +102,18 @@ Przy starcie aplikacja wykonuje `Database.Migrate()`. Seed słowników jest czę
 - Przypisania części do typów (`FanTypeParts`) nigdy nie są kasowane: odznaczenie ustawia `IsDefault = false`, a przypisania do usuniętych części i typów zostają w bazie. Materiał domyślny nie może zostać usunięty.
 
 Migracje: `backend/Migrations/` (`InitialDictionaries`, `AddOrders`, `AddMaterialsAndTransportFans`, `AddOrderStageCompletedAt`, `AddSoftDelete`, `AddOrderUnits`, `RemoveOrderArchive`, `AddOrderShipping`, `SplitPodestSides`, `AddAttendance`, `AddOrderNumberHistory`). `AddOrderNumberHistory` tworzy tabelę historii numerów LP. `AddOrderShipping` dodaje daty wysyłki i oznacza istniejące zamówienia z `GOT = Done` jako wysłane (z datą ukończenia `GOT`, a bez niej z datą `2000-01-01`), żeby nie zaczęły się przenosić na kolejne miesiące. `RemoveOrderArchive` usuwa kolumnę `Orders.IsArchived`: archiwizacja nie jest potrzebna, bo tabele pokazują zamówienia danego miesiąca, a nieukończone przechodzą na kolejny miesiąc (w interfejsie nie ma już pola „Zarchiwizowane” ani filtra „Pokaż zarchiwizowane”). `AddSoftDelete` dodaje `RemovedAt` do czterech tabel. `AddOrderUnits` tworzy tabele `OrderUnitStages` i `OrderUnitCuttingParts` i dla istniejących zamówień z `Quantity > 1` tworzy sztuki, kopiując statusy z wierszy głównych (test migracji na bazie sprzed zmiany). `AddMaterialsAndTransportFans` zmienia nazwy typów `WP` i `WPM`, dodaje typ `WT` i słownik materiałów oraz kolumnę `Orders.MaterialId` (istniejące zamówienia dostają stal czarną, co sprawdza test migracji). `AddOrderStageCompletedAt` dodaje nullable `OrderStages.CompletedAt` bez przepisywania istniejących danych. Nową migrację generuj w kontenerze SDK (lokalnie Smart App Control blokuje `dotnet ef`): `dotnet ef migrations add <Nazwa> --project backend --output-dir Migrations` z `dotnet-ef` w wersji 10.0.15. `DesignTimeDbContextFactory` pozwala narzędziu działać bez startu aplikacji.
+
+## Kopie zapasowe i migracje
+Kopie robi `SqliteBackupService` (`backend/Data/`) przez `VACUUM INTO`: spójna, samodzielna kopia działającej bazy razem z danymi z WAL, bez zatrzymywania aplikacji. Plik powstaje najpierw jako `.tmp` i dopiero po udanym zapisie dostaje właściwą nazwę, więc przerwany zapis nie udaje gotowej kopii. Katalog: `backups` obok pliku bazy, w Dockerze `/app/data/backups`, czyli `./data/backups` na komputerze. Kopie leżą na tym samym dysku co baza, więc nie chronią przed jego awarią.
+
+Konfiguracja (sekcja `DatabaseBackup`): `Enabled` (domyślnie `true`), `Directory` (opcjonalny inny katalog), `DailyRetentionDays` (domyślnie 30). Bez kopii obywa się baza `:memory:`, brak pliku bazy i `Enabled: false` (tak ustawiają testy ogólne w `ApiFactory`).
+
+- **Dzienna** `unipro-daily-RRRR-MM-DD.db` (data w `Europe/Warsaw`): `DailyBackupWorker` przy starcie i co godzinę tworzy brakującą kopię na dziś, więc nocne wyłączanie laptopa nie przeszkadza. Kopie starsze niż `DailyRetentionDays` są usuwane, ale pierwsza zachowana z każdego miesiąca zostaje na stałe. Błąd kopii dziennej trafia do logu i nie zatrzymuje aplikacji.
+- **Przed migracją** `pre-migration-RRRRMMDD-HHmmss-<Migracja>.db`: powstaje przy starcie, gdy baza istnieje i ma oczekujące migracje (log wymienia je wszystkie). Jeśli kopia się nie uda, aplikacja nie startuje i niczego nie migruje. Te pliki nigdy nie są usuwane automatycznie (przy pętli restartów po nieudanej migracji przybywa ich z każdą próbą).
+
+**Przywracanie:** zatrzymaj aplikację (`docker compose down`), odłóż na bok `data/unipro.db`, `data/unipro.db-wal` i `data/unipro.db-shm`, skopiuj wybraną kopię jako `data/unipro.db` i uruchom aplikację. Przywracając snapshot sprzed migracji, uruchom poprzednią wersję aplikacji, bo nowa od razu zmigruje bazę ponownie.
+
+**CI migracji** (`.github/workflows/migration-guard.yml`, job `migration-guard`): gdy PR zmienia `backend/Migrations/`, generuje `dotnet ef migrations script` od ostatniej niezmienionej migracji z gałęzi bazowej (zwykle ostatniej na `main`; przy edycji istniejącej migracji od tej przed nią), wpisuje listę plików i SQL w jeden aktualizowany komentarz PR (pełny skrypt także jako artefakt `migration-sql`). `DROP TABLE` (także przebudowa tabeli w SQLite), `DROP COLUMN`, `DELETE FROM`, `TRUNCATE` i `UPDATE` tabel z danymi czerwienią check, dopóki PR nie dostanie etykiety `approved-data-migration`. Etykieta obowiązuje też dla kolejnych commitów, więc po zmianie migracji przejrzyj komentarz ponownie. Merge blokuje dopiero dodanie `migration-guard` do wymaganych checków w branch protection.
 
 ## Widoki frontendu
 Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w Dockerze jest serwowany przez backend). Interfejs jest w całości po polsku, daty w formacie `dd.MM.yyyy` (locale `pl-PL`).
@@ -207,6 +220,7 @@ node scripts/import/import-orders.mjs http://localhost:8080 sciezka.json   # wł
 | Lista obecności: wybór czasu z list (zamykają się po wyborze), przycisk `Zatwierdź` po zmianie godzin, kolejność pracowników (RF-7) | gotowe |
 | Materiał zamówienia (stal czarna, 304, 316) i typ `WT` wentylator transportowy (RF-1, RF-3) | gotowe |
 | Poprawki tabel: LP zapisany i przeliczany przy przeniesieniu na nowy miesiąc, brak tabeli przyszłego miesiąca, szerokości kolumn, druk sztuk wszystkich zamówień (RF-3, RF-4, RF-5, RNF-2) | gotowe |
+| Kopie zapasowe SQLite (dzienne i przed migracją) oraz kontrola SQL migracji w PR (RNF-4) | gotowe |
 | Stylowanie marki, sticky, druk (RNF-2) | planowane, realizowane wraz z widokami |
 
 ## Pomysły na później (poza obecnym planem)

@@ -7,6 +7,8 @@ public static class MonthBoundary
 
     public static string CurrentMonth() => CurrentMonth(TimeProvider.System);
 
+    public static DateTime Now(TimeProvider clock) => TimeZoneInfo.ConvertTimeFromUtc(clock.GetUtcNow().UtcDateTime, Zone);
+
     public static string Shift(string month, int delta) =>
         new DateTime(int.Parse(month[..4]), int.Parse(month[5..]), 1).AddMonths(delta).ToString("yyyy-MM");
 
