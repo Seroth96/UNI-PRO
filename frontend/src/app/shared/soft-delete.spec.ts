@@ -40,7 +40,7 @@ describe('oznaczanie usuniętych elementów', () => {
 
       const columns = buildCncColumns(CNC_PARTS, CNC_LINKS, 'WP', orders);
 
-      expect(columns.map((column) => column.label)).toEqual(['Ł', 'TW', 'S', 'STR', 'TN', 'BN', 'Kszt']);
+      expect(columns.map((column) => column.label)).toEqual(['Ł', 'TW', 'TN', 'Kszt', 'S', 'STR', 'BN']);
       const removed = columns.find((column) => column.removed);
       expect(removed?.title).toContain('usunięty ze słownika');
       expect(columns.filter((column) => column.removed)).toHaveLength(1);

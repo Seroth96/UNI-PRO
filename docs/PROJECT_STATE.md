@@ -165,6 +165,7 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 - Pod względem danych: `shared/order-shipping.ts` (kolejność kroków i reguły przycisków).
 
 **Tabela detali CNC (`/cnc`):**
+- Kolumny części są w 3 strefach (`Wspólne`, `WP / inne`, `WPM`), liczonych w `shared/cnc-columns.ts` (`cncZoneResolver`) z przypisań domyślnych do typów `WP` i `WPM`; w strefie obowiązuje `displayOrder`. Nagłówek ma dwa przyklejone wiersze (strefy i kody), strefy dzielą separatory. Nadnagłówek na ekranie obejmuje kolumny widoczne po filtrze, w druku wszystkie. Szerokości kolumn w druku ustawia `<colgroup>` (przy `table-layout: fixed` pierwszy wiersz ma scalone komórki). Bez zmian w backendzie i bazie.
 - Filtry identyczne jak w `/produkcja` (wspólny `shared/order-filter-bar` i `shared/order-filter-state`); przycisk „Drukuj”.
 - Kolumny bazowe (sticky): `LP`, `Model / Usługa` (ze znaczkiem materiału `304`/`316`), `Firma`, a dalej `#` i `Termin` (`dd.MM`). Nie ma kolumny `Typ`, bo wynika z nazwy modelu.
 - Pośredni status części nazywa się „Przygotowane do wycięcia” (w bazie nadal `InProgress`); etapy produkcji zostają przy „W trakcie” (`kind` w `StatusCell`, `shared/status.ts`).

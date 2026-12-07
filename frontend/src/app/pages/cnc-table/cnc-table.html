@@ -24,15 +24,42 @@
 
   <div class="table-wrap">
     <table class="cnc-table data-table">
+      <colgroup>
+        <col class="width-lp" />
+        <col />
+        <col class="width-company" />
+        <col class="width-qty" />
+        <col class="width-deadline" />
+        @for (column of columns(); track column.part.id) {
+          <col class="width-part" />
+        }
+      </colgroup>
       <thead>
-        <tr>
-          <th class="col-lp">LP</th>
-          <th class="col-model">Model / Usługa</th>
-          <th class="col-company">Firma</th>
-          <th class="col-qty">#</th>
-          <th class="col-deadline">Termin</th>
+        <tr class="zone-row">
+          <th class="col-lp" rowspan="2">LP</th>
+          <th class="col-model" rowspan="2">Model / Usługa</th>
+          <th class="col-company" rowspan="2">Firma</th>
+          <th class="col-qty" rowspan="2">#</th>
+          <th class="col-deadline" rowspan="2">Termin</th>
+          @for (group of screenZones(); track group.zone) {
+            <th class="zone screen-zone" scope="colgroup" [class.zone-start-screen]="!$first" [attr.colspan]="group.span">{{ group.label }}</th>
+          }
+          @for (group of printZones(); track group.zone) {
+            <th class="zone print-zone" scope="colgroup" [class.zone-start-print]="!$first" [attr.colspan]="group.span">{{ group.label }}</th>
+          }
+        </tr>
+        <tr class="code-row">
           @for (column of columns(); track column.part.id) {
-            <th class="col-part" [class.filtered-out]="column.hidden" [class.removed-column]="column.removed" [title]="column.title">{{ column.label }}</th>
+            <th
+              class="col-part"
+              [class.filtered-out]="column.hidden"
+              [class.removed-column]="column.removed"
+              [class.zone-start-screen]="column.zoneStartScreen"
+              [class.zone-start-print]="column.zoneStartPrint"
+              [title]="column.title"
+            >
+              {{ column.label }}
+            </th>
           }
         </tr>
       </thead>
@@ -78,7 +105,12 @@
             </td>
             <td class="col-deadline" [title]="row.order.deadline | date: 'dd.MM.yyyy'">{{ row.order.deadline | date: 'dd.MM' }}</td>
             @for (cell of row.cells; track $index) {
-              <td class="col-part" [class.filtered-out]="columns()[$index].hidden">
+              <td
+                class="col-part"
+                [class.filtered-out]="columns()[$index].hidden"
+                [class.zone-start-screen]="columns()[$index].zoneStartScreen"
+                [class.zone-start-print]="columns()[$index].zoneStartPrint"
+              >
                 @if (cell !== null) {
                   <app-status-cell
                     kind="part"
@@ -103,7 +135,12 @@
                 <td class="col-qty"></td>
                 <td class="col-deadline"></td>
                 @for (column of columns(); track column.part.id) {
-                  <td class="col-part" [class.filtered-out]="column.hidden">
+                  <td
+                    class="col-part"
+                    [class.filtered-out]="column.hidden"
+                    [class.zone-start-screen]="column.zoneStartScreen"
+                    [class.zone-start-print]="column.zoneStartPrint"
+                  >
                     @if (unit.cells[$index]; as status) {
                       <app-status-cell
                         kind="part"
@@ -133,7 +170,7 @@
             <td class="col-qty"></td>
             <td class="col-deadline"></td>
             @for (column of columns(); track column.part.id) {
-              <td class="col-part"></td>
+              <td class="col-part" [class.zone-start-print]="column.zoneStartPrint"></td>
             }
           </tr>
         }

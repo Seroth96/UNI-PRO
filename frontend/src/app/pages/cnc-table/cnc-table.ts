@@ -4,7 +4,7 @@ import { MaterialBadge, materialBadge } from '../../shared/material-badge';
 import { DictionaryDto, OrderDto, ProductionTaskStatus } from '../../models/api.models';
 import { DictionariesService } from '../../services/dictionaries.service';
 import { OrdersService } from '../../services/orders.service';
-import { CncCell, CncColumn, buildCncColumns, pickCell } from '../../shared/cnc-columns';
+import { CncCell, CncColumn, buildCncColumns, pickCell, zoneSpans, zoneStarts } from '../../shared/cnc-columns';
 import { ARCHIVE_NOTICE, isCarriedOver, monthLabel, monthShort } from '../../shared/date-utils';
 import { OrderAlert, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
@@ -18,6 +18,8 @@ import { CncLegend } from '../cnc-legend/cnc-legend';
 
 interface ScreenColumn extends CncColumn {
   readonly hidden: boolean;
+  readonly zoneStartScreen: boolean;
+  readonly zoneStartPrint: boolean;
 }
 
 interface CncRow {
@@ -69,8 +71,19 @@ export class CncTablePage {
 
   protected readonly columns = computed<readonly ScreenColumn[]>(() => {
     const shown = new Set(buildCncColumns(this.cuttingParts(), this.fanTypeParts(), this.filters.fanTypeCode(), this.orders()).map((column) => column.part.id));
-    return buildCncColumns(this.cuttingParts(), this.fanTypeParts(), '', this.orders()).map((column) => ({ ...column, hidden: !shown.has(column.part.id) }));
+    const all = buildCncColumns(this.cuttingParts(), this.fanTypeParts(), '', this.orders());
+    const screenStarts = zoneStarts(all.filter((column) => shown.has(column.part.id)));
+    const printStarts = zoneStarts(all);
+    return all.map((column) => ({
+      ...column,
+      hidden: !shown.has(column.part.id),
+      zoneStartScreen: screenStarts.has(column.part.id),
+      zoneStartPrint: printStarts.has(column.part.id),
+    }));
   });
+
+  protected readonly screenZones = computed(() => zoneSpans(this.columns().filter((column) => !column.hidden)));
+  protected readonly printZones = computed(() => zoneSpans(this.columns()));
 
   protected readonly rows = computed<readonly CncRow[]>(() => {
     const columns = this.columns();

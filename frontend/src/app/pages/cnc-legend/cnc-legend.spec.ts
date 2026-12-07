@@ -32,12 +32,13 @@ describe('CncLegend', () => {
     expect(items.map((item) => item.querySelector('app-status-icon')?.className)).toEqual(['Todo', 'InProgress', 'Done', 'NotApplicable']);
   });
 
-  it('generuje wszystkie części ze słownika w kolejności displayOrder', () => {
+  it('generuje wszystkie części ze słownika w strefach jak w tabeli', () => {
     const fixture = create();
 
     const codes = Array.from(root(fixture).querySelectorAll('.parts li b')).map(text);
 
-    expect(codes).toEqual(['Ł', 'TW', 'S', 'TW2', 'TN', 'BN', 'PNK', 'Kszt']);
+    expect(codes).toEqual(['Ł', 'TW', 'TN', 'Kszt', 'S', 'BN', 'TW2', 'PNK']);
+    expect(Array.from(root(fixture).querySelectorAll('.zone-group h3')).map(text)).toEqual(['Wspólne', 'WP / inne', 'WPM']);
   });
 
   it('pokazuje kod i pełną nazwę części bez znacznika CNC', () => {
@@ -48,7 +49,7 @@ describe('CncLegend', () => {
     expect(text(items[0])).toContain('Łopatki');
     expect(text(items[0])).not.toContain('CNC');
     expect(items[0].querySelector('.cnc')).toBeNull();
-    expect(text(items[7])).toBe('KsztKształtka');
+    expect(text(items[3])).toBe('KsztKształtka');
   });
 
   it('w tooltipie wskazuje typy, dla których część jest domyślna', () => {
@@ -57,8 +58,8 @@ describe('CncLegend', () => {
     const items = Array.from(root(fixture).querySelectorAll<HTMLElement>('.parts li'));
 
     expect(items[0].title).toBe('Domyślnie dla typów: WP, WPM');
-    expect(items[2].title).toBe('Domyślnie dla typów: WP');
-    expect(items[3].title).toBe('Domyślnie dla typów: WPM');
+    expect(items[4].title).toBe('Domyślnie dla typów: WP');
+    expect(items[6].title).toBe('Domyślnie dla typów: WPM');
   });
 
   it('dla części bez przypisań pisze, że nie ma domyślnych typów', () => {

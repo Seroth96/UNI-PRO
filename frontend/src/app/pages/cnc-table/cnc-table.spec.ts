@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DictionaryDto, OrderDto } from '../../models/api.models';
-import { CNC_DICTIONARY, makeCncOrder } from '../../testing/fixtures';
+import { CNC_DICTIONARY, makeCncOrder, makeUnits } from '../../testing/fixtures';
 import { CncTablePage } from './cnc-table';
 
 describe('CncTablePage', () => {
@@ -62,9 +62,9 @@ describe('CncTablePage', () => {
   it('w widoku „Wszystkie” pokazuje osobną kolumnę dla każdej części, bez slashy', async () => {
     const fixture = await setup();
 
-    expect(headers(fixture)).toEqual(['Ł', 'TW', 'S', 'TW2', 'TN', 'BN', 'PNK', 'Kszt']);
+    expect(headers(fixture)).toEqual(['Ł', 'TW', 'TN', 'Kszt', 'S', 'BN', 'TW2', 'PNK']);
     expect(headers(fixture).some((label) => label.includes('/'))).toBe(false);
-    expect(root(fixture).querySelectorAll<HTMLElement>('th.col-part')[2].title).toBe('S – Spirala');
+    expect(root(fixture).querySelectorAll<HTMLElement>('th.col-part')[4].title).toBe('S – Spirala');
   });
 
   it('pokazuje kolumny bazowe: LP, model, firma, ilość i termin jako dzień i miesiąc', async () => {
@@ -83,7 +83,7 @@ describe('CncTablePage', () => {
   it('nie ma osobnej kolumny z typem wentylatora, bo wynika z nazwy', async () => {
     const fixture = await setup();
 
-    const baseHeaders = Array.from(root(fixture).querySelectorAll('thead th:not(.col-part)')).map((header) => header.textContent?.trim());
+    const baseHeaders = Array.from(root(fixture).querySelectorAll('thead th:not(.col-part):not(.zone)')).map((header) => header.textContent?.trim());
 
     expect(baseHeaders).toEqual(['LP', 'Model / Usługa', 'Firma', '#', 'Termin']);
     expect(root(fixture).querySelector('.col-type')).toBeNull();
@@ -131,16 +131,16 @@ describe('CncTablePage', () => {
   it('dla każdego wiersza pokazuje status każdej części, a części niedotyczące typu jako „Nie dotyczy”', async () => {
     const fixture = await setup();
 
-    expect(statuses(fixture, 0)).toEqual(['Todo', 'Todo', 'Todo', 'NotApplicable', 'Todo', 'Todo', 'NotApplicable', 'Todo']);
-    expect(statuses(fixture, 1)).toEqual(['Todo', 'Todo', 'NotApplicable', 'Todo', 'Todo', 'NotApplicable', 'Todo', 'Todo']);
+    expect(statuses(fixture, 0)).toEqual(['Todo', 'Todo', 'Todo', 'Todo', 'Todo', 'Todo', 'NotApplicable', 'NotApplicable']);
+    expect(statuses(fixture, 1)).toEqual(['Todo', 'Todo', 'Todo', 'Todo', 'NotApplicable', 'NotApplicable', 'Todo', 'Todo']);
     expect(statuses(fixture, 2).every((status) => status === 'NotApplicable')).toBe(true);
   });
 
   it('w tooltipie komórki podaje nazwę części i status', async () => {
     const fixture = await setup();
 
-    expect(rowButtons(fixture, 0)[2].title).toBe('S – Spirala: Do zrobienia');
-    expect(rowButtons(fixture, 1)[3].title).toBe('TW2 – Tarcza wlotowa druga WPM: Do zrobienia');
+    expect(rowButtons(fixture, 0)[4].title).toBe('S – Spirala: Do zrobienia');
+    expect(rowButtons(fixture, 1)[6].title).toBe('TW2 – Tarcza wlotowa druga WPM: Do zrobienia');
     expect(rowButtons(fixture, 2)[0].title).toBe('Ł – Łopatki: Nie dotyczy');
   });
 
@@ -149,7 +149,7 @@ describe('CncTablePage', () => {
 
     await chooseFanType(fixture, 'WP');
 
-    expect(headers(fixture)).toEqual(['Ł', 'TW', 'S', 'TN', 'BN', 'Kszt']);
+    expect(headers(fixture)).toEqual(['Ł', 'TW', 'TN', 'Kszt', 'S', 'BN']);
     expect(root(fixture).querySelectorAll('tbody tr:first-child td.col-part:not(.filtered-out)')).toHaveLength(6);
   });
 
@@ -158,7 +158,7 @@ describe('CncTablePage', () => {
 
     await chooseFanType(fixture, 'WP');
 
-    expect(allHeaders(fixture)).toEqual(['Ł', 'TW', 'S', 'TW2', 'TN', 'BN', 'PNK', 'Kszt']);
+    expect(allHeaders(fixture)).toEqual(['Ł', 'TW', 'TN', 'Kszt', 'S', 'BN', 'TW2', 'PNK']);
     expect(Array.from(root(fixture).querySelectorAll('th.col-part.filtered-out')).map((header) => header.textContent?.trim())).toEqual(['TW2', 'PNK']);
     expect(root(fixture).querySelectorAll('tbody tr:not(.print-filler)')).toHaveLength(3);
     expect(root(fixture).querySelectorAll('tbody tr:not(.filtered-out):not(.print-filler)')).toHaveLength(1);
@@ -180,7 +180,7 @@ describe('CncTablePage', () => {
 
     await chooseFanType(fixture, 'WPM');
 
-    expect(headers(fixture)).toEqual(['Ł', 'TW', 'TW2', 'TN', 'PNK', 'Kszt']);
+    expect(headers(fixture)).toEqual(['Ł', 'TW', 'TN', 'Kszt', 'TW2', 'PNK']);
   });
 
   it('dla WT bez przypisań w słowniku pokazuje wszystkie części', async () => {
@@ -188,7 +188,7 @@ describe('CncTablePage', () => {
 
     await chooseFanType(fixture, 'WT');
 
-    expect(headers(fixture)).toEqual(['Ł', 'TW', 'S', 'TW2', 'TN', 'BN', 'PNK', 'Kszt']);
+    expect(headers(fixture)).toEqual(['Ł', 'TW', 'TN', 'Kszt', 'S', 'BN', 'TW2', 'PNK']);
   });
 
   it('dla WT korzysta z przypisań ze słownika tak samo jak dla pozostałych typów', async () => {
@@ -227,7 +227,7 @@ describe('CncTablePage', () => {
   it('zapisuje status dokładnie tej części, której kolumnę kliknięto', async () => {
     const fixture = await setup([makeCncOrder('WPM', { id: 2 })]);
 
-    rowButtons(fixture, 0)[3].click();
+    rowButtons(fixture, 0)[6].click();
     fixture.detectChanges();
 
     const request = http.expectOne('/api/orders/2/cutting-parts/4');
@@ -235,8 +235,8 @@ describe('CncTablePage', () => {
     request.flush({ cuttingPartId: 4, code: 'TW2', name: 'Tarcza wlotowa druga WPM', displayOrder: 4, columnGroup: 'S-TW2', status: 'InProgress' });
     fixture.detectChanges();
 
-    expect(statuses(fixture, 0)[3]).toBe('InProgress');
-    expect(statuses(fixture, 0)[2]).toBe('NotApplicable');
+    expect(statuses(fixture, 0)[6]).toBe('InProgress');
+    expect(statuses(fixture, 0)[4]).toBe('NotApplicable');
   });
 
   it('cofa zmianę i pokazuje komunikat, gdy zapis statusu detalu się nie powiedzie', async () => {
@@ -299,7 +299,7 @@ describe('CncTablePage', () => {
     await chooseFanType(fixture, 'WP');
 
     const fillers = Array.from(root(fixture).querySelectorAll('tbody tr.print-filler'));
-    const headerCells = root(fixture).querySelectorAll('thead th').length;
+    const headerCells = root(fixture).querySelectorAll('thead th:not(.zone)').length;
 
     expect(fillers).toHaveLength(27);
     expect(fillers.every((row) => row.querySelectorAll('td').length === headerCells)).toBe(true);
@@ -319,6 +319,62 @@ describe('CncTablePage', () => {
     expect(root(fixture).querySelector('td.empty')?.textContent).toContain('Brak zamówień');
   });
 
+
+  const zones = (fixture: ComponentFixture<CncTablePage>, kind: 'screen' | 'print'): string[] =>
+    Array.from(root(fixture).querySelectorAll<HTMLTableCellElement>(`th.${kind}-zone`)).map((cell) => `${cell.textContent?.trim()}:${cell.colSpan}`);
+
+  const starts = (row: Element, kind: 'screen' | 'print'): number[] =>
+    Array.from(row.querySelectorAll('.col-part')).flatMap((cell, index) => (cell.classList.contains(`zone-start-${kind}`) ? [index] : []));
+
+  it('nad kodami części pokazuje nadnagłówek trzech stref, z WPM na końcu', async () => {
+    const fixture = await setup();
+
+    expect(zones(fixture, 'screen')).toEqual(['Wspólne:4', 'WP / inne:2', 'WPM:2']);
+    expect(zones(fixture, 'print')).toEqual(['Wspólne:4', 'WP / inne:2', 'WPM:2']);
+    expect(root(fixture).querySelectorAll('thead tr')).toHaveLength(2);
+    expect(root(fixture).querySelectorAll('colgroup col')).toHaveLength(13);
+  });
+
+  it('rysuje separator przed każdą kolejną strefą w nagłówku, wierszach, sztukach i pustych wierszach', async () => {
+    const fixture = await setup([makeUnits(makeCncOrder('WP', { id: 1, quantity: 2 }))]);
+
+    const rows = Array.from(root(fixture).querySelectorAll('thead .code-row, tbody tr'));
+
+    expect(rows.length).toBeGreaterThan(30);
+    expect(rows.every((row) => starts(row, 'print').join() === '4,6')).toBe(true);
+    expect(rows.filter((row) => !row.classList.contains('print-filler')).every((row) => starts(row, 'screen').join() === '4,6')).toBe(true);
+  });
+
+  it('przy filtrze WP chowa strefę WPM na ekranie, a nadnagłówek wydruku zostaje pełny', async () => {
+    const fixture = await setup();
+
+    await chooseFanType(fixture, 'WP');
+
+    expect(zones(fixture, 'screen')).toEqual(['Wspólne:4', 'WP / inne:2']);
+    expect(zones(fixture, 'print')).toEqual(['Wspólne:4', 'WP / inne:2', 'WPM:2']);
+    expect(starts(root(fixture).querySelector('.code-row')!, 'screen')).toEqual([4]);
+    expect(starts(root(fixture).querySelector('.code-row')!, 'print')).toEqual([4, 6]);
+  });
+
+  it('przy filtrze WPM separator stoi przed pierwszą widoczną kolumną strefy WPM', async () => {
+    const fixture = await setup();
+
+    await chooseFanType(fixture, 'WPM');
+
+    expect(zones(fixture, 'screen')).toEqual(['Wspólne:4', 'WPM:2']);
+    expect(starts(root(fixture).querySelector('.code-row')!, 'screen')).toEqual([6]);
+  });
+
+  it('przykleja drugi wiersz nagłówka pod wierszem stref', async () => {
+    const fixture = await setup();
+
+    const zone = getComputedStyle(root(fixture).querySelector<HTMLElement>('th.screen-zone')!);
+    const code = getComputedStyle(root(fixture).querySelector<HTMLElement>('.code-row th')!);
+
+    expect(zone.position).toBe('sticky');
+    expect(code.position).toBe('sticky');
+    expect(code.top).not.toBe(zone.top);
+  });
 
   it('przykleja kolumny LP, model, firma, # i termin po lewej bez nachodzenia', async () => {
     const fixture = await setup();

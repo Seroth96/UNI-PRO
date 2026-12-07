@@ -9,12 +9,17 @@
     }
   </div>
 
-  <ul class="parts">
-    @for (item of parts(); track item.part.id) {
-      <li [title]="item.hint">
-        <b>{{ item.part.code }}</b>
-        <span>{{ item.part.name }}</span>
-      </li>
-    }
-  </ul>
+  @for (group of groups(); track group.zone) {
+    <div class="zone-group">
+      <h3>{{ group.label }}</h3>
+      <ul class="parts">
+        @for (item of group.parts; track item.part.id) {
+          <li [title]="item.hint">
+            <b>{{ item.part.code }}</b>
+            <span>{{ item.part.name }}</span>
+          </li>
+        }
+      </ul>
+    </div>
+  }
 </section>
