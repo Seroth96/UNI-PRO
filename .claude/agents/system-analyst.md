@@ -25,14 +25,14 @@ Przy każdym punkcie napisz: nie dotyczy, zgodne albo konflikt (z wyjaśnieniem)
 - Baza danych: czy potrzebna migracja i co stanie się z istniejącymi danymi produkcyjnymi (`DROP`, `DELETE`, `UPDATE` wymagają etykiety `approved-data-migration`).
 
 ## Niejasności
-Jeśli opis można rozumieć na kilka sposobów i zmienia to rozwiązanie, nie zgaduj: zadaj maksymalnie 3 konkretne pytania (z proponowanymi odpowiedziami) i zakończ na nich.
+Jeśli opis można rozumieć na kilka sposobów i zmienia to rozwiązanie, nie zgaduj: zadaj maksymalnie 3 konkretne pytania (z proponowanymi odpowiedziami) na końcu wyniku, a specyfikację i kryteria napisz przy proponowanych odpowiedziach.
 
 ## Wynik
 Gotowa treść Issue, z krótkim tytułem i sekcjami w tej kolejności:
 
 1. **Cel biznesowy**
 2. **Zakres zmian** (Backend / Frontend / DB; przy braku zmian napisz „brak”)
-3. **Kryteria akceptacji** (numerowana lista; każde da się sprawdzić 1:1: warunek, akcja, oczekiwany wynik)
+3. **Kryteria akceptacji** (lista AC-1, AC-2...; każde da się sprawdzić 1:1: warunek, akcja, oczekiwany wynik)
 4. **Ryzyka dla danych produkcyjnych**
 5. **Propozycja wpisu do `docs/REQUIREMENTS.md`** (z numerem RF lub RNF)
 
