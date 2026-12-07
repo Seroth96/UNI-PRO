@@ -73,7 +73,7 @@ jobs:
 
   opus-review:
     needs: [backend, frontend]
-    if: github.event_name == 'pull_request' && (github.event.pull_request.author_association == 'OWNER' || github.event.pull_request.author_association == 'COLLABORATOR')
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.author_association == 'OWNER' || github.event.pull_request.author_association == 'COLLABORATOR')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -176,18 +176,20 @@ jobs:
             exit 1
           fi
 
-  qa-verify:
+  qa-agent:
     needs: [opus-review]
-    if: github.event_name == 'pull_request' && (github.event.pull_request.author_association == 'OWNER' || github.event.pull_request.author_association == 'COLLABORATOR')
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.author_association == 'OWNER' || github.event.pull_request.author_association == 'COLLABORATOR')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
       issues: read
     env:
       PR: ${{ github.event.pull_request.number }}
       SHA: ${{ github.event.pull_request.head.sha }}
+    outputs:
+      result: ${{ steps.qa.outputs.structured_output }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -200,7 +202,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir qa-input "$RUNNER_TEMP/qa-tools"
+          mkdir -p qa-input /tmp/qa
           git diff "origin/$GITHUB_BASE_REF...HEAD" > qa-input/diff.patch
           git diff --name-only "origin/$GITHUB_BASE_REF...HEAD" > qa-input/files.txt
           gh pr view "$PR" --json title,body,closingIssuesReferences > qa-input/pr.json
@@ -233,7 +235,7 @@ jobs:
 
       - name: Zainstaluj Playwright i przeglądarki
         if: steps.scope.outputs.code == 'true'
-        working-directory: ${{ runner.temp }}/qa-tools
+        working-directory: /tmp/qa
         env:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
         run: |
@@ -241,6 +243,7 @@ jobs:
           npm install playwright puppeteer
           npx playwright install --with-deps chromium firefox
           npx puppeteer browsers install firefox
+          command -v sqlite3 > /dev/null || sudo apt-get install -y sqlite3
 
       - name: QA modelem Sonnet
         id: qa
@@ -250,8 +253,8 @@ jobs:
           github_token: ${{ github.token }}
           claude_args: |
             --model sonnet
-            --permission-mode dontAsk
-            --add-dir ${{ runner.temp }}/qa-tools
+            --permission-mode bypassPermissions
+            --add-dir /tmp/qa
             --allowedTools "Read,Grep,Glob,Bash,Write"
             --disallowedTools "Edit,NotebookEdit"
             --json-schema '{"type":"object","properties":{"report":{"type":"string"},"passed":{"type":"boolean"}},"required":["report","passed"]}'
@@ -262,7 +265,8 @@ jobs:
             Zmiany w kodzie aplikacji: ${{ steps.scope.outputs.code }}.
 
             1. Weź kryteria akceptacji z sekcji `## Kryteria akceptacji` w opisie PR oraz z powiązanego Issue, jeśli istnieje. Jeśli nie ma ich nigdzie, zwróć `passed: false` i napisz, że w opisie PR brakuje tej sekcji.
-            2. Gdy zmiany w kodzie = true: aplikacja z tego PR działa pod `http://localhost:8080` na pustej, testowej bazie (dane utwórz przez API). Zweryfikuj każde kryterium 1:1. Skrypty, zrzuty i PDF-y zapisuj w `${{ runner.temp }}/qa-tools`; są tam pakiety `playwright` (Chromium i Firefox) i `puppeteer` (Firefox).
+            2. Gdy zmiany w kodzie = true: aplikacja z tego PR działa pod `http://localhost:8080` na pustej, testowej bazie (dane utwórz przez API). Zweryfikuj każde kryterium 1:1. Wszystkie pliki pomocnicze, skrypty `.js`, zrzuty i PDF-y zapisuj wyłącznie w `/tmp/qa/`, nigdy w katalogu roboczym repozytorium (narzędzia `Write` używaj tylko tam); są tam pakiety `playwright` (Chromium i Firefox) i `puppeteer` (Firefox).
+               Zamiast kilkunastu drobnych wywołań Basha łącz sprawdzenia w 1–2 większe skrypty Node/Playwright, które same przygotują dane przez API, przejdą po kryteriach i wypiszą wyniki (mniej tur, szybciej, mniej tokenów).
                Przy zmianach UI, CSS lub druku sprawdź widok i `@media print` na Chromium oraz Firefox: PDF z Chromium przez Playwright `page.pdf({ preferCSSPageSize: true })`, PDF z Firefox przez `puppeteer.launch({ browser: 'firefox' })` i to samo `page.pdf`. Sprawdź orientację (`/produkcja` pionowo, `/cnc` poziomo) i liczbę stron.
                Microsoft Edge nie jest dostępny w CI (Linux) i nie jest to błąd ani powód do `FAIL`: Chromium i Firefox wystarczają, także gdy kryterium wymienia Edge (Edge sprawdza się lokalnie na Windows, dopisz to w dowodzie).
                Tabele starsze niż 2 miesiące (archiwalne): przy domyślnych ustawieniach API nie pozwala utworzyć w nich danych, więc utwórz je w dwóch krokach. Dane przetrwają dzięki wolumenowi `unipro-qa-data`.
@@ -273,10 +277,21 @@ jobs:
 
             W polu `report` zwróć po polsku tabelę Markdown `AC | Status | Dowód` (jeden wiersz na kryterium, status tylko `PASS` albo `FAIL`; dowód to komenda i wynik, dane wejściowe albo plik i linia), a pod nią krótką listę błędów do poprawy, jeśli są. `PASS` tylko dla tego, co faktycznie sprawdziłeś; kryterium, którego nie dało się sprawdzić, to `FAIL` z dopiskiem „nie sprawdzono” i powodem. Pole `passed` ustaw na true tylko, gdy każde kryterium ma `PASS`. Nazwy zaczynające się od `@` pisz w backtickach.
 
+  qa-verify:
+    needs: [qa-agent]
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.author_association == 'OWNER' || github.event.pull_request.author_association == 'COLLABORATOR')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pull-requests: write
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
       - name: Opublikuj raport QA
         env:
           GH_TOKEN: ${{ github.token }}
-          RESULT: ${{ steps.qa.outputs.structured_output }}
+          RESULT: ${{ needs.qa-agent.outputs.result }}
         run: |
           report=$(jq -r '.report // empty' <<< "$RESULT")
           if [ -z "$report" ]; then
