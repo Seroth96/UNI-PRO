@@ -224,7 +224,7 @@ jobs:
         if: steps.scope.outputs.code == 'true'
         run: |
           docker build -t unipro-qa .
-          docker run -d --name unipro-qa -p 8080:8080 unipro-qa
+          docker run -d --name unipro-qa -p 8080:8080 -v unipro-qa-data:/app/data unipro-qa
           for i in $(seq 1 30); do
             curl -fs http://localhost:8080/api/health && break
             sleep 2
@@ -264,6 +264,11 @@ jobs:
             1. Weź kryteria akceptacji z sekcji `## Kryteria akceptacji` w opisie PR oraz z powiązanego Issue, jeśli istnieje. Jeśli nie ma ich nigdzie, zwróć `passed: false` i napisz, że w opisie PR brakuje tej sekcji.
             2. Gdy zmiany w kodzie = true: aplikacja z tego PR działa pod `http://localhost:8080` na pustej, testowej bazie (dane utwórz przez API). Zweryfikuj każde kryterium 1:1. Skrypty, zrzuty i PDF-y zapisuj w `${{ runner.temp }}/qa-tools`; są tam pakiety `playwright` (Chromium i Firefox) i `puppeteer` (Firefox).
                Przy zmianach UI, CSS lub druku sprawdź widok i `@media print` na Chromium oraz Firefox: PDF z Chromium przez Playwright `page.pdf({ preferCSSPageSize: true })`, PDF z Firefox przez `puppeteer.launch({ browser: 'firefox' })` i to samo `page.pdf`. Sprawdź orientację (`/produkcja` pionowo, `/cnc` poziomo) i liczbę stron.
+               Microsoft Edge nie jest dostępny w CI (Linux) i nie jest to błąd ani powód do `FAIL`: Chromium i Firefox wystarczają, także gdy kryterium wymienia Edge (Edge sprawdza się lokalnie na Windows, dopisz to w dowodzie).
+               Tabele starsze niż 2 miesiące (archiwalne): przy domyślnych ustawieniach API nie pozwala utworzyć w nich danych, więc utwórz je w dwóch krokach. Dane przetrwają dzięki wolumenowi `unipro-qa-data`.
+               a) `docker rm -f unipro-qa && docker run -d --name unipro-qa -p 8080:8080 -v unipro-qa-data:/app/data -e Orders__EditableMonthsBack=100 unipro-qa`, poczekaj na `/api/health` i dodaj przez API zamówienie w starym miesiącu (np. `2026-01`).
+               b) `docker rm -f unipro-qa && docker run -d --name unipro-qa -p 8080:8080 -v unipro-qa-data:/app/data unipro-qa` (domyślne 2), poczekaj na `/api/health` i dopiero wtedy sprawdź blokadę w UI po wybraniu tego miesiąca oraz `409` z API.
+               Niezapłacone zamówienie ze starego miesiąca przenosi się do bieżącej tabeli i przez API pozostaje edytowalne, to nie błąd; `409` sprawdzaj przez `POST` zamówienia w starym miesiącu albo na zamówieniu zapłaconym w kroku a) (`PATCH .../shipping` z `month`).
             3. Gdy zmiany w kodzie = false (dokumentacja, workflowy, skille): bez Dockera i przeglądarek. Sprawdź składnię (YAML, bash) i spójność plików z kryteriami oraz między sobą.
 
             W polu `report` zwróć po polsku tabelę Markdown `AC | Status | Dowód` (jeden wiersz na kryterium, status tylko `PASS` albo `FAIL`; dowód to komenda i wynik, dane wejściowe albo plik i linia), a pod nią krótką listę błędów do poprawy, jeśli są. `PASS` tylko dla tego, co faktycznie sprawdziłeś; kryterium, którego nie dało się sprawdzić, to `FAIL` z dopiskiem „nie sprawdzono” i powodem. Pole `passed` ustaw na true tylko, gdy każde kryterium ma `PASS`. Nazwy zaczynające się od `@` pisz w backtickach.

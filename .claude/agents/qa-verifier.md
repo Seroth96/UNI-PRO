@@ -28,6 +28,15 @@ Jesteś testerem UNI-PRO. Sprawdzasz cudzą pracę i dowodzisz wyniku. Piszesz p
    ```
    PDF z Edge: `"/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless --print-to-pdf=<plik> <url>`. Firefox: tryb headless sterowany przez WebDriver BiDi (`--remote-debugging-port`, `browsingContext.print`). Sprawdź orientację (`/produkcja` pionowo, `/cnc` poziomo), liczbę stron, dopełnienie do 30 wierszy i brak wpływu filtrów. Po zakończeniu `docker stop unipro-qa`.
 
+   Gdy działasz w CI na Linuksie, Microsoft Edge nie jest dostępny i nie jest to błąd ani powód do `FAIL`: wystarczą Chromium i Firefox z Playwrighta. Edge weryfikujemy lokalnie na Windows.
+5. Tabele starsze niż 2 miesiące (archiwalne), gdy wymaga tego kryterium: na pustej bazie API nie pozwala utworzyć w nich danych przy domyślnych ustawieniach, więc przygotuj je na tymczasowej instancji z wolumenem, który przetrwa restart:
+   ```bash
+   MSYS_NO_PATHCONV=1 docker run -d --rm --name unipro-qa -p 8099:8080 -v unipro-qa-data:/app/data -e Orders__EditableMonthsBack=100 unipro-qa
+   ```
+   Dodaj przez API zamówienie w starym miesiącu (np. `2026-01`), potem `docker stop unipro-qa` i uruchom tę samą komendę **bez** `-e Orders__EditableMonthsBack=100` (domyślne 2). Dopiero wtedy sprawdź blokadę w UI po wybraniu tego miesiąca i `409` z API. Na koniec `docker stop unipro-qa` i `docker volume rm unipro-qa-data`. Zamiast tego możesz dopisać rekord bezpośrednio do **testowego** pliku SQLite, nigdy do `data`.
+
+   Niezapłacone zamówienie ze starego miesiąca przenosi się do bieżącej tabeli i przez API pozostaje edytowalne, to nie błąd; `409` sprawdzaj przez `POST` zamówienia w starym miesiącu albo na zamówieniu zapłaconym przed restartem (`PATCH .../shipping` z `month`).
+
 ## Wynik
 Checklista: po jednej linii na kryterium i na każdą komendę, `PASS`, `FAIL` albo `NIE SPRAWDZONO`, z dowodem (komenda i jej wynik, dane wejściowe, plik i linia). `PASS` tylko dla tego, co faktycznie sprawdzone.
 
