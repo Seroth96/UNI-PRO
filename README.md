@@ -50,34 +50,37 @@ Kopie leżą na tym samym dysku co baza, więc nie chronią przed jego awarią. 
 
 ## Zespół agentów
 
+### Start pracy
+
+**Lokalnie w Claude Code (główna ścieżka, bez Issue):**
+
 ```
-potrzeba z hali / biura
-  → System Analyst (Opus)           specyfikacja i kryteria akceptacji
-  → Developer (Sonnet)              kod, testy, PR do main
-  → CI + Migration Guard            build, testy, SQL migracji
-  → Code Reviewer (Opus, read-only) komentarz [BLOCKER] / [NIT]
-  → QA Verifier (Sonnet)            checklista PASS / FAIL
-  → Merge (właściciel)              Squash and merge
+/uni-pro-feature biuro chce …
 ```
 
-BLOCKER z review i FAIL z QA wracają do Developera.
+Analityk (Opus) zwraca specyfikację, wpływ na bazę, kryteria akceptacji i do 3 pytań. Po twojej akceptacji powstaje gałąź, kod, testy i PR.
 
-| Rola | Jak uruchomić |
+**Przez GitHub Issue (opcjonalnie):** samo założenie Issue niczego nie uruchamia. Etykiety dodaje właściciel lub współpracownik:
+
+| Etykieta | Co się dzieje |
 |---|---|
-| System Analyst | w Claude Code: „Użyj agenta system-analyst: biuro chce …”. Wynik to treść Issue (albo do 3 pytań). |
-| Developer | w Claude Code: `claude --model sonnet` i „Zrealizuj Issue #N”. Na GitHubie: komentarz `@claude …` w Issue lub PR. |
-| CI + Migration Guard | automatycznie na każdym PR do `main`. |
-| Code Reviewer | automatycznie po udanym CI. Ręcznie: etykieta `opus-review` (poniżej). |
-| QA Verifier | w Claude Code: „Użyj agenta qa-verifier dla PR #N”. |
-| Merge | właściciel, przyciskiem „Squash and merge”. |
+| `analyze` | Opus komentuje Issue specyfikacją, kryteriami i pytaniami. Niczego nie zmienia w kodzie. |
+| `approved` | Sonnet implementuje Issue i otwiera PR z `Closes #N`. |
 
-Ręczne review (aby powtórzyć, usuń etykietę i dodaj ponownie):
+### Pipeline każdego PR do `main`
 
-```powershell
-gh pr edit <numer> --add-label opus-review
+```
+backend + frontend      build i testy
+  → opus-review         komentarz [BLOCKER] / [NIT]; każdy BLOCKER = czerwony job
+  → qa-verify           tabela AC | PASS/FAIL | Dowód; PASS = etykieta tested
+  → merge (właściciel)  Squash and merge
 ```
 
-Reviewer ma jeden aktualizowany komentarz na PR, nie może pushować i nie blokuje merge. Działa tylko dla PR właściciela i współpracowników z gałęzi w tym repozytorium (nie dla forków ani PR otwartych przez boty) i tylko przy zielonym CI. Korzysta z sekretu `CLAUDE_CODE_OAUTH_TOKEN`, więc zużywa limit konta Claude.
+Obok działa `migration-guard` (SQL migracji). QA czyta sekcję `## Kryteria akceptacji` z opisu PR, więc bez niej kończy się FAIL. Przy zmianach w kodzie uruchamia aplikację na pustej bazie i sprawdza widoki oraz druk w Chromium i Firefox. Każdy nowy push zdejmuje `tested` i powtarza całość.
+
+**Poprawki (Wariant A):** nie ma automatycznych pętli naprawczych. Po czerwonym jobie przeczytaj komentarz w PR i poproś Claude Code o poprawkę na tej samej gałęzi. Po samej zmianie opisu PR użyj „Re-run failed jobs”.
+
+Wymagane do merge są `backend`, `frontend` i `migration-guard`; wynik review i QA oceniasz przed merge. Oba joby działają tylko dla PR właściciela i współpracowników. **PR otwarty przez bota (etykieta `approved`, `@claude`) je pomija:** aby przeszedł cały pipeline, zamknij go i otwórz nowy z tej samej gałęzi ze swojego konta. Korzystają z sekretu `CLAUDE_CODE_OAUTH_TOKEN`, więc zużywają limit konta Claude.
 
 ## Współpraca
 

@@ -5,10 +5,11 @@
 ## Struktura folderów
 ```
 .github/workflows/claude.yml   akcja @claude (issue, komentarze, PR)
-.github/workflows/ci.yml       build i testy backendu i frontendu, smoke test obrazu Dockera
+.github/workflows/ci.yml       build i testy, smoke test obrazu Dockera, potem opus-review i qa-verify
+.github/workflows/issue-flow.yml  Issue z etykietą analyze (analiza) lub approved (implementacja i PR)
 .github/workflows/migration-guard.yml  podgląd SQL migracji w PR i blokada ryzykownych operacji
-.github/workflows/pr-review.yml  review kodu modelem Opus po zielonym CI lub po etykiecie opus-review
 .github/CODEOWNERS             właściciel: @Seroth96
+.claude/skills/uni-pro-feature/  skill: analiza, akceptacja, implementacja i PR z kryteriami akceptacji
 .claude/agents/system-analyst.md  subagent (Opus): potrzeba biznesowa → specyfikacja Issue
 .claude/agents/qa-verifier.md  subagent (Sonnet): weryfikacja PASS/FAIL przed merge
 .claude/skills/uni-pro-start/  skill: uruchom aplikację w Dockerze i podaj link
@@ -117,7 +118,16 @@ Konfiguracja (sekcja `DatabaseBackup`): `Enabled` (domyślnie `true`), `Director
 
 **Przywracanie:** zatrzymaj aplikację (`docker compose down`), odłóż na bok `data/unipro.db`, `data/unipro.db-wal` i `data/unipro.db-shm`, skopiuj wybraną kopię jako `data/unipro.db` i uruchom aplikację. Przywracając snapshot sprzed migracji, uruchom poprzednią wersję aplikacji, bo nowa od razu zmigruje bazę ponownie.
 
-**CI migracji** (`.github/workflows/migration-guard.yml`, job `migration-guard`): gdy PR zmienia `backend/Migrations/`, generuje `dotnet ef migrations script` od ostatniej niezmienionej migracji z gałęzi bazowej (zwykle ostatniej na `main`; przy edycji istniejącej migracji od tej przed nią), wpisuje listę plików i SQL w jeden aktualizowany komentarz PR (pełny skrypt także jako artefakt `migration-sql`). `DROP TABLE` (także przebudowa tabeli w SQLite), `DROP COLUMN`, `DELETE FROM`, `TRUNCATE` i `UPDATE` tabel z danymi czerwienią check, dopóki PR nie dostanie etykiety `approved-data-migration`. Etykieta obowiązuje też dla kolejnych commitów, więc po zmianie migracji przejrzyj komentarz ponownie. Merge blokuje dopiero dodanie `migration-guard` do wymaganych checków w branch protection.
+**CI migracji** (`.github/workflows/migration-guard.yml`, job `migration-guard`): gdy PR zmienia `backend/Migrations/`, generuje `dotnet ef migrations script` od ostatniej niezmienionej migracji z gałęzi bazowej (zwykle ostatniej na `main`; przy edycji istniejącej migracji od tej przed nią), wpisuje listę plików i SQL w jeden aktualizowany komentarz PR (pełny skrypt także jako artefakt `migration-sql`). `DROP TABLE` (także przebudowa tabeli w SQLite), `DROP COLUMN`, `DELETE FROM`, `TRUNCATE` i `UPDATE` tabel z danymi czerwienią check, dopóki PR nie dostanie etykiety `approved-data-migration`. Etykieta obowiązuje też dla kolejnych commitów, więc po zmianie migracji przejrzyj komentarz ponownie. `migration-guard` jest wymaganym checkiem w branch protection, razem z `backend` i `frontend`.
+
+## Proces pracy agentów
+**Start:** lokalnie `/uni-pro-feature <opis>` (bez Issue, z bramką akceptacji przed edycją plików) albo Issue z etykietą `analyze` (komentarz z analizą), a potem `approved` (implementacja i PR). Etykiety działają tylko, gdy dodaje je osoba z prawem zapisu.
+
+**Pipeline PR do `main`** (`ci.yml`): `reset-tested` zdejmuje etykietę `tested`; `backend` i `frontend` → `opus-review` → `qa-verify`. Review i QA publikują po jednym komentarzu (`<!-- opus-code-review -->`, `<!-- qa-report -->`) z werdyktem PASS/FAIL dla konkretnego commita, a kolejny krok joba czyta go i przy braku PASS kończy job błędem. PASS z QA dodaje `tested`. QA bierze kryteria z sekcji `## Kryteria akceptacji` w opisie PR i z powiązanego Issue.
+
+**Poprawki (Wariant A):** bez automatycznych pętli naprawczych; poprawka to kolejny commit na tej samej gałęzi, który uruchamia pipeline od nowa.
+
+**Ograniczenia:** review i QA działają tylko dla PR właściciela i współpracowników, więc PR otwarty przez `claude[bot]` (etykieta `approved`, `@claude`) je pomija. Nie są wymaganymi checkami w branch protection.
 
 ## Widoki frontendu
 Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w Dockerze jest serwowany przez backend). Interfejs jest w całości po polsku, daty w formacie `dd.MM.yyyy` (locale `pl-PL`).
@@ -225,7 +235,8 @@ node scripts/import/import-orders.mjs http://localhost:8080 sciezka.json   # wł
 | Materiał zamówienia (stal czarna, 304, 316) i typ `WT` wentylator transportowy (RF-1, RF-3) | gotowe |
 | Poprawki tabel: LP zapisany i przeliczany przy przeniesieniu na nowy miesiąc, brak tabeli przyszłego miesiąca, szerokości kolumn, druk sztuk wszystkich zamówień (RF-3, RF-4, RF-5, RNF-2) | gotowe |
 | Kopie zapasowe SQLite (dzienne i przed migracją) oraz kontrola SQL migracji w PR (RNF-4) | gotowe |
-| README projektu i zespół agentów: `system-analyst`, `qa-verifier` (`.claude/agents/`), review Opusa (`pr-review.yml`) | gotowe |
+| README projektu i zespół agentów: `system-analyst`, `qa-verifier` (`.claude/agents/`) | gotowe |
+| Jeden pipeline PR (`CI → opus-review → qa-verify`, etykieta `tested`), skill `/uni-pro-feature` i flow Issue z etykietami `analyze` / `approved` | gotowe |
 | Stylowanie marki, sticky, druk (RNF-2) | planowane, realizowane wraz z widokami |
 
 ## Pomysły na później (poza obecnym planem)
