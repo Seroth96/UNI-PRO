@@ -33,6 +33,7 @@ public class ApiFactory : WebApplicationFactory<Program>
     {
         builder.UseSetting("ConnectionStrings:Default", $"Data Source={Path.Combine(directory, "unipro.db")}");
         builder.UseSetting("Orders:EditableMonthsBack", EditableMonthsBack.ToString());
+        builder.UseSetting("DatabaseBackup:Enabled", "false");
         builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(Clock));
     }
 
