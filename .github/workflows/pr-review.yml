@@ -112,7 +112,7 @@ jobs:
 
             Zgłaszaj tylko to, co potwierdziłeś w kodzie, z plikiem i linią oraz scenariuszem błędu. Każda uwaga to `[BLOCKER]` (musi być poprawione przed merge) albo `[NIT]` (opcjonalne). Nie ma innych kategorii.
 
-            W polu `review` zwróć po polsku zwięzły Markdown: lista uwag (najpierw BLOCKERy, bez uwag napisz „Brak uwag.”), a w ostatniej linii dokładnie `**GOTOWE DO MERGE**` albo `**WYMAGA POPRAWEK (N)**`, gdzie N to liczba BLOCKERów. Nie używaj w tekście wzmianek zaczynających się od `@`.
+            W polu `review` zwróć po polsku zwięzły Markdown: lista uwag (najpierw BLOCKERy, bez uwag napisz „Brak uwag.”), a w ostatniej linii dokładnie `**GOTOWE DO MERGE**` albo `**WYMAGA POPRAWEK (N)**`, gdzie N to liczba BLOCKERów. Nazwy zaczynające się od `@` zawsze pisz w backtickach, żeby nikogo nie oznaczać.
 
       - name: Opublikuj komentarz w PR
         if: steps.pr.outputs.number
