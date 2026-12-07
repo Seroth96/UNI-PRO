@@ -136,6 +136,7 @@ jobs:
             | "## \(.user.login), \(.created_at)\n\n\(.body)\n"' > issue-input/comments.md
 
       - name: Implementacja modelem Sonnet
+        id: implementation
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -154,7 +155,7 @@ jobs:
             Nie merguj, nie pushuj do `main` i nie zmieniaj plików w `.github/`.
 
       - name: Sprawdź, czy powstał PR
-        if: always()
+        if: always() && steps.implementation.outcome != 'skipped'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
