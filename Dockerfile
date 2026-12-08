@@ -15,11 +15,12 @@ RUN dotnet publish backend/Backend.csproj -c Release -o /app/publish /p:UseAppHo
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
 WORKDIR /app
-RUN apk add --no-cache tzdata
+RUN apk add --no-cache tzdata icu-libs
 COPY --from=backend /app/publish ./
 COPY --from=frontend /src/frontend/dist/frontend/browser ./wwwroot
 RUN mkdir -p /app/data
 ENV ASPNETCORE_URLS=http://+:8080
+ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 ENV ConnectionStrings__Default="Data Source=/app/data/unipro.db"
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

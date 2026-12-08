@@ -24,6 +24,11 @@ public static partial class OrderValidator
             errors["company"] = ["Firma jest wymagana."];
         }
 
+        CheckLength(errors, "modelOrService", "Model lub usługa", request.ModelOrService, OrderTextLimits.ModelOrService);
+        CheckLength(errors, "company", "Firma", request.Company, OrderTextLimits.Company);
+        CheckLength(errors, "motorNote", "Uwaga o silniku", request.MotorNote, OrderTextLimits.MotorNote);
+        CheckLength(errors, "notes", "Uwagi", request.Notes, OrderTextLimits.Notes);
+
         if (request.Quantity < 1)
         {
             errors["quantity"] = ["Ilość musi być większa lub równa 1."];
@@ -59,6 +64,14 @@ public static partial class OrderValidator
         }
 
         return errors;
+    }
+
+    private static void CheckLength(Dictionary<string, string[]> errors, string field, string label, string? value, int limit)
+    {
+        if (value?.Trim().Length > limit)
+        {
+            errors[field] = [$"{label}: maksymalnie {limit} znaków."];
+        }
     }
 
     [GeneratedRegex(@"^\d{4}-(0[1-9]|1[0-2])$")]

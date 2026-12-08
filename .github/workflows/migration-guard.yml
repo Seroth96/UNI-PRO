@@ -37,29 +37,44 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Wygeneruj skrypt SQL
+      - name: Wygeneruj skrypty SQL
         if: steps.changes.outputs.changed == 'true'
         run: |
-          migration_ids() {
-            sed -nE 's#^backend/Migrations/([0-9]{14}_[^./]+)(\.Designer)?\.cs$#\1#p' | LC_ALL=C sort -u
-          }
-          git ls-tree -r --name-only "$BASE" backend/Migrations/ | migration_ids > "$RUNNER_TEMP/base.txt"
-          git ls-tree -r --name-only HEAD backend/Migrations/ | migration_ids > "$RUNNER_TEMP/head.txt"
-          first=$(migration_ids < "$RUNNER_TEMP/files.txt" | head -n 1)
-          from=$(LC_ALL=C comm -12 "$RUNNER_TEMP/base.txt" "$RUNNER_TEMP/head.txt" \
-            | LC_ALL=C awk -v first="$first" 'first == "" || $0 < first' | tail -n 1)
-          echo "FROM=${from:-0}" >> "$GITHUB_ENV"
-
           dotnet tool install dotnet-ef --version 10.0.15 --tool-path "$RUNNER_TEMP/tools"
           dotnet restore backend/Backend.csproj
-          "$RUNNER_TEMP/tools/dotnet-ef" migrations script "${from:-0}" --project backend --output "$RUNNER_TEMP/migration.sql"
-          sed -i '1s/^\xEF\xBB\xBF//; s/\r$//' "$RUNNER_TEMP/migration.sql"
+          mkdir "$RUNNER_TEMP/sql"
+
+          generate() {
+            key=$1 dir=$2 context=$3
+            migration_ids() {
+              sed -nE "s#^$dir([0-9]{14}_[^./]+)(\.Designer)?\.cs\$#\1#p" | LC_ALL=C sort -u
+            }
+            if [ "$key" = sqlite ]; then
+              grep -v '^backend/Migrations/SqlServer/' "$RUNNER_TEMP/files.txt" > "$RUNNER_TEMP/$key.files" || true
+            else
+              grep "^$dir" "$RUNNER_TEMP/files.txt" > "$RUNNER_TEMP/$key.files" || true
+            fi
+            [ -s "$RUNNER_TEMP/$key.files" ] || return 0
+
+            git ls-tree -r --name-only "$BASE" "$dir" | migration_ids > "$RUNNER_TEMP/base.txt"
+            git ls-tree -r --name-only HEAD "$dir" | migration_ids > "$RUNNER_TEMP/head.txt"
+            first=$(migration_ids < "$RUNNER_TEMP/$key.files" | head -n 1)
+            from=$(LC_ALL=C comm -12 "$RUNNER_TEMP/base.txt" "$RUNNER_TEMP/head.txt" \
+              | LC_ALL=C awk -v first="$first" 'first == "" || $0 < first' | tail -n 1)
+            echo "${from:-0}" > "$RUNNER_TEMP/$key.from"
+
+            "$RUNNER_TEMP/tools/dotnet-ef" migrations script "${from:-0}" --project backend --context "$context" --output "$RUNNER_TEMP/sql/$key.sql"
+            sed -i '1s/^\xEF\xBB\xBF//; s/\r$//' "$RUNNER_TEMP/sql/$key.sql"
+          }
+
+          generate sqlite backend/Migrations/ AppDbContext
+          generate sqlserver backend/Migrations/SqlServer/ SqlServerAppDbContext
 
       - if: steps.changes.outputs.changed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: migration-sql
-          path: ${{ runner.temp }}/migration.sql
+          path: ${{ runner.temp }}/sql/
 
       - name: Skomentuj PR i sprawdź ryzykowne operacje
         if: steps.changes.outputs.changed == 'true'
@@ -71,44 +86,54 @@ jobs:
           tables='Orders|OrderStages|OrderCuttingParts|OrderUnitStages|OrderUnitCuttingParts|OrderNumberHistory|Employees|AttendanceEntries'
           s='[[:space:]]+'
           risky="\bDROP${s}TABLE\b|\bDROP${s}COLUMN\b|\bDELETE${s}FROM\b|\bTRUNCATE\b"
-          risky="$risky|\bUPDATE${s}(OR${s}[a-z]+${s})?(main\.)?[\"\`[]?($tables)\b[]\"\`]?"
-          found=$(grep -vE '^[[:space:]]*--' "$RUNNER_TEMP/migration.sql" | tr '\n' ' ' \
-            | grep -oiE "$risky" | tr -d '"`[]' | tr -s ' ' | tr '[:lower:]' '[:upper:]' | sort | uniq -c || true)
+          risky="$risky|\bUPDATE${s}(OR${s}[a-z]+${s})?((main|dbo|\[dbo\])\.)?[\"\`[]?($tables)\b[]\"\`]?"
 
           comment="$RUNNER_TEMP/comment.md"
-          {
-            echo '<!-- migration-sql-preview -->'
-            echo '## Podgląd SQL migracji'
-            echo
-            if [ "$FROM" = 0 ]; then
-              echo 'Pełny skrypt od pustej bazy.'
-            else
-              echo "Skrypt po migracji \`$FROM\` z gałęzi bazowej."
-            fi
-            echo
-            echo '**Zmienione pliki:**'
-            sed 's/.*/- `&`/' "$RUNNER_TEMP/files.txt"
-            echo
-            if [ -n "$found" ]; then
-              echo '### ⚠️ Wykryto ryzykowne operacje'
-              echo "$found" | awk '{ count = $1; $1 = ""; print "-" $0 " (" count "×)" }'
+          printf '%s\n' '<!-- migration-sql-preview -->' '## Podgląd SQL migracji' > "$comment"
+          any_risk=false
+          for key in sqlite sqlserver; do
+            sql="$RUNNER_TEMP/sql/$key.sql"
+            [ -f "$sql" ] || continue
+            title=SQLite
+            [ "$key" = sqlserver ] && title='SQL Server'
+            from=$(cat "$RUNNER_TEMP/$key.from")
+            found=$(grep -vE '^[[:space:]]*--' "$sql" | tr '\n' ' ' \
+              | grep -oiE "$risky" | tr -d '"`[]' | tr -s ' ' | tr '[:lower:]' '[:upper:]' | sort | uniq -c || true)
+            {
               echo
-              if [ "$APPROVED" = true ]; then
-                echo 'Zatwierdzone etykietą `approved-data-migration`.'
+              echo "## $title"
+              echo
+              if [ "$from" = 0 ]; then
+                echo 'Pełny skrypt od pustej bazy.'
               else
-                echo 'Sprawdź ręcznie poniższy SQL (czy dane zostaną zachowane), a potem dodaj do PR etykietę `approved-data-migration`. Do tego czasu check `migration-guard` pozostaje czerwony.'
+                echo "Skrypt po migracji \`$from\` z gałęzi bazowej."
               fi
               echo
-            fi
-            echo '```sql'
-            head -c 60000 "$RUNNER_TEMP/migration.sql" | iconv -f utf-8 -t utf-8 -c || true
-            echo
-            echo '```'
-            if [ "$(wc -c < "$RUNNER_TEMP/migration.sql")" -gt 60000 ]; then
+              echo '**Zmienione pliki:**'
+              sed 's/.*/- `&`/' "$RUNNER_TEMP/$key.files"
               echo
-              echo "**Skrypt jest za długi na komentarz i został ucięty.** Pełna wersja: artefakt \`migration-sql\` w [tym uruchomieniu]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
-            fi
-          } > "$comment"
+              if [ -n "$found" ]; then
+                echo '### ⚠️ Wykryto ryzykowne operacje'
+                echo "$found" | awk '{ count = $1; $1 = ""; print "-" $0 " (" count "×)" }'
+                echo
+                if [ "$APPROVED" = true ]; then
+                  echo 'Zatwierdzone etykietą `approved-data-migration`.'
+                else
+                  echo 'Sprawdź ręcznie poniższy SQL (czy dane zostaną zachowane), a potem dodaj do PR etykietę `approved-data-migration`. Do tego czasu check `migration-guard` pozostaje czerwony.'
+                fi
+                echo
+              fi
+              echo '```sql'
+              head -c 30000 "$sql" | iconv -f utf-8 -t utf-8 -c || true
+              echo
+              echo '```'
+              if [ "$(wc -c < "$sql")" -gt 30000 ]; then
+                echo
+                echo "**Skrypt jest za długi na komentarz i został ucięty.** Pełna wersja: artefakt \`migration-sql\` w [tym uruchomieniu]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+              fi
+            } >> "$comment"
+            [ -n "$found" ] && any_risk=true
+          done
           cat "$comment" >> "$GITHUB_STEP_SUMMARY"
 
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
@@ -119,7 +144,7 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$comment" --silent
           fi
 
-          if [ -n "$found" ] && [ "$APPROVED" != true ]; then
+          if [ "$any_risk" = true ] && [ "$APPROVED" != true ]; then
             echo "::error::Ryzykowne operacje w migracji. Zweryfikuj SQL i dodaj etykietę approved-data-migration."
             exit 1
           fi

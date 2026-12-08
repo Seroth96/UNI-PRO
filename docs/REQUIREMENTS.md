@@ -152,7 +152,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 ## 2. Wymagania niefunkcjonalne (RNF)
 
 ### RNF-1. Architektura i jakość kodu
-- **Backend:** .NET Web API, EF Core + SQLite, migracje uruchamiane automatycznie przy starcie w trybie dev + idempotentny seed słowników.
+- **Backend:** .NET Web API, EF Core. Provider bazy wybiera `Database:Provider`: `Sqlite` (domyślny, dev i Docker) albo `SqlServer` (Azure SQL, z ponawianiem połączeń). Każdy provider ma własny zestaw migracji uruchamianych przy starcie; seed słowników jest częścią migracji.
 - **Frontend:** Angular (standalone components, Angular Signals: `signal()`, `computed()`, `input()`), ścisły TypeScript (`strict: true`, zakaz `any` i `unknown`).
 - **Styl kodu:** Bez zbędnych komentarzy, krótkie inicjalizatory kolekcji w C# (`[]`), prosty podział warstw (bez zbędnego MediatR/CQRS i over-engineeringu).
 - **Testowalność:** Testy jednostkowe dla logiki domenowej (m.in. generowanie części CNC ze słownika dla `WP`/`WPM`/`USLUGA`, przełączanie statusów, podsumowanie listy obecności).
@@ -183,4 +183,11 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 - Obraz z `Dockerfile` jest publikowany automatycznie na `ghcr.io/seroth96/uni-pro` (tagi `latest` i `sha-<hash>`), wyłącznie z gałęzi `main`.
 - Frontend nie odpytuje `/api/health` cyklicznie, żeby otwarta karta nie blokowała uśpienia kontenera: sprawdza przy starcie i po każdym powrocie na kartę.
 - Opcja `Auth:RequireEasyAuthHeader` (domyślnie wyłączona, włączana tylko razem z Easy Auth) wymaga nagłówka `X-MS-CLIENT-PRINCIPAL` dla `/api/*` poza `/api/health`; bez niego API zwraca `401`.
-- Do czasu migracji na Azure SQL instancja w Azure nie przechowuje danych produkcyjnych: SQLite na dysku kontenera lub Azure Files nie gwarantuje trwałości ani spójności.
+- Dane produkcyjne w Azure przechowuje Azure SQL (`Database:Provider=SqlServer`); SQLite w kontenerze Azure nie jest używany do danych produkcyjnych.
+
+### RNF-6. Azure SQL i kopie w Azure Blob
+- Przy `SqlServer` i włączonej sekcji `BlobBackup` aplikacja tworzy logiczne kopie wszystkich tabel (z rekordami usuniętymi i historią LP) jako `json.gz` w Azure Blob: dzienną `unipro-daily-RRRR-MM-DD.json.gz` (30 dni, pierwsza z każdego miesiąca na stałe) i przed każdą migracją niepustej bazy `pre-migration-RRRRMMDD-HHmmss-<Nazwa>.json.gz`, nigdy nieusuwaną automatycznie.
+- Gdy kopia w Blob jest włączona i snapshot przed migracją się nie uda, aplikacja nie startuje. Gdy jest wyłączona, migruje z ostrzeżeniem w logu.
+- Teksty zamówienia dłuższe niż limit (model/usługa 500, firma 300, uwaga o silniku 300, uwagi 4000 znaków) są odrzucane przez API (400), a nie obcinane.
+- Jednorazowe przeniesienie danych z SQLite wykonuje `scripts/migrate-sqlite-to-sqlserver`: 1:1 z oryginalnymi `Id`, w jednej transakcji, tylko do bazy bez danych biznesowych i z nietkniętymi słownikami (jedyny wyjątek od zakazu kasowania: wiersze seeda w tej świeżej bazie), z raportem liczności i kodem błędu przy niezgodności.
+- Migracje SQL Server podlegają tej samej kontroli `migration-guard` co SQLite.
