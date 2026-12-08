@@ -10,14 +10,26 @@ public static class OrderNumbering
 
     public static async Task EnsureRolloverAsync(AppDbContext db, string month, CancellationToken ct)
     {
+        if (await Carried(db, month).AnyAsync(ct))
+        {
+            await NumberingLock.RunAsync(db, () => RolloverAsync(db, month, ct), ct);
+        }
+    }
+
+    private static IQueryable<Order> Carried(AppDbContext db, string month)
+    {
         var monthStart = MonthBoundary.StartOfMonthUtc(month);
-        var carried = await db.Orders
+        return db.Orders
             .Active()
-            .Where(x => string.Compare(x.ProductionMonth, month) < 0 && string.Compare(x.NumberedMonth, month) < 0 && (x.PaidAt == null || x.PaidAt >= monthStart))
-            .ToListAsync(ct);
+            .Where(x => string.Compare(x.ProductionMonth, month) < 0 && string.Compare(x.NumberedMonth, month) < 0 && (x.PaidAt == null || x.PaidAt >= monthStart));
+    }
+
+    private static async Task<bool> RolloverAsync(AppDbContext db, string month, CancellationToken ct)
+    {
+        var carried = await Carried(db, month).ToListAsync(ct);
         if (carried.Count == 0)
         {
-            return;
+            return false;
         }
 
         var existing = await db.Orders.Active().Where(x => x.NumberedMonth == month).ToListAsync(ct);
@@ -40,6 +52,7 @@ public static class OrderNumbering
         }
 
         await db.SaveChangesAsync(ct);
+        return true;
     }
 
     public static async Task PrepareRestoreAsync(AppDbContext db, Order order, string current, CancellationToken ct)
