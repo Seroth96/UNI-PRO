@@ -13,7 +13,13 @@ Wewnętrzna aplikacja firmy produkującej wentylatory przemysłowe. Zastępuje p
 
 Dokumentacja: [wymagania](docs/REQUIREMENTS.md), [stan projektu](docs/PROJECT_STATE.md), [zasady pracy](CLAUDE.md).
 
-## Uruchomienie
+## Produkcja
+
+Aplikacja produkcyjna działa w Azure: Container Apps (usypiana przy braku ruchu), Azure SQL Database, kopie w Azure Blob Storage i logowanie Microsoft Entra ID tylko dla przypisanych kont. Nowa wersja po merge trafia na GHCR i wchodzi przy zimnym starcie po uśpieniu albo po ręcznym restarcie rewizji. Szczegóły: [stan projektu](docs/PROJECT_STATE.md#produkcja-w-azure-rnf-5).
+
+## Uruchomienie lokalne (sandbox)
+
+Lokalna aplikacja służy wyłącznie do developmentu i testów. Jej dane są jednorazowe i nie mają związku z produkcją.
 
 Docker (aplikacja pod http://localhost:8080, baza w `./data`):
 
@@ -41,16 +47,17 @@ Jeśli Windows Smart App Control blokuje lokalny backend (błąd `0x800711C7`), 
 
 ## Ochrona danych produkcyjnych
 
-- **Kopia dzienna** bazy przez `VACUUM INTO`, bez zatrzymywania aplikacji, w `data/backups`. Przez 30 dni, pierwsza z każdego miesiąca na stałe.
-- **Snapshot przed migracją:** bez udanej kopii aplikacja nie migruje bazy. Snapshoty nie są usuwane automatycznie.
+- **Azure SQL:** przywracanie do punktu w czasie to pierwsza linia ratunku.
+- **Kopie w Azure Blob:** codzienna i przed każdą migracją, `json.gz` ze wszystkimi tabelami. Dzienne przez 30 dni, pierwsza z każdego miesiąca i kopie przed migracją na stałe.
+- **Dostęp:** logowanie Entra ID (Easy Auth), tylko przypisane konta.
 - **`migration-guard`:** PR zmieniający migracje dostaje komentarz z SQL, a ryzykowne operacje blokują merge do czasu dodania etykiety `approved-data-migration`.
 - Usuwanie w aplikacji jest miękkie (soft delete).
 
-Kopie leżą na tym samym dysku co baza, więc nie chronią przed jego awarią. Przywracanie opisuje [stan projektu](docs/PROJECT_STATE.md#kopie-zapasowe-i-migracje).
+Lokalny tryb SQLite sam robi kopie plikowe w `data/backups` ([opis](docs/PROJECT_STATE.md#kopie-zapasowe-i-migracje)).
 
 ## Azure SQL i kopie w Azure Blob
 
-Domyślnie aplikacja używa SQLite i nic nie trzeba ustawiać. Dla Azure ustaw zmienne (connection stringi jako sekrety):
+Lokalnie aplikacja używa SQLite i nic nie trzeba ustawiać. Produkcja ma te zmienne (connection stringi jako sekrety):
 
 | Zmienna | Wartość |
 |---|---|
@@ -60,20 +67,11 @@ Domyślnie aplikacja używa SQLite i nic nie trzeba ustawiać. Dla Azure ustaw z
 | `BlobBackup__ConnectionString` | connection string konta magazynu |
 | `BlobBackup__ContainerName` | opcjonalnie, domyślnie `backups` |
 | `BlobBackup__DailyRetentionDays` | opcjonalnie, domyślnie `30` |
+| `Auth__RequireEasyAuthHeader` | `true` (tylko razem z Easy Auth) |
 
-### Jednorazowe przeniesienie danych z SQLite
+### Przeniesienie danych z SQLite
 
-Zatrzymaj aplikację (`docker compose down`), zrób kopię katalogu `data`, wpuść swój adres IP w zaporze Azure SQL i uruchom z katalogu repozytorium:
-
-```powershell
-$env:UNIPRO_SQLSERVER = Read-Host "Connection string Azure SQL"
-```
-
-```powershell
-docker run --rm -v "${PWD}:/repo:ro" -v "${PWD}\data:/data:ro" -e UNIPRO_SQLSERVER mcr.microsoft.com/dotnet/sdk:10.0 sh -c "mkdir /w && tar -C /repo --exclude=./data --exclude=.git --exclude=node_modules --exclude=bin --exclude=obj -cf - . | tar -C /w -xf - && dotnet run --project /w/scripts/migrate-sqlite-to-sqlserver -- /data/unipro.db"
-```
-
-Oryginalny plik nie jest zmieniany. Skrypt działa tylko na bazie bez zamówień i pracowników, a na końcu porównuje liczby rekordów w każdej tabeli. Szczegóły: [stan projektu](docs/PROJECT_STATE.md#azure-sql).
+Produkcyjne dane są już przeniesione. Skrypt `scripts/migrate-sqlite-to-sqlserver` zostaje na wypadek zasilenia nowej, pustej bazy; instrukcja w [stanie projektu](docs/PROJECT_STATE.md#azure-sql).
 
 ## Zespół agentów
 
@@ -107,7 +105,7 @@ Obok działają `migration-guard` (SQL migracji) i `sqlserver` (testy i smoke te
 
 **Poprawki (Wariant A):** nie ma automatycznych pętli naprawczych. Po czerwonym jobie przeczytaj komentarz w PR i poproś Claude Code o poprawkę na tej samej gałęzi. Po samej zmianie opisu PR użyj „Re-run failed jobs”.
 
-Wymagane do merge są `backend`, `frontend` i `migration-guard`; wynik review i QA oceniasz przed merge. Oba joby działają tylko dla PR właściciela i współpracowników. **PR otwarty przez bota (etykieta `approved`, `@claude`) je pomija:** aby przeszedł cały pipeline, zamknij go i otwórz nowy z tej samej gałęzi ze swojego konta. Korzystają z sekretu `CLAUDE_CODE_OAUTH_TOKEN`, więc zużywają limit konta Claude.
+Wymagane do merge są `backend`, `frontend`, `migration-guard`, `sqlserver` i `qa-verify`. `opus-review` i QA działają tylko dla PR właściciela i współpracowników. Pominięty `qa-verify` (także po czerwonym `opus-review`) GitHub uznaje za zaliczony, więc przed merge sprawdź oba wyniki. **PR otwarty przez bota (etykieta `approved`, `@claude`) je pomija:** aby przeszedł cały pipeline, zamknij go i otwórz nowy z tej samej gałęzi ze swojego konta. Korzystają z sekretu `CLAUDE_CODE_OAUTH_TOKEN`, więc zużywają limit konta Claude.
 
 ## Współpraca
 

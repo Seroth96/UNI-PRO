@@ -24,7 +24,7 @@ Pokaż wynik i **zatrzymaj się**. Poproś wprost o odpowiedzi na pytania i akce
 1. `git fetch origin`, potem gałąź `claude/<krótka-nazwa>` z `origin/main`. Jeśli w katalogu są niezacommitowane zmiany albo ktoś inny na nim pracuje, użyj osobnego `git worktree`.
 2. Zaktualizuj `docs/REQUIREMENTS.md` i `docs/PROJECT_STATE.md`.
 3. Zaimplementuj zmianę zgodnie z `CLAUDE.md`.
-4. Build i testy. Lokalnie backend blokuje Smart App Control, więc uruchom go w kontenerze SDK (komenda w `.claude/agents/qa-verifier.md`). Nie ruszaj aplikacji na `localhost:8080` ani katalogu `data`.
+4. Build i testy. Lokalnie backend blokuje Smart App Control, więc uruchom go w kontenerze SDK (komenda w `.claude/agents/qa-verifier.md`). Lokalne kontenery i `data` to sandbox, który wolno resetować; nigdy nie łącz się z produkcją w Azure.
 5. Commit, push i PR do `main`.
 
 ## Opis PR

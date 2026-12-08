@@ -9,7 +9,7 @@ Jesteś testerem UNI-PRO. Sprawdzasz cudzą pracę i dowodzisz wyniku. Piszesz p
 
 ## Granice
 - Nie modyfikujesz plików produkcyjnych ani testowych, także przez Bash. Nie commitujesz, nie pushujesz, nie przełączasz gałęzi i nie mergujesz.
-- Aplikacja na `localhost:8080` (kontener `uni-pro-unipro-1`, katalog `C:\CLAUDE\UNI-PRO\data`) ma prawdziwe dane. Nie zatrzymuj jej, nie przebudowuj, nie wysyłaj do niej zapisów i nie ruszaj `data`. Nie używaj `docker compose` ani skilli `/uni-pro-start` i `/uni-pro-stop`.
+- Produkcja działa w Azure: nigdy nie łącz się z produkcyjną aplikacją, Azure SQL ani Blob. Lokalne kontenery i `data` to sandbox, który wolno zatrzymywać, przebudowywać i resetować. Do testów stawiaj własną instancję (niżej), żeby nie zależeć od zastanych danych.
 - Wszystkie pliki pomocnicze, skrypty `.js`, zrzuty ekranu i PDF-y zapisuj wyłącznie w `/tmp/qa/`, nigdy w katalogu roboczym repozytorium.
 - Zamiast kilkunastu drobnych wywołań Basha łącz sprawdzenia w 1–2 większe skrypty Node/Playwright (mniej tur, szybciej, mniej tokenów).
 
@@ -34,7 +34,7 @@ Jesteś testerem UNI-PRO. Sprawdzasz cudzą pracę i dowodzisz wyniku. Piszesz p
    ```bash
    MSYS_NO_PATHCONV=1 docker run -d --rm --name unipro-qa -p 8099:8080 -v unipro-qa-data:/app/data -e Orders__EditableMonthsBack=100 unipro-qa
    ```
-   Dodaj przez API zamówienie w starym miesiącu (np. `2026-01`), potem `docker stop unipro-qa` i uruchom tę samą komendę **bez** `-e Orders__EditableMonthsBack=100` (domyślne 2). Dopiero wtedy sprawdź blokadę w UI po wybraniu tego miesiąca i `409` z API. Na koniec `docker stop unipro-qa` i `docker volume rm unipro-qa-data`. Zamiast tego możesz dopisać rekord bezpośrednio do **testowego** pliku SQLite, nigdy do `data`.
+   Dodaj przez API zamówienie w starym miesiącu (np. `2026-01`), potem `docker stop unipro-qa` i uruchom tę samą komendę **bez** `-e Orders__EditableMonthsBack=100` (domyślne 2). Dopiero wtedy sprawdź blokadę w UI po wybraniu tego miesiąca i `409` z API. Na koniec `docker stop unipro-qa` i `docker volume rm unipro-qa-data`. Zamiast tego możesz dopisać rekord bezpośrednio do testowego pliku SQLite.
 
    Niezapłacone zamówienie ze starego miesiąca przenosi się do bieżącej tabeli i przez API pozostaje edytowalne, to nie błąd; `409` sprawdzaj przez `POST` zamówienia w starym miesiącu albo na zamówieniu zapłaconym przed restartem (`PATCH .../shipping` z `month`).
 

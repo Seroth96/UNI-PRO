@@ -2,6 +2,10 @@
 
 Źródło prawdy o stanie projektu. Każdy PR musi aktualizować ten plik.
 
+## Środowiska
+- **Produkcja:** wyłącznie Azure (sekcja „Produkcja w Azure”), od 2026-12-08.
+- **Lokalne (Docker, SQLite w `./data`, port 8080):** jednorazowy sandbox deweloperski i testowy. Można go uruchamiać, zatrzymywać, przebudowywać i resetować razem z bazą. Nie łączy się z zasobami produkcyjnymi.
+
 ## Struktura folderów
 ```
 .github/workflows/claude.yml   akcja @claude (issue, komentarze, PR)
@@ -26,7 +30,7 @@ README.md                      opis projektu, uruchomienie, proces zespołu agen
 UniPro.slnx                    rozwiązanie .NET
 Directory.Build.props          UseAppHost=false (bez generowania lokalnych .exe)
 Dockerfile                     multi-stage: Angular, publish .NET, aspnet 10 (alpine)
-docker-compose.yml             serwis unipro, port 8080, wolumen ./data
+docker-compose.yml             lokalny sandbox: serwis unipro, port 8080, wolumen ./data
 .dockerignore                  wykluczenia kontekstu budowania
 ```
 
@@ -119,6 +123,8 @@ Migracje: `backend/Migrations/` (`InitialDictionaries`, `AddOrders`, `AddMateria
 Ręczny SQL z migracji (przekształcanie danych) trzeba powtórzyć w obu, w SQL Server z literałami `N'...'` (bez tego polskie znaki się psują). `InitialSqlServer` zawiera pełny schemat, seed i powtórzony podział `Pb`/`PBS` z `SplitPodestSides`, więc świeże słowniki obu providerów są identyczne.
 
 ## Kopie zapasowe i migracje
+Kopie plikowe poniżej dotyczą trybu SQLite, czyli lokalnego sandboxa. Produkcję chronią Azure SQL i kopie w Azure Blob (sekcja „Azure SQL”).
+
 Kopie robi `SqliteBackupService` (`backend/Data/`) przez `VACUUM INTO`: spójna, samodzielna kopia działającej bazy razem z danymi z WAL, bez zatrzymywania aplikacji. Plik powstaje najpierw jako `.tmp` i dopiero po udanym zapisie dostaje właściwą nazwę, więc przerwany zapis nie udaje gotowej kopii. Katalog: `backups` obok pliku bazy, w Dockerze `/app/data/backups`, czyli `./data/backups` na komputerze. Kopie leżą na tym samym dysku co baza, więc nie chronią przed jego awarią.
 
 Konfiguracja (sekcja `DatabaseBackup`): `Enabled` (domyślnie `true`), `Directory` (opcjonalny inny katalog), `DailyRetentionDays` (domyślnie 30). Bez kopii obywa się baza `:memory:`, brak pliku bazy i `Enabled: false` (tak ustawiają testy ogólne w `ApiFactory`).
@@ -137,7 +143,7 @@ Konfiguracja (sekcja `DatabaseBackup`): `Enabled` (domyślnie `true`), `Director
 
 **Odtwarzanie:** pierwsza linia to przywracanie do punktu w czasie w Azure SQL. Dla plików `json.gz` nie ma narzędzia importu (ręczne odtworzenie).
 
-**Przeniesienie danych (jednorazowe):** zatrzymaj aplikację (`docker compose down`), zrób kopię katalogu `data`, wpuść swój adres IP w zaporze Azure SQL i z katalogu repozytorium uruchom:
+**Przeniesienie danych (wykonane 2026-12-08).** Skrypt zostaje na wypadek zasilenia nowej, pustej bazy. Nie uruchamiaj go w ramach developmentu przeciwko produkcji. Procedura: zatrzymaj aplikację źródłową, zrób kopię jej katalogu `data`, wpuść swój adres IP w zaporze Azure SQL i z katalogu repozytorium uruchom:
 
 ```powershell
 $env:UNIPRO_SQLSERVER = Read-Host "Connection string Azure SQL"
@@ -151,24 +157,27 @@ Skrypt czyta kopię pliku (oryginału nie zmienia), odmawia przy innej wersji mi
 
 **Znane ograniczenia:** ponowienie zapisu po zerwanym, ale zatwierdzonym połączeniu może w rzadkim przypadku zdublować rekord; pierwsze sprawdzenie `/api/health` po uśpieniu bazy serverless może zwrócić `database: false`.
 
-## Hosting w Azure Container Apps (przygotowanie, RNF-5)
-Nic nie jest jeszcze utworzone w Azure; repozytorium jest tylko przygotowane.
-
+## Produkcja w Azure (RNF-5)
+- **Aplikacja:** Azure Container Apps, plan Consumption, 0–1 replik (scale-to-zero), 0,25 vCPU / 0,5 GiB RAM. Domyślny adres HTTPS usługi, bez własnej domeny; użytkownicy mają go przypiętego jako aplikację lub skrót.
+- **Baza:** Azure SQL Database (Basic), `Database__Provider=SqlServer`.
+- **Kopie:** Azure Blob Storage, dzienne i przed migracją (`BlobBackup`, sekcja „Azure SQL”).
+- **Dostęp:** Microsoft Entra ID przez Easy Auth (jeden tenant, tylko dwa przypisane konta) i `Auth__RequireEasyAuthHeader=true`.
+- **Wdrożenie:** nie ma jeszcze automatycznego deployu z GitHub Actions. Po merge powstaje nowy obraz, a wchodzi przy zimnym starcie po uśpieniu albo po ręcznym restarcie rewizji.
 - **Obraz:** `publish-image.yml` po każdym pushu na `main` (i ręcznie przez `workflow_dispatch`, tylko z `main`) buduje `Dockerfile` i wypycha `ghcr.io/seroth96/uni-pro` z tagami `latest` i `sha-<7 znaków>`. Nie czeka na wynik CI z `main`; zmiany trafiają tam przez PR z wymaganymi checkami.
-- **Po pierwszej publikacji (ręcznie):** pakiet na GHCR zwykle startuje jako prywatny. W ustawieniach pakietu ustaw widoczność `Public`, wtedy Azure pobierze obraz bez hasła. Publiczna widoczność jest nieodwracalna.
+- **GHCR:** bez hasła Azure pobierze obraz tylko przy widoczności pakietu `Public` (nieodwracalnej); pakiet prywatny wymaga w Container Apps tokenu `read:packages`.
 - **Uśpienie (scale-to-zero):** frontend nie odpytuje API cyklicznie, więc bezczynna otwarta karta nie wybudza kontenera. Kropka statusu pokazuje stan z ostatniego sprawdzenia (start lub powrót na kartę). Pierwsze żądanie po uśpieniu trwa dłużej (start, kopia i migracje).
 - **Easy Auth:** `Auth:RequireEasyAuthHeader` (zmienna `Auth__RequireEasyAuthHeader`, domyślnie `false`). Gdy `true`, `/api/*` poza `/api/health` bez niepustego nagłówka `X-MS-CLIENT-PRINCIPAL` dostaje `401`. Backend nie weryfikuje treści nagłówka, więc włączaj tylko razem z uwierzytelnianiem Container Apps; bez bramki nagłówek można podrobić.
-- **Dane:** do danych produkcyjnych ustaw `Database__Provider=SqlServer` (patrz „Azure SQL”). SQLite w Container Apps nie nadaje się do tego: bez wolumenu baza znika po uśpieniu, restarcie i nowej rewizji, a na Azure Files (SMB) grozi uszkodzeniem.
-- `HEALTHCHECK` z `Dockerfile` nie działa w Container Apps; sondy na `/api/health` ustawia się przy wdrożeniu.
+- **Dane:** SQLite w Container Apps nie nadaje się na produkcję: bez wolumenu baza znika po uśpieniu, restarcie i nowej rewizji, a na Azure Files (SMB) grozi uszkodzeniem.
+- `HEALTHCHECK` z `Dockerfile` nie działa w Container Apps; sondy na `/api/health` ustawia się w usłudze.
 
 ## Proces pracy agentów
 **Start:** lokalnie `/uni-pro-feature <opis>` (bez Issue, z bramką akceptacji przed edycją plików) albo Issue z etykietą `analyze` (komentarz z analizą), a potem `approved` (implementacja i PR). Etykiety działają tylko, gdy dodaje je osoba z prawem zapisu.
 
-**Pipeline PR do `main`** (`ci.yml`): `reset-tested` zdejmuje etykietę `tested`; `backend` i `frontend` → `opus-review` → `qa-agent` → `qa-verify`. Agent QA działa w `qa-agent` z tokenem tylko do odczytu i `--permission-mode bypassPermissions` w jednorazowym runnerze (pliki pomocnicze w `/tmp/qa/`), a raport publikuje, bramkuje i dodaje `tested` osobny job `qa-verify`. `opus-review` i QA nie uruchamiają się dla PR z forków. Review i QA publikują po jednym komentarzu (`<!-- opus-code-review -->`, `<!-- qa-report -->`) z werdyktem PASS/FAIL dla konkretnego commita, a kolejny krok joba czyta go i przy braku PASS kończy job błędem. PASS z QA dodaje `tested`. QA bierze kryteria z sekcji `## Kryteria akceptacji` w opisie PR i z powiązanego Issue. Widoki archiwalne (starsze niż 2 miesiące) QA sprawdza na tymczasowej instancji z wolumenem: najpierw z `Orders__EditableMonthsBack=100` dodaje dane w starym miesiącu, potem uruchamia ją ponownie z domyślną wartością. W CI na Linuksie wystarczą Chromium i Firefox (brak Edge nie jest błędem, Edge sprawdza się lokalnie na Windows).
+**Pipeline PR do `main`** (`ci.yml`): `reset-tested` zdejmuje etykietę `tested`; `backend` i `frontend` → `opus-review` → `qa-agent` → `qa-verify`; obok `sqlserver` i `docker`. Agent QA działa w `qa-agent` z tokenem tylko do odczytu i `--permission-mode bypassPermissions` w jednorazowym runnerze (pliki pomocnicze w `/tmp/qa/`), a raport publikuje, bramkuje i dodaje `tested` osobny job `qa-verify`. `opus-review` i QA nie uruchamiają się dla PR z forków. Review i QA publikują po jednym komentarzu (`<!-- opus-code-review -->`, `<!-- qa-report -->`) z werdyktem PASS/FAIL dla konkretnego commita, a kolejny krok joba czyta go i przy braku PASS kończy job błędem. PASS z QA dodaje `tested`. QA bierze kryteria z sekcji `## Kryteria akceptacji` w opisie PR i z powiązanego Issue. Widoki archiwalne (starsze niż 2 miesiące) QA sprawdza na tymczasowej instancji z wolumenem: najpierw z `Orders__EditableMonthsBack=100` dodaje dane w starym miesiącu, potem uruchamia ją ponownie z domyślną wartością. W CI na Linuksie wystarczą Chromium i Firefox (brak Edge nie jest błędem, Edge sprawdza się lokalnie na Windows).
 
 **Poprawki (Wariant A):** bez automatycznych pętli naprawczych; poprawka to kolejny commit na tej samej gałęzi, który uruchamia pipeline od nowa.
 
-**Ograniczenia:** review i QA działają tylko dla PR właściciela i współpracowników, więc PR otwarty przez `claude[bot]` (etykieta `approved`, `@claude`) je pomija. Nie są wymaganymi checkami w branch protection.
+**Ograniczenia:** review i QA działają tylko dla PR właściciela i współpracowników, więc PR otwarty przez `claude[bot]` (etykieta `approved`, `@claude`) je pomija. Wymagane checki w branch protection: `backend`, `frontend`, `migration-guard`, `sqlserver`, `qa-verify`. GitHub uznaje pominięty job za zaliczony, więc czerwony `opus-review` (który pomija `qa-agent` i `qa-verify`) sam nie blokuje merge: sprawdź go przed scaleniem.
 
 ## Widoki frontendu
 Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w Dockerze jest serwowany przez backend). Interfejs jest w całości po polsku, daty w formacie `dd.MM.yyyy` (locale `pl-PL`).
@@ -230,8 +239,8 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 **Wspólne elementy:** `shared/status-cell` (przycisk z ikoną statusu, opcjonalny tooltip z opisem części), `shared/status-icon`, `shared/status.ts` (cykl i polskie etykiety), `shared/order-alert.ts` (wyróżnianie wierszy), `shared/order-filter-bar` i `shared/order-filter-state` (filtry miesiąc, typ, szukaj, ukryj gotowe, zarchiwizowane), `shared/cnc-columns.ts` (kolumny i dobór części CNC), przyciski i baner błędu (`.error-banner`) w globalnym `styles.css`, serwisy `DictionariesService` (cache `GET /api/dictionaries`), `OrdersService`, `HealthService`, modele w `models/api.models.ts`.
 
 ## Uruchamianie lokalnie
-- Skille Claude Code: `/uni-pro-start` uruchamia aplikację w Dockerze, weryfikuje ją i podaje link; `/uni-pro-stop` zatrzymuje kontener i serwery dev (dane w `./data` zostają).
-- Docker: `docker compose up --build`, potem `http://localhost:8080`; zatrzymanie `docker compose down`. Baza w `./data`.
+- Skille Claude Code: `/uni-pro-start` uruchamia lokalny sandbox w Dockerze, weryfikuje go i podaje link; `/uni-pro-stop` zatrzymuje kontener i serwery dev (testowa baza w `./data` zostaje, można ją usunąć).
+- Docker: `docker compose up --build`, potem `http://localhost:8080`; zatrzymanie `docker compose down`. Testowa baza w `./data`; usunięcie katalogu daje czystą bazę.
 - Backend (dev): `dotnet run --project backend --urls http://localhost:5241`
 - Frontend (dev): `cd frontend; npm start`
 - Uwaga: na Windows ze Smart App Control backend lokalnie nie wystartuje (blokada bibliotek, także z `UseAppHost=false`); wtedy użyj Dockera.
@@ -277,7 +286,9 @@ node scripts/import/import-orders.mjs http://localhost:8080 sciezka.json   # wł
 | Materiał zamówienia (stal czarna, 304, 316) i typ `WT` wentylator transportowy (RF-1, RF-3) | gotowe |
 | Poprawki tabel: LP zapisany i przeliczany przy przeniesieniu na nowy miesiąc, brak tabeli przyszłego miesiąca, szerokości kolumn, druk sztuk wszystkich zamówień (RF-3, RF-4, RF-5, RNF-2) | gotowe |
 | Kopie zapasowe SQLite (dzienne i przed migracją) oraz kontrola SQL migracji w PR (RNF-4) | gotowe |
-| Azure SQL jako drugi provider, kopie w Azure Blob, skrypt przeniesienia danych (RNF-6) | gotowe w kodzie; zasoby w Azure i przeniesienie danych do wykonania |
+| Azure SQL jako drugi provider, kopie w Azure Blob, skrypt przeniesienia danych (RNF-6) | gotowe |
+| Produkcja w Azure: Container Apps, Azure SQL, Blob, Entra ID; dane przeniesione (RNF-5, RNF-6) | gotowe |
+| Automatyczny deploy z GitHub Actions (CD) | odłożony |
 | README projektu i zespół agentów: `system-analyst`, `qa-verifier` (`.claude/agents/`) | gotowe |
 | Jeden pipeline PR (`CI → opus-review → qa-verify`, etykieta `tested`), skill `/uni-pro-feature` i flow Issue z etykietami `analyze` / `approved` | gotowe |
 | Przygotowanie pod Azure Container Apps: health bez cyklicznego odpytywania, opcjonalny wymóg nagłówka Easy Auth, publikacja obrazu na GHCR (RNF-5) | gotowe |
