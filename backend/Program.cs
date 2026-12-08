@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Text.Json.Serialization;
 using Backend.Attendance;
+using Backend.Auth;
 using Backend.Data;
 using Backend.Dictionaries;
 using Backend.Orders;
@@ -28,6 +29,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     await db.Database.MigrateAsync();
 }
 
+app.UseEasyAuthHeaderRequirement();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 

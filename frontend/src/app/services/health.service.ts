@@ -1,10 +1,9 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { HealthResponse } from '../health.model';
 
 export type HealthState = 'loading' | 'ok' | 'database-down' | 'error';
-
-const REFRESH_INTERVAL_MS = 30_000;
 
 @Injectable({ providedIn: 'root' })
 export class HealthService {
@@ -38,9 +37,16 @@ export class HealthService {
   });
 
   constructor() {
+    const document = inject(DOCUMENT);
+    const checkWhenVisible = () => {
+      if (document.visibilityState === 'visible') {
+        this.check();
+      }
+    };
+
     this.check();
-    const timer = setInterval(() => this.check(), REFRESH_INTERVAL_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    document.addEventListener('visibilitychange', checkWhenVisible);
+    inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', checkWhenVisible));
   }
 
   check(): void {

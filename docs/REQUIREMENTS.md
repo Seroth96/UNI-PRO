@@ -178,3 +178,9 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 - Aplikacja sama tworzy spójne kopie bazy SQLite bez zatrzymywania pracy: jedną dziennie (także po nocnym wyłączeniu komputera) w katalogu `backups` obok bazy. Kopie dzienne są trzymane 30 dni, a pierwsza z każdego miesiąca na stałe.
 - Przed każdą migracją istniejącej bazy powstaje snapshot, nigdy nieusuwany automatycznie. Bez udanego snapshotu migracja się nie wykonuje.
 - PR zmieniający migracje pokazuje w komentarzu pełny SQL zmian. Operacje mogące niszczyć lub przepisywać dane wymagają ręcznego zatwierdzenia etykietą `approved-data-migration`.
+
+### RNF-5. Hosting w kontenerze (Azure Container Apps, scale-to-zero)
+- Obraz z `Dockerfile` jest publikowany automatycznie na `ghcr.io/seroth96/uni-pro` (tagi `latest` i `sha-<hash>`), wyłącznie z gałęzi `main`.
+- Frontend nie odpytuje `/api/health` cyklicznie, żeby otwarta karta nie blokowała uśpienia kontenera: sprawdza przy starcie i po każdym powrocie na kartę.
+- Opcja `Auth:RequireEasyAuthHeader` (domyślnie wyłączona, włączana tylko razem z Easy Auth) wymaga nagłówka `X-MS-CLIENT-PRINCIPAL` dla `/api/*` poza `/api/health`; bez niego API zwraca `401`.
+- Do czasu migracji na Azure SQL instancja w Azure nie przechowuje danych produkcyjnych: SQLite na dysku kontenera lub Azure Files nie gwarantuje trwałości ani spójności.

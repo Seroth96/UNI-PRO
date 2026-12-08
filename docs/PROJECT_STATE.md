@@ -8,6 +8,7 @@
 .github/workflows/ci.yml       build i testy, smoke test obrazu Dockera, potem opus-review i qa-verify
 .github/workflows/issue-flow.yml  Issue z etykietą analyze (analiza) lub approved (implementacja i PR)
 .github/workflows/migration-guard.yml  podgląd SQL migracji w PR i blokada ryzykownych operacji
+.github/workflows/publish-image.yml  publikacja obrazu Dockera na GHCR po pushu na main
 .github/CODEOWNERS             właściciel: @Seroth96
 .claude/skills/uni-pro-feature/  skill: analiza, akceptacja, implementacja i PR z kryteriami akceptacji
 .claude/agents/system-analyst.md  subagent (Opus): potrzeba biznesowa → specyfikacja Issue
@@ -31,7 +32,7 @@ docker-compose.yml             serwis unipro, port 8080, wolumen ./data
 ## Endpointy API
 | Metoda | Ścieżka | Opis |
 |---|---|---|
-| GET | `/api/health` | `{ status: "ok", database: bool }`, sprawdza dostępność bazy przez otwarcie połączenia |
+| GET | `/api/health` | `{ status: "ok", database: bool }`, sprawdza dostępność bazy przez otwarcie połączenia; dostępny bez nagłówka Easy Auth. Frontend (`HealthService`) pyta raz przy starcie i po każdym powrocie na kartę, bez cyklicznego odpytywania |
 | GET | `/api/dictionaries` | komplet słowników w jednym żądaniu: `fanTypes`, `cuttingParts`, `fanTypeParts`, `productionStages`, `materials`, posortowane po `DisplayOrder` |
 | GET | `/api/dictionaries/fan-types` | typy wentylatorów / zleceń (`WP`, `WPM`, `WT`, `USLUGA`) |
 | GET | `/api/dictionaries/materials` | materiały (`CZ` stal czarna, domyślny, `304`, `316`) |
@@ -120,6 +121,16 @@ Konfiguracja (sekcja `DatabaseBackup`): `Enabled` (domyślnie `true`), `Director
 
 **CI migracji** (`.github/workflows/migration-guard.yml`, job `migration-guard`): gdy PR zmienia `backend/Migrations/`, generuje `dotnet ef migrations script` od ostatniej niezmienionej migracji z gałęzi bazowej (zwykle ostatniej na `main`; przy edycji istniejącej migracji od tej przed nią), wpisuje listę plików i SQL w jeden aktualizowany komentarz PR (pełny skrypt także jako artefakt `migration-sql`). `DROP TABLE` (także przebudowa tabeli w SQLite), `DROP COLUMN`, `DELETE FROM`, `TRUNCATE` i `UPDATE` tabel z danymi czerwienią check, dopóki PR nie dostanie etykiety `approved-data-migration`. Etykieta obowiązuje też dla kolejnych commitów, więc po zmianie migracji przejrzyj komentarz ponownie. `migration-guard` jest wymaganym checkiem w branch protection, razem z `backend` i `frontend`.
 
+## Hosting w Azure Container Apps (przygotowanie, RNF-5)
+Nic nie jest jeszcze utworzone w Azure; repozytorium jest tylko przygotowane.
+
+- **Obraz:** `publish-image.yml` po każdym pushu na `main` (i ręcznie przez `workflow_dispatch`, tylko z `main`) buduje `Dockerfile` i wypycha `ghcr.io/seroth96/uni-pro` z tagami `latest` i `sha-<7 znaków>`. Nie czeka na wynik CI z `main`; zmiany trafiają tam przez PR z wymaganymi checkami.
+- **Po pierwszej publikacji (ręcznie):** pakiet na GHCR zwykle startuje jako prywatny. W ustawieniach pakietu ustaw widoczność `Public`, wtedy Azure pobierze obraz bez hasła. Publiczna widoczność jest nieodwracalna.
+- **Uśpienie (scale-to-zero):** frontend nie odpytuje API cyklicznie, więc bezczynna otwarta karta nie wybudza kontenera. Kropka statusu pokazuje stan z ostatniego sprawdzenia (start lub powrót na kartę). Pierwsze żądanie po uśpieniu trwa dłużej (start, kopia i migracje).
+- **Easy Auth:** `Auth:RequireEasyAuthHeader` (zmienna `Auth__RequireEasyAuthHeader`, domyślnie `false`). Gdy `true`, `/api/*` poza `/api/health` bez niepustego nagłówka `X-MS-CLIENT-PRINCIPAL` dostaje `401`. Backend nie weryfikuje treści nagłówka, więc włączaj tylko razem z uwierzytelnianiem Container Apps; bez bramki nagłówek można podrobić.
+- **Dane:** SQLite zostaje bez zmian. W Container Apps bez wolumenu baza i `backups` znikają po uśpieniu, restarcie i nowej rewizji, a SQLite na Azure Files (SMB) grozi blokadami i uszkodzeniem. Do czasu przejścia na Azure SQL (osobny PR) instancja w Azure służy tylko do danych testowych.
+- `HEALTHCHECK` z `Dockerfile` nie działa w Container Apps; sondy na `/api/health` ustawia się przy wdrożeniu.
+
 ## Proces pracy agentów
 **Start:** lokalnie `/uni-pro-feature <opis>` (bez Issue, z bramką akceptacji przed edycją plików) albo Issue z etykietą `analyze` (komentarz z analizą), a potem `approved` (implementacja i PR). Etykiety działają tylko, gdy dodaje je osoba z prawem zapisu.
 
@@ -142,7 +153,7 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 
 **Druk bez nagłówków przeglądarki (wszystkie widoki):** globalny `@page` ma `margin: 0` oraz `content: none` dla `@top-left`, `@top-right`, `@bottom-left` i `@bottom-right`, więc przeglądarka nie ma miejsca na tytuł karty, adres, numer strony i datę (Edge i Firefox). Dawny margines 7 mm jest wypełnieniem kontenera `main` (`app.css`, `@media print`) z `box-decoration-break: clone`, więc powtarza się na każdej wydrukowanej stronie. Test w Edge: eksport PDF z włączonym nagłówkiem i stopką nie pokazuje żadnych napisów w rogach. Firefox nie rysuje nagłówka ani stopki w eksporcie bez okna (Marionette), więc tam opiera się to na `margin: 0` (Firefox w tym przypadku nie ma gdzie ich umieścić); układ stron sprawdzony w obu przeglądarkach.
 
-**Layout (`app.ts`):** górny pasek `#1B2A8F` z logo UNI-PRO (`frontend/public/logo.png`, serwowane jako `/logo.png`), zakładki `Produkcja`, `Detale CNC`, `Słowniki`, `Obecność` (czcionka 600, aktywna 700) i kropka statusu API (`/api/health`, odświeżana co 30 s: zielona, żółta gdy baza niedostępna, czerwona gdy API nie odpowiada, tooltip z opisem).
+**Layout (`app.ts`):** górny pasek `#1B2A8F` z logo UNI-PRO (`frontend/public/logo.png`, serwowane jako `/logo.png`), zakładki `Produkcja`, `Detale CNC`, `Słowniki`, `Obecność` (czcionka 600, aktywna 700) i kropka statusu API (`/api/health`, sprawdzana przy starcie i po powrocie na kartę: zielona, żółta gdy baza niedostępna, czerwona gdy API nie odpowiada, tooltip z opisem).
 
 **Karta przeglądarki:** tytuł domyślny „UNI-PRO – system produkcji”, tytuły tras w formie „Produkcja – UNI-PRO” (`app.routes.ts`), `lang="pl"`, `theme-color` `#1B2A8F`. Ikony w `frontend/public/`: `favicon.ico`, `favicon.png`, `apple-touch-icon.png` (napis „UNI” nad „PRO” w dwóch wierszach, granat `#313280` na żółtym `#FFED00`, kolory z logo; do zastąpienia, jeśli powstanie oficjalna ikona kwadratowa). Adresy ikon w `index.html` mają `?v=2`, bo przeglądarki trzymają favicony w cache bardzo długo: po zmianie ikon podbij numer wersji.
 
@@ -238,6 +249,7 @@ node scripts/import/import-orders.mjs http://localhost:8080 sciezka.json   # wł
 | Kopie zapasowe SQLite (dzienne i przed migracją) oraz kontrola SQL migracji w PR (RNF-4) | gotowe |
 | README projektu i zespół agentów: `system-analyst`, `qa-verifier` (`.claude/agents/`) | gotowe |
 | Jeden pipeline PR (`CI → opus-review → qa-verify`, etykieta `tested`), skill `/uni-pro-feature` i flow Issue z etykietami `analyze` / `approved` | gotowe |
+| Przygotowanie pod Azure Container Apps: health bez cyklicznego odpytywania, opcjonalny wymóg nagłówka Easy Auth, publikacja obrazu na GHCR (RNF-5) | gotowe |
 | Stylowanie marki, sticky, druk (RNF-2) | planowane, realizowane wraz z widokami |
 
 ## Pomysły na później (poza obecnym planem)
