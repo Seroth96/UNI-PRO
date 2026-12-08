@@ -121,7 +121,7 @@ public class OrderTextLimitTests(ApiFactory factory) : IClassFixture<ApiFactory>
             return OrdersTestSupport.OrderBody(
                 fanTypeId,
                 model: field == "modelOrService" ? text : "WP",
-                company: field == "company" ? text : "BECZ",
+                company: field == "company" ? text : "KLIENT-A",
                 motorNote: field == "motorNote" ? text : null,
                 notes: field == "notes" ? text : null);
         }

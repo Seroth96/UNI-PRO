@@ -146,7 +146,7 @@ describe('order-units', () => {
       const result = replaceOrder([makeOrder({ id: 1, orderNumber: 4 }), makeOrder({ id: 2, orderNumber: 5 })], makeOrder({ id: 1, orderNumber: 4, company: 'NOWA' }));
 
       expect(result.map((order) => order.orderNumber)).toEqual([4, 5]);
-      expect(result.map((order) => order.company)).toEqual(['NOWA', 'BECZ']);
+      expect(result.map((order) => order.company)).toEqual(['NOWA', 'KLIENT-A']);
     });
 
     it('zachowuje numer LP z tabeli, gdy odpowiedź pojedynczego zamówienia ma numer z innego miesiąca', () => {

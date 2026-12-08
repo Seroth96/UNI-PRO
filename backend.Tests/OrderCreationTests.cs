@@ -100,10 +100,10 @@ public class OrderCreationTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var fanTypeId = await client.GetFanTypeId("WPM");
 
         var order = await client.CreateOrder(OrdersTestSupport.OrderBody(
-            fanTypeId, month: "2026-08", model: "  WPM280/420  ", company: " PIECO ", isUrgent: true, motorNote: " D ", notes: "   "));
+            fanTypeId, month: "2026-08", model: "  WPM-DEMO-200  ", company: " KLIENT-C ", isUrgent: true, motorNote: " D ", notes: "   "));
 
-        Assert.Equal("WPM280/420", order.ModelOrService);
-        Assert.Equal("PIECO", order.Company);
+        Assert.Equal("WPM-DEMO-200", order.ModelOrService);
+        Assert.Equal("KLIENT-C", order.Company);
         Assert.True(order.IsUrgent);
         Assert.Equal("D", order.MotorNote);
         Assert.Null(order.Notes);

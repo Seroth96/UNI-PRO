@@ -47,7 +47,7 @@ public sealed class BlobBackupTests : IDisposable
         var order = new Order
         {
             ModelOrService = "Wentylator „Ł”",
-            Company = "BECZ",
+            Company = "KLIENT-A",
             FanTypeId = 1,
             MaterialId = 1,
             Quantity = 2,

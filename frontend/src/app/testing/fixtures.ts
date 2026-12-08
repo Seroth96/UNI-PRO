@@ -84,7 +84,7 @@ export function makeOrder(overrides: Partial<OrderDto> = {}): OrderDto {
   return {
     id: 1,
     orderNumber: 1,
-    modelOrService: 'WP256/401RD90',
+    modelOrService: 'WP-DEMO-100',
     fanTypeId: 1,
     fanTypeCode: 'WP',
     materialId: 1,
@@ -92,7 +92,7 @@ export function makeOrder(overrides: Partial<OrderDto> = {}): OrderDto {
     materialName: 'Stal czarna',
     materialRemoved: false,
     fanTypeRemoved: false,
-    company: 'BECZ',
+    company: 'KLIENT-A',
     quantity: 2,
     deadline: '2099-12-31',
     isUrgent: false,

@@ -101,13 +101,13 @@ public class DictionarySeedMigrationTests
         await db.GetService<IMigrator>().MigrateAsync("20261130174831_AddOrders");
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO Orders (OrderNumber, ModelOrService, FanTypeId, Company, Quantity, Deadline, IsUrgent, ProductionMonth, IsArchived, CreatedAt) " +
-            "VALUES (1, 'WP256/401RD90', 1, 'BECZ', 1, '2026-12-15', 0, '2026-11', 0, '2026-11-01T10:00:00+00:00')");
+            "VALUES (1, 'WP-DEMO-100', 1, 'KLIENT-A', 1, '2026-12-15', 0, '2026-11', 0, '2026-11-01T10:00:00+00:00')");
 
         await db.Database.MigrateAsync();
 
         var order = await db.Orders.Include(x => x.Material).SingleAsync();
         Assert.Equal("CZ", order.Material.Code);
-        Assert.Equal("BECZ", order.Company);
+        Assert.Equal("KLIENT-A", order.Company);
     }
 
     [Fact]
@@ -118,8 +118,8 @@ public class DictionarySeedMigrationTests
         await db.GetService<IMigrator>().MigrateAsync("20261130205319_AddSoftDelete");
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO Orders (Id, OrderNumber, ModelOrService, FanTypeId, MaterialId, Company, Quantity, Deadline, IsUrgent, ProductionMonth, IsArchived, CreatedAt) VALUES " +
-            "(1, 1, 'Wielosztukowe', 1, 1, 'BECZ', 3, '2026-12-15', 0, '2026-11', 0, '2026-11-01T10:00:00+00:00'), " +
-            "(2, 2, 'Jednosztukowe', 1, 1, 'BECZ', 1, '2026-12-15', 0, '2026-11', 0, '2026-11-01T10:00:00+00:00')");
+            "(1, 1, 'Wielosztukowe', 1, 1, 'KLIENT-A', 3, '2026-12-15', 0, '2026-11', 0, '2026-11-01T10:00:00+00:00'), " +
+            "(2, 2, 'Jednosztukowe', 1, 1, 'KLIENT-A', 1, '2026-12-15', 0, '2026-11', 0, '2026-11-01T10:00:00+00:00')");
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO OrderStages (OrderId, ProductionStageId, Status) VALUES (1, 1, 'Done'), (1, 2, 'InProgress'), (2, 1, 'Done')");
         await db.Database.ExecuteSqlRawAsync(
@@ -147,7 +147,7 @@ public class DictionarySeedMigrationTests
         await db.GetService<IMigrator>().MigrateAsync("20261130212718_AddOrderUnits");
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO Orders (Id, OrderNumber, ModelOrService, FanTypeId, MaterialId, Company, Quantity, Deadline, IsUrgent, ProductionMonth, IsArchived, CreatedAt) VALUES " +
-            "(1, 1, 'Zarchiwizowane', 1, 1, 'BECZ', 2, '2026-12-15', 0, '2026-11', 1, '2026-11-01T10:00:00+00:00')");
+            "(1, 1, 'Zarchiwizowane', 1, 1, 'KLIENT-A', 2, '2026-12-15', 0, '2026-11', 1, '2026-11-01T10:00:00+00:00')");
         await db.Database.ExecuteSqlRawAsync("INSERT INTO OrderStages (OrderId, ProductionStageId, Status) VALUES (1, 1, 'Done')");
         await db.Database.ExecuteSqlRawAsync("INSERT INTO OrderUnitStages (OrderId, UnitNumber, ProductionStageId, Status) VALUES (1, 1, 1, 'Done'), (1, 2, 1, 'Todo')");
 
@@ -169,9 +169,9 @@ public class DictionarySeedMigrationTests
         var gotId = await db.ProductionStages.Where(x => x.Code == "GOT").Select(x => x.Id).SingleAsync();
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO Orders (Id, OrderNumber, ModelOrService, FanTypeId, MaterialId, Company, Quantity, Deadline, IsUrgent, ProductionMonth, CreatedAt) VALUES " +
-            "(1, 1, 'Gotowe z datą', 1, 1, 'BECZ', 1, '2026-12-15', 0, '2026-11', '2026-11-01T10:00:00+00:00'), " +
-            "(2, 2, 'Gotowe bez daty', 1, 1, 'BECZ', 1, '2026-12-15', 0, '2026-11', '2026-11-01T10:00:00+00:00'), " +
-            "(3, 3, 'W trakcie', 1, 1, 'BECZ', 1, '2026-12-15', 0, '2026-11', '2026-11-01T10:00:00+00:00')");
+            "(1, 1, 'Gotowe z datą', 1, 1, 'KLIENT-A', 1, '2026-12-15', 0, '2026-11', '2026-11-01T10:00:00+00:00'), " +
+            "(2, 2, 'Gotowe bez daty', 1, 1, 'KLIENT-A', 1, '2026-12-15', 0, '2026-11', '2026-11-01T10:00:00+00:00'), " +
+            "(3, 3, 'W trakcie', 1, 1, 'KLIENT-A', 1, '2026-12-15', 0, '2026-11', '2026-11-01T10:00:00+00:00')");
         await db.Database.ExecuteSqlAsync(
             $"INSERT INTO OrderStages (OrderId, ProductionStageId, Status, CompletedAt) VALUES (1, {gotId}, 'Done', '2026-11-20 10:00:00'), (2, {gotId}, 'Done', NULL), (3, {gotId}, 'InProgress', NULL)");
 
@@ -194,7 +194,7 @@ public class DictionarySeedMigrationTests
         await db.GetService<IMigrator>().MigrateAsync("20261201065201_AddOrderShipping");
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO Orders (Id, OrderNumber, ModelOrService, FanTypeId, MaterialId, Company, Quantity, Deadline, IsUrgent, ProductionMonth, CreatedAt) VALUES " +
-            "(1, 1, 'Wielosztukowe', 1, 1, 'BECZ', 2, '2026-12-15', 0, '2026-12', '2026-12-01T10:00:00+00:00')");
+            "(1, 1, 'Wielosztukowe', 1, 1, 'KLIENT-A', 2, '2026-12-15', 0, '2026-12', '2026-12-01T10:00:00+00:00')");
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO OrderCuttingParts (OrderId, CuttingPartId, Status) VALUES (1, 18, 'Done'), (1, 19, 'NotApplicable')");
         await db.Database.ExecuteSqlRawAsync(

@@ -112,9 +112,9 @@ describe('OrderFormModal', () => {
     const saved: OrderDto[] = [];
     fixture.componentInstance.saved.subscribe((order) => saved.push(order));
     fixture.componentInstance.form.patchValue({
-      modelOrService: '  WP256/401RD90 ',
+      modelOrService: '  WP-DEMO-100 ',
       fanTypeId: 1,
-      company: 'BECZ',
+      company: 'KLIENT-A',
       quantity: 2,
       deadlineDay: 15, deadlineMonth: 12,
       isUrgent: true,
@@ -126,10 +126,10 @@ describe('OrderFormModal', () => {
     const request = http.expectOne('/api/orders');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
-      modelOrService: 'WP256/401RD90',
+      modelOrService: 'WP-DEMO-100',
       fanTypeId: 1,
       materialId: 1,
-      company: 'BECZ',
+      company: 'KLIENT-A',
       quantity: 2,
       deadline: '2026-12-15',
       isUrgent: true,
@@ -147,7 +147,7 @@ describe('OrderFormModal', () => {
       modelOrService: 'WP',
       fanTypeId: 1,
       materialId: 3,
-      company: 'BECZ',
+      company: 'KLIENT-A',
       deadlineDay: 15, deadlineMonth: 12,
     });
 
@@ -163,7 +163,7 @@ describe('OrderFormModal', () => {
     fixture.componentInstance.form.patchValue({
       modelOrService: 'WP',
       fanTypeId: 1,
-      company: 'BECZ',
+      company: 'KLIENT-A',
       deadlineDay: 15, deadlineMonth: 12,
     });
 
@@ -178,7 +178,7 @@ describe('OrderFormModal', () => {
 
   it('pokazuje błędy z backendu dla notatki do silnika i uwag', async () => {
     const fixture = await setup();
-    fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'BECZ', deadlineDay: 15, deadlineMonth: 12 });
+    fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'KLIENT-A', deadlineDay: 15, deadlineMonth: 12 });
 
     submit(fixture);
     http.expectOne('/api/orders').flush(
@@ -193,7 +193,7 @@ describe('OrderFormModal', () => {
 
   it('pokazuje ogólny komunikat, gdy zapis zamówienia się nie powiedzie', async () => {
     const fixture = await setup();
-    fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'BECZ', deadlineDay: 15, deadlineMonth: 12 });
+    fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'KLIENT-A', deadlineDay: 15, deadlineMonth: 12 });
 
     submit(fixture);
     http.expectOne('/api/orders').flush(null, { status: 500, statusText: 'Server Error' });
@@ -203,11 +203,11 @@ describe('OrderFormModal', () => {
   });
 
   it('w trybie edycji wczytuje dane i zapisuje zmiany przez PUT bez LP i archiwizacji', async () => {
-    const fixture = await setup(makeOrder({ id: 9, company: 'PIECO', motorNote: 'P', orderNumber: 4, materialId: 2, deadline: '2026-12-15' }));
+    const fixture = await setup(makeOrder({ id: 9, company: 'KLIENT-C', motorNote: 'P', orderNumber: 4, materialId: 2, deadline: '2026-12-15' }));
 
     expect(root(fixture).querySelector('h2')?.textContent).toContain('Edycja zamówienia');
     expect(root(fixture).textContent).not.toContain('Zarchiwizowane');
-    expect(fixture.componentInstance.form.controls.company.value).toBe('PIECO');
+    expect(fixture.componentInstance.form.controls.company.value).toBe('KLIENT-C');
     expect(fixture.componentInstance.form.controls.deadlineDay.value).toBe(15);
     expect(fixture.componentInstance.form.controls.deadlineMonth.value).toBe(12);
 
@@ -249,7 +249,7 @@ describe('OrderFormModal', () => {
 
     it('dopisuje rok terminu z miesiąca tabeli, a wcześniejszy miesiąc przenosi na następny rok', async () => {
       const fixture = await setup();
-      fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'BECZ', deadlineDay: 5, deadlineMonth: 1 });
+      fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'KLIENT-A', deadlineDay: 5, deadlineMonth: 1 });
 
       submit(fixture);
 
@@ -268,7 +268,7 @@ describe('OrderFormModal', () => {
 
     it('odrzuca dzień, który nie istnieje w wybranym miesiącu', async () => {
       const fixture = await setup();
-      fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'BECZ', deadlineDay: 31, deadlineMonth: 11 });
+      fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'KLIENT-A', deadlineDay: 31, deadlineMonth: 11 });
 
       submit(fixture);
 
@@ -278,7 +278,7 @@ describe('OrderFormModal', () => {
 
     it('wymaga dnia terminu', async () => {
       const fixture = await setup();
-      fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'BECZ' });
+      fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'KLIENT-A' });
 
       submit(fixture);
 

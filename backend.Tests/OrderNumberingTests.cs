@@ -20,7 +20,7 @@ public class OrderNumberingTests : IDisposable
         factory.Dispose();
     }
 
-    private async Task<OrderDto> Create(string month, string deadline, string company = "BECZ") =>
+    private async Task<OrderDto> Create(string month, string deadline, string company = "KLIENT-A") =>
         await client.CreateOrder(OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: month, deadline: deadline, company: company));
 
     private async Task<List<OrderDto>> Table(string month) => await client.GetOrders($"?month={month}&includeCarryOver=true");

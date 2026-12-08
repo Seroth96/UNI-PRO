@@ -13,7 +13,7 @@ describe('RemovedOrders', () => {
     orderNumber: id,
     modelOrService: `Model ${id}`,
     fanTypeCode: 'WP',
-    company: 'BECZ',
+    company: 'KLIENT-A',
     quantity: 1,
     deadline: '2026-12-15',
     productionMonth: '2026-12',
@@ -52,7 +52,7 @@ describe('RemovedOrders', () => {
     expect(rows(fixture)).toHaveLength(2);
     expect(rows(fixture)[0].textContent).toContain('Model 3');
     expect(rows(fixture)[0].textContent).toContain('(4 szt.)');
-    expect(rows(fixture)[0].textContent).toContain('BECZ');
+    expect(rows(fixture)[0].textContent).toContain('KLIENT-A');
     expect(rows(fixture)[0].textContent).toContain('grudzień 2026');
     expect(rows(fixture)[0].textContent).toMatch(/01\.12\.2026 \d{2}:\d{2}/);
     expect(rows(fixture)[1].textContent).toContain('listopad 2026');

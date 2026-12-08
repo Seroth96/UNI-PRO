@@ -6,8 +6,12 @@ const SHIPPING_NOTES = {
 };
 
 const args = process.argv.slice(2).filter((argument) => !argument.startsWith('--'));
-const apiUrl = (args[0] ?? 'http://localhost:8080').replace(/\/+$/, '');
-const filePath = args[1] ?? 'scripts/import/2026-11.json';
+const [url, filePath] = args;
+if (!filePath) {
+  console.error('Użycie: node scripts/import/import-orders.mjs <adres-api> <plik-zamowien.json>');
+  process.exit(1);
+}
+const apiUrl = url.replace(/\/+$/, '');
 
 async function request(method, path, body) {
   const response = await fetch(`${apiUrl}${path}`, {
