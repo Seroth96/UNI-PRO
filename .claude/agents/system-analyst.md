@@ -32,7 +32,7 @@ Gotowa treść Issue, z krótkim tytułem i sekcjami w tej kolejności:
 
 1. **Cel biznesowy**
 2. **Zakres zmian** (Backend / Frontend / DB; przy braku zmian napisz „brak”)
-3. **Kryteria akceptacji** (lista AC-1, AC-2...; każde da się sprawdzić 1:1: warunek, akcja, oczekiwany wynik)
+3. **Kryteria akceptacji** (lista AC-1, AC-2...; każde da się sprawdzić 1:1: warunek, akcja, oczekiwany wynik; bez kryteriów o wynikach checków CI)
 4. **Ryzyka dla danych produkcyjnych**
 5. **Propozycja wpisu do `docs/REQUIREMENTS.md`** (z numerem RF lub RNF)
 

@@ -6,17 +6,24 @@ Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zam�
 - Specyfikacja wymagań (RF i RNF) jest w `docs/REQUIREMENTS.md`. Przed każdym PR zweryfikuj zgodność zmian z tym dokumentem i w opisie PR wskaż, które wymagania (np. RF-2, RNF-1) PR realizuje.
 - Jeśli zmiana wymaga odstępstwa od wymagań albo dokument jest niejednoznaczny, zgłoś to w opisie PR zamiast zgadywać.
 
+## Środowiska
+- **Produkcja działa wyłącznie w Azure** (Container Apps, Azure SQL, Blob Storage, logowanie Entra ID). Szczegóły: `docs/PROJECT_STATE.md`, sekcja „Produkcja w Azure”.
+- **Lokalnie (Docker, SQLite w `./data`, port 8080) to jednorazowy sandbox.** Można go swobodnie uruchamiać, zatrzymywać, przebudowywać i resetować, także usuwać lokalną bazę testową.
+- Podczas developmentu i testów nigdy nie łącz się z produkcyjnym Azure SQL, Blob ani aplikacją.
+- Repozytorium jest publiczne: bez sekretów, connection stringów, adresów e-mail, produkcyjnego URL-a, identyfikatorów Entra ID, nazw zasobów Azure i danych z produkcji. Pilnują tego job `secret-guard` (wzorce w dodanych liniach) i `opus-review` (`[BLOCKER]`).
+
 ## Strategia: trunk-based development
 - Jedyna długo żyjąca gałąź to `main`. Nie twórz gałęzi `develop`, `release` itp.
 - Pracuj na krótko żyjących gałęziach (`claude/...`), małe zmiany, jeden cel na PR.
 - Po zakończeniu pracy **od razu otwórz pull request do `main`** (`gh pr create --base main`), bez czekania na prośbę.
 - PR-y są mergowane przez **Squash and merge**, więc tytuł PR-a staje się docelowym komunikatem commita na `main`: musi być zwięzły i opisowy.
 - Tytuł PR: krótki i opisowy. W opisie podaj, co zmieniono i `Closes #<numer issue>`.
-- Nie pushuj bezpośrednio do `main` i nie merguj własnych PR-ów. `main` wymaga PR-a i zielonych checków `backend`, `frontend` i `migration-guard`; approve nie jest wymagany.
+- Nie pushuj bezpośrednio do `main` i nie merguj własnych PR-ów. `main` wymaga PR-a i zielonych checków `backend`, `frontend`, `migration-guard`, `sqlserver` i `qa-verify`; approve nie jest wymagany.
 - Nie dodawaj martwego kodu ani flag na zapas; niedokończone funkcje chowaj za flagą, a nie na długiej gałęzi.
 
 ## Stack
-- Backend: .NET (Web API), EF Core + SQLite, prosta architektura bez over-engineeringu. Kod w `backend/`, testy w `backend.Tests/`.
+- Backend: .NET (Web API), EF Core (SQLite lokalnie, Azure SQL na produkcji), prosta architektura bez over-engineeringu. Kod w `backend/`, testy w `backend.Tests/`.
+- Każda zmiana modelu to dwie migracje: `--context AppDbContext` (SQLite) i `--context SqlServerAppDbContext` (`Migrations/SqlServer`). Ręczny SQL powtórz w obu, w SQL Server z literałami `N'...'`.
 - Frontend: Angular (standalone components, Signals: `signal()`, `computed()`, `input()`), ścisły TypeScript. Kod w `frontend/`.
 - Monorepo, rozwiązanie `UniPro.slnx` w katalogu głównym.
 
@@ -30,7 +37,8 @@ Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zam�
 - Uruchom: `dotnet build`, `dotnet test` oraz `npm run build` (i `npx ng test --watch=false`) we `frontend/`.
 - Każdy PR musi aktualizować `docs/PROJECT_STATE.md`.
 - W opisie PR zawsze podawaj: co zmieniono, sekcję `## Kryteria akceptacji` (AC-1..AC-N), jak przetestować ręcznie oraz wynik komend build/test.
-- CI (`.github/workflows/ci.yml`) powtarza build i testy backendu oraz frontendu na każdym PR do `main`, a job `docker` buduje obraz i robi smoke test kontenera. Dalej w tym samym przebiegu idą `opus-review` i `qa-verify`.
+- **Kryteria akceptacji dotyczą wyłącznie zmian w kodzie, zachowania aplikacji lub dokumentacji.** Nigdy nie dodawaj kryterium o wyniku checków CI (np. „pozostałe checki są zielone”): pilnuje ich branch protection, a `qa-verify` ich nie widzi.
+- CI (`.github/workflows/ci.yml`) powtarza build i testy backendu oraz frontendu na każdym PR do `main`; job `sqlserver` uruchamia testy na SQL Server w kontenerze, a `docker` buduje obraz i robi smoke test. Dalej w tym samym przebiegu idą `opus-review` i `qa-verify`.
 - Wyjątek: na komputerze właściciela Smart App Control blokuje uruchamianie lokalnie zbudowanych bibliotek .NET (błąd `0x800711C7`), także z `UseAppHost=false`, więc `dotnet test` i uruchomienie backendu działają tam tylko w CI albo w kontenerze. W takim przypadku napisz w opisie PR, że wynik pochodzi z CI.
 
 ## Zespół agentów
@@ -43,7 +51,7 @@ Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zam�
 ## Uruchamianie
 - Skille projektu (`.claude/skills/`): `/uni-pro-start` uruchamia aplikację w Dockerze i podaje link, `/uni-pro-stop` zamyka kontener i serwery dev. Gdy użytkownik prosi o uruchomienie lub zamknięcie aplikacji, użyj ich.
 - Dev: `dotnet run --project backend --urls http://localhost:5241` oraz `cd frontend; npm start` (proxy `/api`).
-- Docker: `docker compose up --build`, aplikacja pod `http://localhost:8080`, zatrzymanie `docker compose down`. Baza SQLite w `./data` (katalog w `.gitignore`).
+- Docker (sandbox): `docker compose up --build`, aplikacja pod `http://localhost:8080`, zatrzymanie `docker compose down`. Testowa baza SQLite w `./data` (katalog w `.gitignore`).
 
 ## Język
 - Komunikacja z użytkownikiem po polsku.

@@ -175,14 +175,17 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 - Każdy PR aktualizuje `docs/PROJECT_STATE.md`.
 
 ### RNF-4. Ochrona danych produkcyjnych
-- Aplikacja sama tworzy spójne kopie bazy SQLite bez zatrzymywania pracy: jedną dziennie (także po nocnym wyłączeniu komputera) w katalogu `backups` obok bazy. Kopie dzienne są trzymane 30 dni, a pierwsza z każdego miesiąca na stałe.
-- Przed każdą migracją istniejącej bazy powstaje snapshot, nigdy nieusuwany automatycznie. Bez udanego snapshotu migracja się nie wykonuje.
+- Dane produkcyjne (Azure SQL) mają kopie niezależne od bazy w Azure Blob (RNF-6), poza przywracaniem do punktu w czasie samej usługi.
+- W trybie SQLite (lokalny sandbox) aplikacja sama tworzy spójne kopie bazy: jedną dziennie w katalogu `backups` obok bazy (30 dni, pierwsza z każdego miesiąca na stałe) i snapshot przed każdą migracją, nigdy nieusuwany automatycznie. Bez udanego snapshotu migracja się nie wykonuje.
+- Development i testy nigdy nie łączą się z produkcyjną bazą ani magazynem.
 - PR zmieniający migracje pokazuje w komentarzu pełny SQL zmian. Operacje mogące niszczyć lub przepisywać dane wymagają ręcznego zatwierdzenia etykietą `approved-data-migration`.
 
 ### RNF-5. Hosting w kontenerze (Azure Container Apps, scale-to-zero)
+- Produkcja działa wyłącznie w Azure Container Apps (plan Consumption, 0–1 replik, 0,25 vCPU / 0,5 GiB) pod domyślnym adresem HTTPS usługi, bez własnej domeny.
+- Dostęp wymaga logowania Microsoft Entra ID (Easy Auth, jeden tenant), tylko dla dwóch przypisanych kont.
 - Obraz z `Dockerfile` jest publikowany automatycznie na `ghcr.io/seroth96/uni-pro` (tagi `latest` i `sha-<hash>`), wyłącznie z gałęzi `main`.
 - Frontend nie odpytuje `/api/health` cyklicznie, żeby otwarta karta nie blokowała uśpienia kontenera: sprawdza przy starcie i po każdym powrocie na kartę.
-- Opcja `Auth:RequireEasyAuthHeader` (domyślnie wyłączona, włączana tylko razem z Easy Auth) wymaga nagłówka `X-MS-CLIENT-PRINCIPAL` dla `/api/*` poza `/api/health`; bez niego API zwraca `401`.
+- Opcja `Auth:RequireEasyAuthHeader` (domyślnie wyłączona, na produkcji włączona razem z Easy Auth) wymaga nagłówka `X-MS-CLIENT-PRINCIPAL` dla `/api/*` poza `/api/health`; bez niego API zwraca `401`.
 - Dane produkcyjne w Azure przechowuje Azure SQL (`Database:Provider=SqlServer`); SQLite w kontenerze Azure nie jest używany do danych produkcyjnych.
 
 ### RNF-6. Azure SQL i kopie w Azure Blob
