@@ -101,7 +101,7 @@ backend + frontend      build i testy
   → merge (właściciel)  Squash and merge
 ```
 
-Obok działają `migration-guard` (SQL migracji) i `sqlserver` (testy i smoke test obrazu na SQL Server w kontenerze). QA czyta sekcję `## Kryteria akceptacji` z opisu PR, więc bez niej kończy się FAIL. Przy zmianach w kodzie uruchamia aplikację na pustej bazie i sprawdza widoki oraz druk w Chromium i Firefox. Każdy nowy push zdejmuje `tested` i powtarza całość.
+Obok działają `secret-guard` (skan dodanych linii pod kątem wycieków), `migration-guard` (SQL migracji) i `sqlserver` (testy i smoke test obrazu na SQL Server w kontenerze). QA czyta sekcję `## Kryteria akceptacji` z opisu PR, więc bez niej kończy się FAIL. Przy zmianach w kodzie uruchamia aplikację na pustej bazie i sprawdza widoki oraz druk w Chromium i Firefox. Każdy nowy push zdejmuje `tested` i powtarza całość.
 
 **Poprawki (Wariant A):** nie ma automatycznych pętli naprawczych. Po czerwonym jobie przeczytaj komentarz w PR i poproś Claude Code o poprawkę na tej samej gałęzi. Po samej zmianie opisu PR użyj „Re-run failed jobs”.
 

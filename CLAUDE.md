@@ -10,7 +10,7 @@ Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zam�
 - **Produkcja działa wyłącznie w Azure** (Container Apps, Azure SQL, Blob Storage, logowanie Entra ID). Szczegóły: `docs/PROJECT_STATE.md`, sekcja „Produkcja w Azure”.
 - **Lokalnie (Docker, SQLite w `./data`, port 8080) to jednorazowy sandbox.** Można go swobodnie uruchamiać, zatrzymywać, przebudowywać i resetować, także usuwać lokalną bazę testową.
 - Podczas developmentu i testów nigdy nie łącz się z produkcyjnym Azure SQL, Blob ani aplikacją.
-- Repozytorium jest publiczne: bez sekretów, connection stringów, adresów e-mail, produkcyjnego URL-a, identyfikatorów Entra ID i nazw zasobów Azure.
+- Repozytorium jest publiczne: bez sekretów, connection stringów, adresów e-mail, produkcyjnego URL-a, identyfikatorów Entra ID, nazw zasobów Azure i danych z produkcji. Pilnują tego job `secret-guard` (wzorce w dodanych liniach) i `opus-review` (`[BLOCKER]`).
 
 ## Strategia: trunk-based development
 - Jedyna długo żyjąca gałąź to `main`. Nie twórz gałęzi `develop`, `release` itp.
