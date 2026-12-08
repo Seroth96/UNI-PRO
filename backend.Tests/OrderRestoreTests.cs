@@ -12,7 +12,7 @@ public class OrderRestoreTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private async Task<OrderDto> Create(int quantity = 1, string? company = null)
     {
         var month = MonthBoundary.CurrentMonth();
-        return await client.CreateOrder(OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: month, quantity: quantity, company: company ?? "BECZ"));
+        return await client.CreateOrder(OrdersTestSupport.OrderBody(await client.GetFanTypeId("WP"), month: month, quantity: quantity, company: company ?? "KLIENT-A"));
     }
 
     private async Task<List<RemovedOrderDto>> Removed() =>

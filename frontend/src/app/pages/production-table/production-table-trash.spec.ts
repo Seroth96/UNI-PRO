@@ -52,7 +52,7 @@ describe('ProductionTablePage: usunięte zamówienia', () => {
     await deleteOrder(fixture);
 
     const notice = root(fixture).querySelector('.notice');
-    expect(notice?.textContent).toContain('Usunięto zamówienie WP440 (BECZ).');
+    expect(notice?.textContent).toContain('Usunięto zamówienie WP440 (KLIENT-A).');
     expect(button(fixture, 'Cofnij usunięcie')).toBeDefined();
   });
 
@@ -69,7 +69,7 @@ describe('ProductionTablePage: usunięte zamówienia', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(root(fixture).querySelector('.notice')?.textContent).toContain('Przywrócono zamówienie WP440 (BECZ).');
+    expect(root(fixture).querySelector('.notice')?.textContent).toContain('Przywrócono zamówienie WP440 (KLIENT-A).');
     expect(button(fixture, 'Cofnij usunięcie')).toBeUndefined();
     expect(root(fixture).querySelectorAll('tbody tr:not(.print-filler)')).toHaveLength(1);
   });
@@ -101,7 +101,7 @@ describe('ProductionTablePage: usunięte zamówienia', () => {
     button(fixture, 'Usunięte')?.click();
     fixture.detectChanges();
     http.expectOne('/api/orders/removed').flush([
-      { id: 9, orderNumber: 2, modelOrService: 'Stare', fanTypeCode: 'WP', company: 'BECZ', quantity: 1, deadline: '2026-12-01', productionMonth: '2026-12', removedAt: '2026-12-01T08:00:00Z' },
+      { id: 9, orderNumber: 2, modelOrService: 'Stare', fanTypeCode: 'WP', company: 'KLIENT-A', quantity: 1, deadline: '2026-12-01', productionMonth: '2026-12', removedAt: '2026-12-01T08:00:00Z' },
     ]);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -112,7 +112,7 @@ describe('ProductionTablePage: usunięte zamówienia', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(root(fixture).querySelector('.notice')?.textContent).toContain('Przywrócono zamówienie Stare (BECZ).');
+    expect(root(fixture).querySelector('.notice')?.textContent).toContain('Przywrócono zamówienie Stare (KLIENT-A).');
     expect(root(fixture).querySelectorAll('tbody tr:not(.print-filler)')).toHaveLength(1);
 
     root(fixture).querySelector<HTMLButtonElement>('app-removed-orders .actions button')?.click();

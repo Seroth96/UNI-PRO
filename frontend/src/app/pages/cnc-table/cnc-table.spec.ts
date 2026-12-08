@@ -68,13 +68,13 @@ describe('CncTablePage', () => {
   });
 
   it('pokazuje kolumny bazowe: LP, model, firma, ilość i termin jako dzień i miesiąc', async () => {
-    const fixture = await setup([makeCncOrder('WP', { orderNumber: 5, deadline: '2026-12-15', company: 'BECZ', quantity: 3 })]);
+    const fixture = await setup([makeCncOrder('WP', { orderNumber: 5, deadline: '2026-12-15', company: 'KLIENT-A', quantity: 3 })]);
 
     const row = root(fixture).querySelector('tbody tr:not(.print-filler)') as HTMLElement;
 
     expect(row.querySelector('.col-lp')?.textContent?.trim()).toBe('5');
-    expect(row.querySelector('.col-model')?.textContent).toContain('WP256/401RD90');
-    expect(row.querySelector('.col-company')?.textContent?.trim()).toBe('BECZ');
+    expect(row.querySelector('.col-model')?.textContent).toContain('WP-DEMO-100');
+    expect(row.querySelector('.col-company')?.textContent?.trim()).toBe('KLIENT-A');
     expect(row.querySelector('.col-qty')?.textContent?.trim()).toBe('3');
     expect(row.querySelector('.col-deadline')?.textContent?.trim()).toBe('15.12');
     expect(row.querySelector<HTMLElement>('.col-deadline')?.title).toBe('15.12.2026');

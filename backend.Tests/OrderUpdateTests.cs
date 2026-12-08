@@ -19,13 +19,13 @@ public class OrderUpdateTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var response = await client.PutAsJsonAsync(
             $"/api/orders/{created.Id}",
-            OrdersTestSupport.OrderBody(fanTypeId, month: "2029-01", model: "Nowy model", company: "EMSIL", quantity: 4, isUrgent: true, motorNote: "P", notes: "Uwagi"));
+            OrdersTestSupport.OrderBody(fanTypeId, month: "2029-01", model: "Nowy model", company: "KLIENT-B", quantity: 4, isUrgent: true, motorNote: "P", notes: "Uwagi"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var fetched = await client.GetOrder(created.Id);
         Assert.Equal(created.OrderNumber, fetched.OrderNumber);
         Assert.Equal("Nowy model", fetched.ModelOrService);
-        Assert.Equal("EMSIL", fetched.Company);
+        Assert.Equal("KLIENT-B", fetched.Company);
         Assert.Equal(4, fetched.Quantity);
         Assert.True(fetched.IsUrgent);
         Assert.Equal("P", fetched.MotorNote);
@@ -42,11 +42,11 @@ public class OrderUpdateTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await client.PutAsJsonAsync($"/api/orders/{created.Id}", OrdersTestSupport.OrderBody(fanTypeId, month: "2029-10", materialId: stainless));
         Assert.Equal("316", (await client.GetOrder(created.Id)).MaterialCode);
 
-        await client.PutAsJsonAsync($"/api/orders/{created.Id}", OrdersTestSupport.OrderBody(fanTypeId, month: "2029-10", company: "PIECO"));
+        await client.PutAsJsonAsync($"/api/orders/{created.Id}", OrdersTestSupport.OrderBody(fanTypeId, month: "2029-10", company: "KLIENT-C"));
         var kept = await client.GetOrder(created.Id);
 
         Assert.Equal("316", kept.MaterialCode);
-        Assert.Equal("PIECO", kept.Company);
+        Assert.Equal("KLIENT-C", kept.Company);
     }
 
     [Fact]

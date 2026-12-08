@@ -104,8 +104,8 @@ describe('ProductionTablePage', () => {
     const row = root(fixture).querySelector('tbody tr:not(.print-filler)') as HTMLElement;
 
     expect(row.querySelector('.col-lp')?.textContent?.trim()).toBe('7');
-    expect(row.querySelector('.col-model')?.textContent).toContain('WP256/401RD90');
-    expect(row.querySelector('.col-company')?.textContent?.trim()).toBe('BECZ');
+    expect(row.querySelector('.col-model')?.textContent).toContain('WP-DEMO-100');
+    expect(row.querySelector('.col-company')?.textContent?.trim()).toBe('KLIENT-A');
     expect(row.querySelector('.col-deadline')?.textContent?.trim()).toBe('15.12');
     expect(row.querySelector<HTMLElement>('.col-deadline')?.title).toBe('15.12.2026');
     expect(row.querySelectorAll('.col-stage app-status-cell')).toHaveLength(8);
@@ -200,7 +200,7 @@ describe('ProductionTablePage', () => {
   });
 
   it('pokazuje komunikat na ekranie, gdy filtry ukrywają wszystkie wiersze, ale zostawia je do wydruku', async () => {
-    const fixture = await setup([makeOrder({ id: 1, company: 'BECZ' })]);
+    const fixture = await setup([makeOrder({ id: 1, company: 'KLIENT-A' })]);
     const search = root(fixture).querySelector<HTMLInputElement>('.filters input[type="search"], .filters input[type="text"]')!;
 
     search.value = 'zzz';
@@ -216,8 +216,8 @@ describe('ProductionTablePage', () => {
 
   it('filtr typu i wyszukiwarka działają po stronie klienta na pełnej liście miesiąca', async () => {
     const fixture = await setup([
-      makeOrder({ id: 1, fanTypeCode: 'WP', company: 'BECZ', modelOrService: 'WP256' }),
-      makeOrder({ id: 2, fanTypeCode: 'WPM', company: 'UN', modelOrService: 'WPM400', motorNote: 'GAL' }),
+      makeOrder({ id: 1, fanTypeCode: 'WP', company: 'KLIENT-A', modelOrService: 'WP256' }),
+      makeOrder({ id: 2, fanTypeCode: 'WPM', company: 'KLIENT-E', modelOrService: 'WPM400', motorNote: 'GAL' }),
     ]);
     const hidden = (): boolean[] => Array.from(root(fixture).querySelectorAll('tbody tr:not(.print-filler)')).map((row) => row.classList.contains('filtered-out'));
     const typeSelect = root(fixture).querySelector('.filters select:not([aria-label])') as HTMLSelectElement;

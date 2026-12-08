@@ -44,13 +44,13 @@ public class OrderQueryTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var fanTypeId = await client.GetFanTypeId("WP");
         await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2028-04", model: "Model A", company: "Łódź Fan"));
-        await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2028-04", model: "Model B", company: "PIECO", motorNote: "GAL", notes: "Pilne dla klienta"));
+        await client.CreateOrder(OrdersTestSupport.OrderBody(fanTypeId, month: "2028-04", model: "Model B", company: "KLIENT-C", motorNote: "GAL", notes: "Pilne dla klienta"));
 
         Assert.Equal("Łódź Fan", Assert.Single(await client.GetOrders("?month=2028-04&company=łódź")).Company);
-        Assert.Equal("PIECO", Assert.Single(await client.GetOrders("?month=2028-04&search=gal")).Company);
-        Assert.Equal("PIECO", Assert.Single(await client.GetOrders("?month=2028-04&search=PILNE")).Company);
+        Assert.Equal("KLIENT-C", Assert.Single(await client.GetOrders("?month=2028-04&search=gal")).Company);
+        Assert.Equal("KLIENT-C", Assert.Single(await client.GetOrders("?month=2028-04&search=PILNE")).Company);
         Assert.Equal("Model A", Assert.Single(await client.GetOrders("?month=2028-04&search=model%20a")).ModelOrService);
-        Assert.Equal("PIECO", Assert.Single(await client.GetOrders("?month=2028-04&search=pieco")).Company);
+        Assert.Equal("KLIENT-C", Assert.Single(await client.GetOrders("?month=2028-04&search=klient-c")).Company);
         Assert.Empty(await client.GetOrders("?month=2028-04&search=brak"));
     }
 

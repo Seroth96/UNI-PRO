@@ -128,9 +128,9 @@ describe('ProductionTablePage: miesiące archiwalne i pełny wydruk', () => {
 
   it('do wydruku zostawia wszystkie wiersze miesiąca mimo filtrów, a filtry ukrywają je tylko na ekranie', async () => {
     const fixture = await setup([
-      fresh({ id: 1, fanTypeCode: 'WP', company: 'BECZ' }),
-      withStageStatus(fresh({ id: 2, fanTypeCode: 'WPM', company: 'UN' }), 'GOT', 'Done'),
-      fresh({ id: 3, fanTypeCode: 'WP', company: 'SPECK' }),
+      fresh({ id: 1, fanTypeCode: 'WP', company: 'KLIENT-A' }),
+      withStageStatus(fresh({ id: 2, fanTypeCode: 'WPM', company: 'KLIENT-E' }), 'GOT', 'Done'),
+      fresh({ id: 3, fanTypeCode: 'WP', company: 'KLIENT-D' }),
     ]);
     const checkbox = root(fixture).querySelector<HTMLInputElement>('.filters input[type="checkbox"]')!;
     checkbox.checked = true;
