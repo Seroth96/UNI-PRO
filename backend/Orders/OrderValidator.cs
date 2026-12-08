@@ -26,7 +26,7 @@ public static partial class OrderValidator
 
         CheckLength(errors, "modelOrService", "Model lub usługa", request.ModelOrService, OrderTextLimits.ModelOrService);
         CheckLength(errors, "company", "Firma", request.Company, OrderTextLimits.Company);
-        CheckLength(errors, "motorNote", "Uwaga o silniku", request.MotorNote, OrderTextLimits.MotorNote);
+        CheckLength(errors, "motorNote", "Notatka do silnika", request.MotorNote, OrderTextLimits.MotorNote);
         CheckLength(errors, "notes", "Uwagi", request.Notes, OrderTextLimits.Notes);
 
         if (request.Quantity < 1)
