@@ -14,9 +14,9 @@ public static class OrderEndpoints
         group.MapGet("/", GetOrders);
         group.MapGet("/removed", GetRemovedOrders);
         group.MapGet("/{id:int}", GetOrder);
-        group.MapPost("/{id:int}/restore", RestoreOrder);
-        group.MapPost("/", CreateOrder);
-        group.MapPut("/{id:int}", UpdateOrder);
+        group.MapPost("/{id:int}/restore", RestoreOrder).AddEndpointFilter(NumberingLock.Filter);
+        group.MapPost("/", CreateOrder).AddEndpointFilter(NumberingLock.Filter);
+        group.MapPut("/{id:int}", UpdateOrder).AddEndpointFilter(NumberingLock.Filter);
         group.MapDelete("/{id:int}", DeleteOrder);
         group.MapPatch("/{id:int}/shipping", UpdateShipping);
         group.MapPatch("/{id:int}/stages/{stageId:int}", UpdateStageStatus);

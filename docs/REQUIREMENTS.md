@@ -83,7 +83,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 ### RF-3. Moduł: Lista zamówień
 - Tworzenie, edycja, archiwizacja i usuwanie zamówień.
 - Pola zamówienia:
-  - `LP` (zapisany numer zamówienia w tabeli miesiąca produkcji; nowe zamówienie dostaje numer o jeden większy od największego w bieżącym miesiącu, niezależnie od terminu; numery są przeliczane **wyłącznie przy przeniesieniu na kolejny miesiąc**, kiedy zamówienia z wcześniejszych miesięcy widoczne w nowej tabeli dostają `1..k` według terminów; usunięcie i edycja terminu nie zmieniają numerów; w formularzu nie jest polem do wpisania)
+  - `LP` (zapisany numer zamówienia w tabeli miesiąca produkcji; nowe zamówienie dostaje numer o jeden większy od największego w bieżącym miesiącu, niezależnie od terminu; numery są przeliczane **wyłącznie przy przeniesieniu na kolejny miesiąc**, kiedy zamówienia z wcześniejszych miesięcy widoczne w nowej tabeli dostają `1..k` według terminów; usunięcie i edycja terminu nie zmieniają numerów; w formularzu nie jest polem do wpisania; równoczesne dodanie, przeniesienie do miesiąca ani przywrócenie nie dają tego samego numeru)
   - `ModelOrService` (np. `WP256/401RD90`, `ExIIc3GT3IIAWPM280/420AUTLG`, `Wyważanie wirnika`)
   - `FanTypeId` (wybór ze słownika: `WP`, `WPM`, `WT`, `USLUGA`)
   - `MaterialId` (wybór ze słownika materiałów: stal czarna, 304, 316; domyślnie stal czarna)
