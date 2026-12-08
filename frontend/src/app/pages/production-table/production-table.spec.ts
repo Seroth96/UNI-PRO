@@ -216,8 +216,8 @@ describe('ProductionTablePage', () => {
 
   it('filtr typu i wyszukiwarka działają po stronie klienta na pełnej liście miesiąca', async () => {
     const fixture = await setup([
-      makeOrder({ id: 1, fanTypeCode: 'WP', company: 'KLIENT-A', modelOrService: 'WP256' }),
-      makeOrder({ id: 2, fanTypeCode: 'WPM', company: 'KLIENT-E', modelOrService: 'WPM400', motorNote: 'GAL' }),
+      makeOrder({ id: 1, fanTypeCode: 'WP', company: 'KLIENT-A', modelOrService: 'WP-DEMO-100' }),
+      makeOrder({ id: 2, fanTypeCode: 'WPM', company: 'KLIENT-E', modelOrService: 'WPM-DEMO-200', motorNote: 'GAL' }),
     ]);
     const hidden = (): boolean[] => Array.from(root(fixture).querySelectorAll('tbody tr:not(.print-filler)')).map((row) => row.classList.contains('filtered-out'));
     const typeSelect = root(fixture).querySelector('.filters select:not([aria-label])') as HTMLSelectElement;

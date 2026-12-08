@@ -11,7 +11,7 @@ describe('ProductionTablePage: usunięte zamówienia', () => {
 
   const isOrdersList = (request: { url: string }): boolean => request.url === '/api/orders';
   const fresh = (overrides: Partial<OrderDto> = {}): OrderDto =>
-    makeOrder({ id: 1, orderNumber: 4, modelOrService: 'WP440', productionMonth: currentMonth(new Date()), ...overrides });
+    makeOrder({ id: 1, orderNumber: 4, modelOrService: 'WP-DEMO-100', productionMonth: currentMonth(new Date()), ...overrides });
 
   async function setup(orders: readonly OrderDto[]): Promise<ComponentFixture<ProductionTablePage>> {
     await TestBed.configureTestingModule({
@@ -52,7 +52,7 @@ describe('ProductionTablePage: usunięte zamówienia', () => {
     await deleteOrder(fixture);
 
     const notice = root(fixture).querySelector('.notice');
-    expect(notice?.textContent).toContain('Usunięto zamówienie WP440 (KLIENT-A).');
+    expect(notice?.textContent).toContain('Usunięto zamówienie WP-DEMO-100 (KLIENT-A).');
     expect(button(fixture, 'Cofnij usunięcie')).toBeDefined();
   });
 
@@ -69,7 +69,7 @@ describe('ProductionTablePage: usunięte zamówienia', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(root(fixture).querySelector('.notice')?.textContent).toContain('Przywrócono zamówienie WP440 (KLIENT-A).');
+    expect(root(fixture).querySelector('.notice')?.textContent).toContain('Przywrócono zamówienie WP-DEMO-100 (KLIENT-A).');
     expect(button(fixture, 'Cofnij usunięcie')).toBeUndefined();
     expect(root(fixture).querySelectorAll('tbody tr:not(.print-filler)')).toHaveLength(1);
   });
