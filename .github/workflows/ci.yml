@@ -357,6 +357,7 @@ jobs:
             Zmiany w kodzie aplikacji: ${{ steps.scope.outputs.code }}.
 
             1. Weź kryteria akceptacji z sekcji `## Kryteria akceptacji` w opisie PR oraz z powiązanego Issue, jeśli istnieje. Jeśli nie ma ich nigdzie, zwróć `passed: false` i napisz, że w opisie PR brakuje tej sekcji.
+               Równoległe checki CI są poza twoim zakresem: ich status nie może być powodem `FAIL`, a kryterium dotyczące tylko ich wyniku pomiń i nie uwzględniaj w `passed`.
             2. Gdy zmiany w kodzie = true: aplikacja z tego PR działa pod `http://localhost:8080` na pustej, testowej bazie (dane utwórz przez API). Zweryfikuj każde kryterium 1:1. Wszystkie pliki pomocnicze, skrypty `.js`, zrzuty i PDF-y zapisuj wyłącznie w `/tmp/qa/`, nigdy w katalogu roboczym repozytorium (narzędzia `Write` używaj tylko tam); są tam pakiety `playwright` (Chromium i Firefox) i `puppeteer` (Firefox).
                Zamiast kilkunastu drobnych wywołań Basha łącz sprawdzenia w 1–2 większe skrypty Node/Playwright, które same przygotują dane przez API, przejdą po kryteriach i wypiszą wyniki (mniej tur, szybciej, mniej tokenów).
                Przy zmianach UI, CSS lub druku sprawdź widok i `@media print` na Chromium oraz Firefox: PDF z Chromium przez Playwright `page.pdf({ preferCSSPageSize: true })`, PDF z Firefox przez `puppeteer.launch({ browser: 'firefox' })` i to samo `page.pdf`. Sprawdź orientację (`/produkcja` pionowo, `/cnc` poziomo) i liczbę stron.

@@ -37,6 +37,7 @@ Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zam�
 - Uruchom: `dotnet build`, `dotnet test` oraz `npm run build` (i `npx ng test --watch=false`) we `frontend/`.
 - Każdy PR musi aktualizować `docs/PROJECT_STATE.md`.
 - W opisie PR zawsze podawaj: co zmieniono, sekcję `## Kryteria akceptacji` (AC-1..AC-N), jak przetestować ręcznie oraz wynik komend build/test.
+- **Kryteria akceptacji dotyczą wyłącznie zmian w kodzie, zachowania aplikacji lub dokumentacji.** Nigdy nie dodawaj kryterium o wyniku checków CI (np. „pozostałe checki są zielone”): pilnuje ich branch protection, a `qa-verify` ich nie widzi.
 - CI (`.github/workflows/ci.yml`) powtarza build i testy backendu oraz frontendu na każdym PR do `main`; job `sqlserver` uruchamia testy na SQL Server w kontenerze, a `docker` buduje obraz i robi smoke test. Dalej w tym samym przebiegu idą `opus-review` i `qa-verify`.
 - Wyjątek: na komputerze właściciela Smart App Control blokuje uruchamianie lokalnie zbudowanych bibliotek .NET (błąd `0x800711C7`), także z `UseAppHost=false`, więc `dotnet test` i uruchomienie backendu działają tam tylko w CI albo w kontenerze. W takim przypadku napisz w opisie PR, że wynik pochodzi z CI.
 

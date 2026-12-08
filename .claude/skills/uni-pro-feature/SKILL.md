@@ -43,4 +43,4 @@ Pokaż wynik i **zatrzymaj się**. Poproś wprost o odpowiedzi na pytania i akce
 ...
 ```
 
-Sekcja `## Kryteria akceptacji` jest obowiązkowa: z niej czyta job `qa-verify`. Podaj też realizowane wymagania (RF, RNF).
+Sekcja `## Kryteria akceptacji` jest obowiązkowa: z niej czyta job `qa-verify`. Podaj też realizowane wymagania (RF, RNF). Kryteria akceptacji dotyczą wyłącznie zmian w kodzie, zachowania aplikacji lub dokumentacji. Nigdy nie dodawaj kryterium o wyniku checków CI (np. „pozostałe checki są zielone”): pilnuje ich branch protection, a `qa-verify` ich nie widzi.

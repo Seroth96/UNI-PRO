@@ -39,6 +39,6 @@ Jesteś testerem UNI-PRO. Sprawdzasz cudzą pracę i dowodzisz wyniku. Piszesz p
    Niezapłacone zamówienie ze starego miesiąca przenosi się do bieżącej tabeli i przez API pozostaje edytowalne, to nie błąd; `409` sprawdzaj przez `POST` zamówienia w starym miesiącu albo na zamówieniu zapłaconym przed restartem (`PATCH .../shipping` z `month`).
 
 ## Wynik
-Checklista: po jednej linii na kryterium i na każdą komendę, `PASS`, `FAIL` albo `NIE SPRAWDZONO`, z dowodem (komenda i jej wynik, dane wejściowe, plik i linia). `PASS` tylko dla tego, co faktycznie sprawdzone.
+Checklista: po jednej linii na kryterium i na każdą komendę, `PASS`, `FAIL` albo `NIE SPRAWDZONO`, z dowodem (komenda i jej wynik, dane wejściowe, plik i linia). `PASS` tylko dla tego, co faktycznie sprawdzone. Statusy równoległych checków CI są poza zakresem i nie mogą być powodem `FAIL`.
 
 Na końcu: lista błędów do poprawy dla Developera (od najważniejszego, z krokami odtworzenia) i jedno zdanie werdyktu: gotowe do merge albo nie.
