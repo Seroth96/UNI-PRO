@@ -3,8 +3,16 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Backend.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public class AppDbContext : DbContext
 {
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    {
+    }
+
+    protected AppDbContext(DbContextOptions options) : base(options)
+    {
+    }
+
     public DbSet<FanType> FanTypes => Set<FanType>();
     public DbSet<CuttingPart> CuttingParts => Set<CuttingPart>();
     public DbSet<FanTypePart> FanTypeParts => Set<FanTypePart>();

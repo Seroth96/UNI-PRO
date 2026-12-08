@@ -86,11 +86,17 @@
       <label>
         Notatka do silnika
         <input type="text" formControlName="motorNote" placeholder="np. D, P, E" />
+        @if (fieldError('motorNote'); as message) {
+          <span class="field-error">{{ message }}</span>
+        }
       </label>
 
       <label class="wide">
         Uwagi
         <textarea rows="3" formControlName="notes"></textarea>
+        @if (fieldError('notes'); as message) {
+          <span class="field-error">{{ message }}</span>
+        }
       </label>
 
       <label class="check">

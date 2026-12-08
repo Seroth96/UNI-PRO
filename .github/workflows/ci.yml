@@ -37,6 +37,46 @@ jobs:
       - run: dotnet build --nologo
       - run: dotnet test --nologo --no-build
 
+  sqlserver:
+    runs-on: ubuntu-latest
+    env:
+      UNIPRO_TEST_SQLSERVER: Server=localhost;User Id=sa;Password=Unipro-ci-only-1;TrustServerCertificate=True
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Unipro-ci-only-1
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Unipro-ci-only-1 -Q 'SELECT 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Testy na SQL Server
+        run: dotnet test --nologo
+        env:
+          UNIPRO_TEST_PROVIDER: SqlServer
+      - run: docker build -t unipro-app .
+      - name: Smoke test obrazu z SQL Server
+        run: |
+          docker run -d --name unipro --network host -e Database__Provider=SqlServer \
+            -e ConnectionStrings__Default="$UNIPRO_TEST_SQLSERVER;Initial Catalog=unipro_smoke" unipro-app
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:8080/api/health && break
+            sleep 2
+          done
+          curl -fs http://localhost:8080/api/health | grep -q '"database":true'
+          curl -fs http://localhost:8080/api/dictionaries | grep -q PBS2
+      - if: failure()
+        run: docker logs unipro
+
   docker:
     runs-on: ubuntu-latest
     steps:

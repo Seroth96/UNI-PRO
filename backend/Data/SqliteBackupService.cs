@@ -1,4 +1,3 @@
-using System.Globalization;
 using Backend.Orders;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -17,10 +16,8 @@ public class SqliteBackupService(
     IConfiguration configuration,
     IOptions<DatabaseBackupOptions> options,
     TimeProvider clock,
-    ILogger<SqliteBackupService> logger)
+    ILogger<SqliteBackupService> logger) : IPreMigrationBackup
 {
-    private const string DailyPrefix = "unipro-daily-";
-
     private readonly string? databasePath = FilePath(configuration.GetConnectionString("Default"));
 
     public static string? FilePath(string? connectionString)
@@ -83,9 +80,7 @@ public class SqliteBackupService(
             return null;
         }
 
-        var timestamp = MonthBoundary.Now(clock).ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        var name = pending[0][(pending[0].IndexOf('_') + 1)..];
-        var snapshot = Backup($"pre-migration-{timestamp}-{name}.db");
+        var snapshot = Backup(BackupRetention.PreMigrationName(MonthBoundary.Now(clock), pending[0], ".db"));
         logger.LogInformation(
             "Wdrażane migracje: {Migrations}. Snapshot przed migracją: {Snapshot}",
             string.Join(", ", pending),
@@ -101,7 +96,7 @@ public class SqliteBackupService(
         }
 
         var today = DateOnly.FromDateTime(MonthBoundary.Now(clock));
-        var fileName = $"{DailyPrefix}{today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.db";
+        var fileName = BackupRetention.DailyName(today, ".db");
         if (!File.Exists(Path.Combine(BackupDirectory, fileName)))
         {
             Backup(fileName);
@@ -112,29 +107,12 @@ public class SqliteBackupService(
 
     private void DeleteExpired(DateOnly today)
     {
-        var oldestKept = today.AddDays(-options.Value.DailyRetentionDays);
-        var expired = Directory.EnumerateFiles(BackupDirectory, $"{DailyPrefix}*.db")
-            .Select(path => (Path: path, Date: DailyDate(path)))
-            .Where(file => file.Date is not null)
-            .GroupBy(file => (file.Date!.Value.Year, file.Date.Value.Month))
-            .SelectMany(month => month.OrderBy(file => file.Date).Skip(1))
-            .Where(file => file.Date < oldestKept)
-            .ToList();
-
-        foreach (var file in expired)
+        var names = Directory.EnumerateFiles(BackupDirectory, $"{BackupRetention.DailyPrefix}*.db").Select(path => Path.GetFileName(path));
+        foreach (var name in BackupRetention.Expired(names, ".db", today, options.Value.DailyRetentionDays))
         {
-            File.Delete(file.Path);
-            logger.LogInformation("Usunięto starą kopię dzienną: {Path}", file.Path);
+            var path = Path.Combine(BackupDirectory, name);
+            File.Delete(path);
+            logger.LogInformation("Usunięto starą kopię dzienną: {Path}", path);
         }
     }
-
-    private static DateOnly? DailyDate(string path) =>
-        DateOnly.TryParseExact(
-            Path.GetFileNameWithoutExtension(path)[DailyPrefix.Length..],
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out var date)
-            ? date
-            : null;
 }

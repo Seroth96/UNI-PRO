@@ -5,7 +5,7 @@
 ## Struktura folderów
 ```
 .github/workflows/claude.yml   akcja @claude (issue, komentarze, PR)
-.github/workflows/ci.yml       build i testy, smoke test obrazu Dockera, potem opus-review i qa-verify
+.github/workflows/ci.yml       build i testy (SQLite i SQL Server), smoke test obrazu Dockera, potem opus-review i qa-verify
 .github/workflows/issue-flow.yml  Issue z etykietą analyze (analiza) lub approved (implementacja i PR)
 .github/workflows/migration-guard.yml  podgląd SQL migracji w PR i blokada ryzykownych operacji
 .github/workflows/publish-image.yml  publikacja obrazu Dockera na GHCR po pushu na main
@@ -15,8 +15,9 @@
 .claude/agents/qa-verifier.md  subagent (Sonnet): weryfikacja PASS/FAIL przed merge
 .claude/skills/uni-pro-start/  skill: uruchom aplikację w Dockerze i podaj link
 .claude/skills/uni-pro-stop/   skill: zatrzymaj Dockera i serwery dev
-backend/                       .NET Web API (EF Core + SQLite)
+backend/                       .NET Web API (EF Core: SQLite lub SQL Server)
 backend.Tests/                 testy xunit (WebApplicationFactory)
+scripts/migrate-sqlite-to-sqlserver/  jednorazowe przeniesienie danych z unipro.db do Azure SQL
 frontend/                      Angular (standalone, Signals)
 docs/PROJECT_STATE.md          ten plik
 docs/REQUIREMENTS.md           specyfikacja wymagań (RF i RNF)
@@ -71,7 +72,7 @@ Pozostałe ścieżki `/api/...` zwracają 404. Wszystko inne trafia do `index.ht
 Lokalnie w trybie dev backend nasłuchuje na `http://localhost:5241`, w Dockerze na `http://localhost:8080`.
 
 ## Modele bazy
-Baza SQLite: `Data Source=unipro.db` (`ConnectionStrings:Default`), w Dockerze `Data Source=/app/data/unipro.db`. Katalog pliku bazy jest tworzony przy starcie, jeśli nie istnieje.
+Domyślnie baza SQLite: `Data Source=unipro.db` (`ConnectionStrings:Default`), w Dockerze `Data Source=/app/data/unipro.db`. Katalog pliku bazy jest tworzony przy starcie, jeśli nie istnieje. Z `Database:Provider=SqlServer` ten sam klucz zawiera connection string SQL Server (patrz „Azure SQL”).
 
 Przy starcie aplikacja wykonuje `Database.Migrate()`, a przed nim snapshot istniejącej bazy (sekcja „Kopie zapasowe i migracje”). Seed słowników jest częścią migracji `InitialDictionaries` (dane w `backend/Data/DictionarySeedData.cs`, podpięte przez `HasData`), więc wykonuje się dokładnie raz na bazę i nie nadpisuje późniejszych zmian w danych. Zmiana seeda w przyszłości = zmiana w `DictionarySeedData.cs` i nowa migracja (EF wygeneruje w niej insert/update/delete różnicy).
 
@@ -98,6 +99,7 @@ Przy starcie aplikacja wykonuje `Database.Migrate()`, a przed nim snapshot istni
 - „Usuwanie” sztuk jest miękkie (`RemovedAt`, zgodnie z zasadą soft delete); ponowne zwiększenie `Quantity` przywraca wiersze ze statusami startowymi, a nie z przeszłości.
 - `OrderDto.units`: lista sztuk (`unitNumber`, `stages` jako `stageId` + `status`, `cuttingParts` jako `cuttingPartId` + `status`); `[]` dla `Quantity == 1`. `stages[].doneCount` i `cuttingParts[].doneCount` to liczba sztuk `Done` (`null` dla `Quantity == 1`), np. do wyświetlania `5/12`.
 - `Quantity` ma górny limit 500 (400 `quantity`), żeby literówka nie tworzyła setek tysięcy wierszy.
+- Teksty zamówienia mają limity (po przycięciu spacji): `modelOrService` 500, `company` 300, `motorNote` 300, `notes` 4000 znaków (`OrderTextLimits`); dłuższe dają 400. SQLite sam długości nie pilnuje, a SQL Server ma kolumny o tych samych rozmiarach.
 
 `Status` to enum `ProductionTaskStatus` (`Todo`, `InProgress`, `Done`, `NotApplicable`), zapisywany w bazie jako tekst. Przy tworzeniu zamówienia powstają wiersze `OrderStages` dla wszystkich etapów (`Todo`) i `OrderCuttingParts` dla wszystkich części: `Todo`, gdy para (typ, część) ma `IsDefault = true` w `FanTypeParts`, w przeciwnym razie `NotApplicable`.
 
@@ -107,7 +109,14 @@ Przy starcie aplikacja wykonuje `Database.Migrate()`, a przed nim snapshot istni
 - Kod usuniętego elementu pozostaje zajęty (409 z podpowiedzią „zajęty przez usunięty element”), a `OrderNumber` usuniętego zamówienia nie jest ponownie używany.
 - Przypisania części do typów (`FanTypeParts`) nigdy nie są kasowane: odznaczenie ustawia `IsDefault = false`, a przypisania do usuniętych części i typów zostają w bazie. Materiał domyślny nie może zostać usunięty.
 
-Migracje: `backend/Migrations/` (`InitialDictionaries`, `AddOrders`, `AddMaterialsAndTransportFans`, `AddOrderStageCompletedAt`, `AddSoftDelete`, `AddOrderUnits`, `RemoveOrderArchive`, `AddOrderShipping`, `SplitPodestSides`, `AddAttendance`, `AddOrderNumberHistory`). `AddOrderNumberHistory` tworzy tabelę historii numerów LP. `AddOrderShipping` dodaje daty wysyłki i oznacza istniejące zamówienia z `GOT = Done` jako wysłane (z datą ukończenia `GOT`, a bez niej z datą `2000-01-01`), żeby nie zaczęły się przenosić na kolejne miesiące. `RemoveOrderArchive` usuwa kolumnę `Orders.IsArchived`: archiwizacja nie jest potrzebna, bo tabele pokazują zamówienia danego miesiąca, a nieukończone przechodzą na kolejny miesiąc (w interfejsie nie ma już pola „Zarchiwizowane” ani filtra „Pokaż zarchiwizowane”). `AddSoftDelete` dodaje `RemovedAt` do czterech tabel. `AddOrderUnits` tworzy tabele `OrderUnitStages` i `OrderUnitCuttingParts` i dla istniejących zamówień z `Quantity > 1` tworzy sztuki, kopiując statusy z wierszy głównych (test migracji na bazie sprzed zmiany). `AddMaterialsAndTransportFans` zmienia nazwy typów `WP` i `WPM`, dodaje typ `WT` i słownik materiałów oraz kolumnę `Orders.MaterialId` (istniejące zamówienia dostają stal czarną, co sprawdza test migracji). `AddOrderStageCompletedAt` dodaje nullable `OrderStages.CompletedAt` bez przepisywania istniejących danych. Nową migrację generuj w kontenerze SDK (lokalnie Smart App Control blokuje `dotnet ef`): `dotnet ef migrations add <Nazwa> --project backend --output-dir Migrations` z `dotnet-ef` w wersji 10.0.15. `DesignTimeDbContextFactory` pozwala narzędziu działać bez startu aplikacji.
+Migracje: `backend/Migrations/` (`InitialDictionaries`, `AddOrders`, `AddMaterialsAndTransportFans`, `AddOrderStageCompletedAt`, `AddSoftDelete`, `AddOrderUnits`, `RemoveOrderArchive`, `AddOrderShipping`, `SplitPodestSides`, `AddAttendance`, `AddOrderNumberHistory`). `AddOrderNumberHistory` tworzy tabelę historii numerów LP. `AddOrderShipping` dodaje daty wysyłki i oznacza istniejące zamówienia z `GOT = Done` jako wysłane (z datą ukończenia `GOT`, a bez niej z datą `2000-01-01`), żeby nie zaczęły się przenosić na kolejne miesiące. `RemoveOrderArchive` usuwa kolumnę `Orders.IsArchived`: archiwizacja nie jest potrzebna, bo tabele pokazują zamówienia danego miesiąca, a nieukończone przechodzą na kolejny miesiąc (w interfejsie nie ma już pola „Zarchiwizowane” ani filtra „Pokaż zarchiwizowane”). `AddSoftDelete` dodaje `RemovedAt` do czterech tabel. `AddOrderUnits` tworzy tabele `OrderUnitStages` i `OrderUnitCuttingParts` i dla istniejących zamówień z `Quantity > 1` tworzy sztuki, kopiując statusy z wierszy głównych (test migracji na bazie sprzed zmiany). `AddMaterialsAndTransportFans` zmienia nazwy typów `WP` i `WPM`, dodaje typ `WT` i słownik materiałów oraz kolumnę `Orders.MaterialId` (istniejące zamówienia dostają stal czarną, co sprawdza test migracji). `AddOrderStageCompletedAt` dodaje nullable `OrderStages.CompletedAt` bez przepisywania istniejących danych. Nową migrację generuj w kontenerze SDK (lokalnie Smart App Control blokuje `dotnet ef`) z `dotnet-ef` w wersji 10.0.15, komendami z akapitu „Dwa zestawy migracji”. `DesignTimeDbContextFactory` pozwala narzędziu działać bez startu aplikacji.
+
+**Dwa zestawy migracji.** Od dodania SQL Server każda zmiana modelu wymaga dwóch migracji (test `Both_migration_sets_match_the_model` pilnuje, że żadnej nie brakuje), a `dotnet ef` zawsze potrzebuje `--context`:
+
+- SQLite: `dotnet ef migrations add <Nazwa> --context AppDbContext --project backend --output-dir Migrations`
+- SQL Server: `dotnet ef migrations add <Nazwa> --context SqlServerAppDbContext --project backend --output-dir Migrations/SqlServer`
+
+Ręczny SQL z migracji (przekształcanie danych) trzeba powtórzyć w obu, w SQL Server z literałami `N'...'` (bez tego polskie znaki się psują). `InitialSqlServer` zawiera pełny schemat, seed i powtórzony podział `Pb`/`PBS` z `SplitPodestSides`, więc świeże słowniki obu providerów są identyczne.
 
 ## Kopie zapasowe i migracje
 Kopie robi `SqliteBackupService` (`backend/Data/`) przez `VACUUM INTO`: spójna, samodzielna kopia działającej bazy razem z danymi z WAL, bez zatrzymywania aplikacji. Plik powstaje najpierw jako `.tmp` i dopiero po udanym zapisie dostaje właściwą nazwę, więc przerwany zapis nie udaje gotowej kopii. Katalog: `backups` obok pliku bazy, w Dockerze `/app/data/backups`, czyli `./data/backups` na komputerze. Kopie leżą na tym samym dysku co baza, więc nie chronią przed jego awarią.
@@ -119,7 +128,28 @@ Konfiguracja (sekcja `DatabaseBackup`): `Enabled` (domyślnie `true`), `Director
 
 **Przywracanie:** zatrzymaj aplikację (`docker compose down`), odłóż na bok `data/unipro.db`, `data/unipro.db-wal` i `data/unipro.db-shm`, skopiuj wybraną kopię jako `data/unipro.db` i uruchom aplikację. Przywracając snapshot sprzed migracji, uruchom poprzednią wersję aplikacji, bo nowa od razu zmigruje bazę ponownie.
 
-**CI migracji** (`.github/workflows/migration-guard.yml`, job `migration-guard`): gdy PR zmienia `backend/Migrations/`, generuje `dotnet ef migrations script` od ostatniej niezmienionej migracji z gałęzi bazowej (zwykle ostatniej na `main`; przy edycji istniejącej migracji od tej przed nią), wpisuje listę plików i SQL w jeden aktualizowany komentarz PR (pełny skrypt także jako artefakt `migration-sql`). `DROP TABLE` (także przebudowa tabeli w SQLite), `DROP COLUMN`, `DELETE FROM`, `TRUNCATE` i `UPDATE` tabel z danymi czerwienią check, dopóki PR nie dostanie etykiety `approved-data-migration`. Etykieta obowiązuje też dla kolejnych commitów, więc po zmianie migracji przejrzyj komentarz ponownie. `migration-guard` jest wymaganym checkiem w branch protection, razem z `backend` i `frontend`.
+**CI migracji** (`.github/workflows/migration-guard.yml`, job `migration-guard`): gdy PR zmienia `backend/Migrations/`, generuje `dotnet ef migrations script` od ostatniej niezmienionej migracji z gałęzi bazowej (zwykle ostatniej na `main`; przy edycji istniejącej migracji od tej przed nią), wpisuje listę plików i SQL w jeden aktualizowany komentarz PR (pełny skrypt także jako artefakt `migration-sql`). `DROP TABLE` (także przebudowa tabeli w SQLite), `DROP COLUMN`, `DELETE FROM`, `TRUNCATE` i `UPDATE` tabel z danymi czerwienią check, dopóki PR nie dostanie etykiety `approved-data-migration`. Migracje SQLite i SQL Server (`backend/Migrations/SqlServer/`) mają osobne skrypty i sekcje w tym samym komentarzu, z tymi samymi regułami. Etykieta obowiązuje też dla kolejnych commitów, więc po zmianie migracji przejrzyj komentarz ponownie. `migration-guard` jest wymaganym checkiem w branch protection, razem z `backend` i `frontend`.
+
+## Azure SQL
+`Database:Provider` (zmienna `Database__Provider`): `Sqlite` (domyślnie) albo `SqlServer`; inna wartość zatrzymuje start. `SqlServer` używa `SqlServerAppDbContext` z `EnableRetryOnFailure` i connection stringiem z `ConnectionStrings:Default` (w Azure jako sekret). Kopie plikowe SQLite są wtedy pominięte. Obraz zawiera `icu-libs` i `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false`, których wymaga `Microsoft.Data.SqlClient`.
+
+**Kopie w Azure Blob** (sekcja `BlobBackup`): `Enabled` (domyślnie `false`), `ConnectionString` (sekret), `ContainerName` (`backups`), `DailyRetentionDays` (30). Eksport (`DatabaseExporter`) czyta tabele prosto z bazy, nie przez model EF, więc działa też na schemacie sprzed migracji. Format: gzip z JSON `{ formatVersion, createdAtUtc, provider, tables: { <Tabela>: [wiersze] } }`, razem z `__EFMigrationsHistory`. `BlobBackupWorker` przy starcie i co godzinę sprawdza listę plików; bazy dotyka tylko, gdy brakuje kopii na dziś. Przy uśpionym kontenerze dzień bez ruchu nie ma kopii. Zalecane: włączyć soft delete dla blobów na koncie magazynu.
+
+**Odtwarzanie:** pierwsza linia to przywracanie do punktu w czasie w Azure SQL. Dla plików `json.gz` nie ma narzędzia importu (ręczne odtworzenie).
+
+**Przeniesienie danych (jednorazowe):** zatrzymaj aplikację (`docker compose down`), zrób kopię katalogu `data`, wpuść swój adres IP w zaporze Azure SQL i z katalogu repozytorium uruchom:
+
+```powershell
+$env:UNIPRO_SQLSERVER = Read-Host "Connection string Azure SQL"
+```
+
+```powershell
+docker run --rm -v "${PWD}:/repo:ro" -v "${PWD}\data:/data:ro" -e UNIPRO_SQLSERVER mcr.microsoft.com/dotnet/sdk:10.0 sh -c "mkdir /w && tar -C /repo --exclude=./data --exclude=.git --exclude=node_modules --exclude=bin --exclude=obj -cf - . | tar -C /w -xf - && dotnet run --project /w/scripts/migrate-sqlite-to-sqlserver -- /data/unipro.db"
+```
+
+Skrypt czyta kopię pliku (oryginału nie zmienia), odmawia przy innej wersji migracji źródła, za długich tekstach lub kodach różniących się tylko wielkością liter, nakłada migracje SQL Server, w jednej transakcji kopiuje wszystkie tabele z oryginalnymi `Id` i wypisuje liczby rekordów. Odmawia, gdy w celu są jakiekolwiek dane biznesowe (także usunięte) albo ktoś zmienił słowniki; w pustej bazie zastępuje wiersze seeda stanem z `unipro.db`. Kod wyjścia 0 oznacza sukces.
+
+**Znane ograniczenia:** dwa równoczesne dodania zamówienia w tym samym miesiącu mogą dostać ten sam LP (tak samo w SQLite, na zdalnej bazie trochę łatwiej); ponowienie zapisu po zerwanym, ale zatwierdzonym połączeniu może w rzadkim przypadku zdublować rekord; pierwsze sprawdzenie `/api/health` po uśpieniu bazy serverless może zwrócić `database: false`.
 
 ## Hosting w Azure Container Apps (przygotowanie, RNF-5)
 Nic nie jest jeszcze utworzone w Azure; repozytorium jest tylko przygotowane.
@@ -128,7 +158,7 @@ Nic nie jest jeszcze utworzone w Azure; repozytorium jest tylko przygotowane.
 - **Po pierwszej publikacji (ręcznie):** pakiet na GHCR zwykle startuje jako prywatny. W ustawieniach pakietu ustaw widoczność `Public`, wtedy Azure pobierze obraz bez hasła. Publiczna widoczność jest nieodwracalna.
 - **Uśpienie (scale-to-zero):** frontend nie odpytuje API cyklicznie, więc bezczynna otwarta karta nie wybudza kontenera. Kropka statusu pokazuje stan z ostatniego sprawdzenia (start lub powrót na kartę). Pierwsze żądanie po uśpieniu trwa dłużej (start, kopia i migracje).
 - **Easy Auth:** `Auth:RequireEasyAuthHeader` (zmienna `Auth__RequireEasyAuthHeader`, domyślnie `false`). Gdy `true`, `/api/*` poza `/api/health` bez niepustego nagłówka `X-MS-CLIENT-PRINCIPAL` dostaje `401`. Backend nie weryfikuje treści nagłówka, więc włączaj tylko razem z uwierzytelnianiem Container Apps; bez bramki nagłówek można podrobić.
-- **Dane:** SQLite zostaje bez zmian. W Container Apps bez wolumenu baza i `backups` znikają po uśpieniu, restarcie i nowej rewizji, a SQLite na Azure Files (SMB) grozi blokadami i uszkodzeniem. Do czasu przejścia na Azure SQL (osobny PR) instancja w Azure służy tylko do danych testowych.
+- **Dane:** do danych produkcyjnych ustaw `Database__Provider=SqlServer` (patrz „Azure SQL”). SQLite w Container Apps nie nadaje się do tego: bez wolumenu baza znika po uśpieniu, restarcie i nowej rewizji, a na Azure Files (SMB) grozi uszkodzeniem.
 - `HEALTHCHECK` z `Dockerfile` nie działa w Container Apps; sondy na `/api/health` ustawia się przy wdrożeniu.
 
 ## Proces pracy agentów
@@ -247,6 +277,7 @@ node scripts/import/import-orders.mjs http://localhost:8080 sciezka.json   # wł
 | Materiał zamówienia (stal czarna, 304, 316) i typ `WT` wentylator transportowy (RF-1, RF-3) | gotowe |
 | Poprawki tabel: LP zapisany i przeliczany przy przeniesieniu na nowy miesiąc, brak tabeli przyszłego miesiąca, szerokości kolumn, druk sztuk wszystkich zamówień (RF-3, RF-4, RF-5, RNF-2) | gotowe |
 | Kopie zapasowe SQLite (dzienne i przed migracją) oraz kontrola SQL migracji w PR (RNF-4) | gotowe |
+| Azure SQL jako drugi provider, kopie w Azure Blob, skrypt przeniesienia danych (RNF-6) | gotowe w kodzie; zasoby w Azure i przeniesienie danych do wykonania |
 | README projektu i zespół agentów: `system-analyst`, `qa-verifier` (`.claude/agents/`) | gotowe |
 | Jeden pipeline PR (`CI → opus-review → qa-verify`, etykieta `tested`), skill `/uni-pro-feature` i flow Issue z etykietami `analyze` / `approved` | gotowe |
 | Przygotowanie pod Azure Container Apps: health bez cyklicznego odpytywania, opcjonalny wymóg nagłówka Easy Auth, publikacja obrazu na GHCR (RNF-5) | gotowe |

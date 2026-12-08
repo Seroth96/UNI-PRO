@@ -176,6 +176,21 @@ describe('OrderFormModal', () => {
     expect(root(fixture).textContent).toContain('Firma jest wymagana.');
   });
 
+  it('pokazuje błędy z backendu dla notatki do silnika i uwag', async () => {
+    const fixture = await setup();
+    fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'BECZ', deadlineDay: 15, deadlineMonth: 12 });
+
+    submit(fixture);
+    http.expectOne('/api/orders').flush(
+      { errors: { motorNote: ['Notatka do silnika: maksymalnie 300 znaków.'], notes: ['Uwagi: maksymalnie 4000 znaków.'] } },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    fixture.detectChanges();
+
+    expect(root(fixture).textContent).toContain('maksymalnie 300 znaków');
+    expect(root(fixture).textContent).toContain('maksymalnie 4000 znaków');
+  });
+
   it('pokazuje ogólny komunikat, gdy zapis zamówienia się nie powiedzie', async () => {
     const fixture = await setup();
     fixture.componentInstance.form.patchValue({ modelOrService: 'WP', fanTypeId: 1, company: 'BECZ', deadlineDay: 15, deadlineMonth: 12 });

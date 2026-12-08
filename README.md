@@ -9,7 +9,7 @@ Wewnętrzna aplikacja firmy produkującej wentylatory przemysłowe. Zastępuje p
 | Słowniki | `/slowniki` | typy wentylatorów, części, przypisania, materiały |
 | Obecność | `/obecnosc` | miesięczna lista obecności pracowników z wydrukiem |
 
-**Stos:** .NET 10 Web API, EF Core + SQLite, Angular (standalone, Signals), Docker.
+**Stos:** .NET 10 Web API, EF Core (SQLite lokalnie, Azure SQL w chmurze), Angular (standalone, Signals), Docker.
 
 Dokumentacja: [wymagania](docs/REQUIREMENTS.md), [stan projektu](docs/PROJECT_STATE.md), [zasady pracy](CLAUDE.md).
 
@@ -48,6 +48,33 @@ Jeśli Windows Smart App Control blokuje lokalny backend (błąd `0x800711C7`), 
 
 Kopie leżą na tym samym dysku co baza, więc nie chronią przed jego awarią. Przywracanie opisuje [stan projektu](docs/PROJECT_STATE.md#kopie-zapasowe-i-migracje).
 
+## Azure SQL i kopie w Azure Blob
+
+Domyślnie aplikacja używa SQLite i nic nie trzeba ustawiać. Dla Azure ustaw zmienne (connection stringi jako sekrety):
+
+| Zmienna | Wartość |
+|---|---|
+| `Database__Provider` | `SqlServer` |
+| `ConnectionStrings__Default` | connection string Azure SQL |
+| `BlobBackup__Enabled` | `true` |
+| `BlobBackup__ConnectionString` | connection string konta magazynu |
+| `BlobBackup__ContainerName` | opcjonalnie, domyślnie `backups` |
+| `BlobBackup__DailyRetentionDays` | opcjonalnie, domyślnie `30` |
+
+### Jednorazowe przeniesienie danych z SQLite
+
+Zatrzymaj aplikację (`docker compose down`), zrób kopię katalogu `data`, wpuść swój adres IP w zaporze Azure SQL i uruchom z katalogu repozytorium:
+
+```powershell
+$env:UNIPRO_SQLSERVER = Read-Host "Connection string Azure SQL"
+```
+
+```powershell
+docker run --rm -v "${PWD}:/repo:ro" -v "${PWD}\data:/data:ro" -e UNIPRO_SQLSERVER mcr.microsoft.com/dotnet/sdk:10.0 sh -c "mkdir /w && tar -C /repo --exclude=./data --exclude=.git --exclude=node_modules --exclude=bin --exclude=obj -cf - . | tar -C /w -xf - && dotnet run --project /w/scripts/migrate-sqlite-to-sqlserver -- /data/unipro.db"
+```
+
+Oryginalny plik nie jest zmieniany. Skrypt działa tylko na bazie bez zamówień i pracowników, a na końcu porównuje liczby rekordów w każdej tabeli. Szczegóły: [stan projektu](docs/PROJECT_STATE.md#azure-sql).
+
 ## Zespół agentów
 
 ### Start pracy
@@ -76,7 +103,7 @@ backend + frontend      build i testy
   → merge (właściciel)  Squash and merge
 ```
 
-Obok działa `migration-guard` (SQL migracji). QA czyta sekcję `## Kryteria akceptacji` z opisu PR, więc bez niej kończy się FAIL. Przy zmianach w kodzie uruchamia aplikację na pustej bazie i sprawdza widoki oraz druk w Chromium i Firefox. Każdy nowy push zdejmuje `tested` i powtarza całość.
+Obok działają `migration-guard` (SQL migracji) i `sqlserver` (testy i smoke test obrazu na SQL Server w kontenerze). QA czyta sekcję `## Kryteria akceptacji` z opisu PR, więc bez niej kończy się FAIL. Przy zmianach w kodzie uruchamia aplikację na pustej bazie i sprawdza widoki oraz druk w Chromium i Firefox. Każdy nowy push zdejmuje `tested` i powtarza całość.
 
 **Poprawki (Wariant A):** nie ma automatycznych pętli naprawczych. Po czerwonym jobie przeczytaj komentarz w PR i poproś Claude Code o poprawkę na tej samej gałęzi. Po samej zmianie opisu PR użyj „Re-run failed jobs”.
 
