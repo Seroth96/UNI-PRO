@@ -422,7 +422,7 @@ td.filtered-out {
   background: var(--alert-bg);
 }
 
-.data-table tr.overdue td.col-deadline {
+.data-table tr.late td.col-deadline {
   color: var(--danger);
   font-weight: 700;
 }
@@ -536,7 +536,11 @@ td.filtered-out {
   }
 
   .data-table thead th {
+    background: #d9d9d9 !important;
     font-size: 9pt;
+    font-weight: 700;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .data-table td.col-model {

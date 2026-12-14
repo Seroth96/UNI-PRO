@@ -1,6 +1,6 @@
 import { makeOrder, withStageStatus } from '../testing/fixtures';
 import { currentMonth, monthLabel, toIsoDate } from './date-utils';
-import { orderAlert } from './order-alert';
+import { isLate, orderAlert } from './order-alert';
 
 describe('orderAlert', () => {
   const today = new Date(2026, 10, 30);
@@ -29,6 +29,26 @@ describe('orderAlert', () => {
   it('nie wyróżnia zamówienia z terminem dzisiejszym ani przyszłym', () => {
     expect(orderAlert(makeOrder({ deadline: '2026-11-30' }), today)).toBeNull();
     expect(orderAlert(makeOrder({ deadline: '2026-12-01' }), today)).toBeNull();
+  });
+});
+
+describe('isLate', () => {
+  const today = new Date(2026, 10, 30);
+  const past = { deadline: '2026-11-29' };
+
+  it.each(['None', 'ReadyToShip'] as const)('jest prawdą po terminie przy stanie %s, także po GOT i przy pilnym', (shippingStatus) => {
+    const order = withStageStatus(makeOrder({ ...past, shippingStatus, isUrgent: true }), 'GOT', 'Done');
+
+    expect(isLate(order, today)).toBe(true);
+  });
+
+  it.each(['Paid', 'Shipped'] as const)('jest fałszem przy stanie %s', (shippingStatus) => {
+    expect(isLate(makeOrder({ ...past, shippingStatus }), today)).toBe(false);
+  });
+
+  it('jest fałszem dla terminu dzisiejszego i przyszłego', () => {
+    expect(isLate(makeOrder({ deadline: '2026-11-30' }), today)).toBe(false);
+    expect(isLate(makeOrder({ deadline: '2026-12-01' }), today)).toBe(false);
   });
 });
 
