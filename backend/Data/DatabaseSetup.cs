@@ -61,7 +61,10 @@ public static class DatabaseSetup
     }
 
     public static DbContextOptionsBuilder UseAzureSqlServer(this DbContextOptionsBuilder options, string? connectionString) =>
-        options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure());
+        options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure(
+            maxRetryCount: 6,
+            maxRetryDelay: TimeSpan.FromSeconds(30),
+            errorNumbersToAdd: null));
 
     private static void EnsureSqliteDirectory(string? connectionString)
     {

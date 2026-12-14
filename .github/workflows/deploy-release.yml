@@ -1,0 +1,115 @@
+name: Deploy Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: SemVer MAJOR.MINOR.PATCH bez prefiksu v, np. 1.0.0
+        required: true
+        type: string
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Sprawdź gałąź i wersję
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Release można uruchomić tylko z gałęzi main."
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Wersja musi mieć format MAJOR.MINOR.PATCH bez prefiksu v, np. 1.0.0."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sprawdź, że wydanie nie istnieje
+        run: |
+          set -euo pipefail
+          existing=$(git ls-remote origin "refs/heads/release/v$VERSION" "refs/tags/v$VERSION")
+          if [ -n "$existing" ]; then
+            echo "::error::Gałąź release/v$VERSION lub tag v$VERSION już istnieje. Wydania są zablokowane: poprawkę zmerguj do main i wydaj jako kolejny patch."
+            exit 1
+          fi
+
+      - name: Zaloguj do GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Zbuduj i wypchnij obraz
+        id: image
+        run: |
+          set -euo pipefail
+          repository="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/uni-pro"
+          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            -t "$repository:v$VERSION" .
+          docker push "$repository:v$VERSION"
+          reference=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$repository:v$VERSION" |
+            grep -m 1 -F "$repository@sha256:")
+          {
+            echo "tag=$repository:v$VERSION"
+            echo "reference=$reference"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Zaloguj do Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Wdróż na produkcję
+        id: deploy
+        env:
+          CONTAINER_APP: ${{ secrets.AZURE_CONTAINER_APP_NAME }}
+          RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
+          IMAGE: ${{ steps.image.outputs.reference }}
+        run: bash .github/scripts/deploy-container-app.sh "$IMAGE" "v${VERSION//./-}"
+
+      - name: Utwórz gałąź i tag wydania
+        run: git push --atomic origin "$GITHUB_SHA:refs/heads/release/v$VERSION" "$GITHUB_SHA:refs/tags/v$VERSION"
+
+      - name: Utwórz GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.image.outputs.tag }}
+          IMAGE: ${{ steps.image.outputs.reference }}
+        run: |
+          notes="Obraz: \`$TAG\`"$'\n\n'"Wdrożony digest: \`$IMAGE\`"
+          gh release create "v$VERSION" --verify-tag --title "v$VERSION" --generate-notes --notes "$notes"
+
+      - name: Podsumowanie
+        env:
+          TAG: ${{ steps.image.outputs.tag }}
+          IMAGE: ${{ steps.image.outputs.reference }}
+          SUFFIX: ${{ steps.deploy.outputs.suffix }}
+        run: |
+          {
+            echo "## Wydano v$VERSION"
+            echo
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Obraz: \`$TAG\`"
+            echo "- Wdrożony digest: \`$IMAGE\`"
+            echo "- Sufiks rewizji: \`$SUFFIX\`"
+            echo "- Gałąź \`release/v$VERSION\` i tag \`v$VERSION\`"
+            echo
+            echo "Sprawdzony jest tylko stan rewizji. Przy 0 replikach kopia i migracja bazy mogą ruszyć dopiero przy pierwszym żądaniu."
+          } >> "$GITHUB_STEP_SUMMARY"
