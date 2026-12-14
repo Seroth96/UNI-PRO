@@ -25,9 +25,13 @@ export function showProgress(order: Pick<OrderDto, 'quantity'>, doneCount: numbe
   return order.quantity > 1 && doneCount !== null && doneCount > 0 && doneCount < order.quantity;
 }
 
+export function hasCncScope(order: Pick<OrderDto, 'cuttingParts'>): boolean {
+  return order.cuttingParts.some((part) => part.status !== 'NotApplicable');
+}
+
 export function isCncDone(order: Pick<OrderDto, 'quantity' | 'cuttingParts' | 'units'>): boolean {
   const required = order.cuttingParts.filter((part) => part.status !== 'NotApplicable');
-  if (required.length === 0 || required.some((part) => part.status !== 'Done')) {
+  if (!hasCncScope(order) || required.some((part) => part.status !== 'Done')) {
     return false;
   }
   if (order.quantity <= 1) {
