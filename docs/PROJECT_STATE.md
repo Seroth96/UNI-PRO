@@ -184,6 +184,8 @@ Skrypt czyta kopię pliku (oryginału nie zmienia), odmawia przy innej wersji mi
 - `HEALTHCHECK` z `Dockerfile` nie działa w Container Apps; sondy na `/api/health` ustawia się w usłudze.
 
 ## Wdrożenia (CD)
+Akcje GitHub we wszystkich workflowach są w wersjach działających na Node.js 24 (`checkout@v7`, `setup-dotnet@v6`, `setup-node@v7`, `upload-artifact@v7`, `azure/login@v3`).
+
 | | Staging | Produkcja |
 |---|---|---|
 | Workflow | `deploy-staging.yml` | `deploy-release.yml` |

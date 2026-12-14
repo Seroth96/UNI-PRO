@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 45
     environment: staging
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -91,7 +91,7 @@ jobs:
             echo "reference=$reference"
           } >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         if: steps.decision.outputs.should_restore == 'true'
         with:
           dotnet-version: 10.0.x
@@ -101,7 +101,7 @@ jobs:
         run: dotnet build scripts/restore-backup -c Release --nologo
 
       - name: Zaloguj do Azure
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
