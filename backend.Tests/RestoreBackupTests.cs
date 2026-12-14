@@ -1,10 +1,15 @@
 using System.IO.Compression;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Backend.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Internal;
 using RestoreBackup;
 
 namespace Backend.Tests;
@@ -174,12 +179,40 @@ public sealed class RestoreBackupTests : IDisposable
         Assert.Equal(0, await db.Orders.CountAsync());
     }
 
-    private static async Task<(int Code, string Output, string Errors)> Run(string[] args, string? connectionString)
+    [SqlServerFact]
+    public async Task Migrations_newer_than_the_backup_are_applied_to_the_restored_data()
+    {
+        var content = await Export(await SeededDatabase());
+        var target = NewDatabase("-staging");
+        await using var db = SqlServerTestSupport.Context(target);
+        await db.Database.EnsureCreatedAsync();
+
+        var result = await Run([Write(content)], target, ContextWithNewerMigration);
+
+        Assert.Equal(0, result.Code);
+        Assert.Contains($"Migracja w kopii: {db.Database.GetMigrations().Last()}", result.Output);
+        Assert.Contains($"Migracja po odtworzeniu: {NewerMigration.Id}", result.Output);
+        Assert.Equal(1, await Scalar(db, "SELECT COUNT(*) AS [Value] FROM Employees WHERE CopiedLastName = N'Nazwisko Testowe'"));
+        Assert.Equal(0, await Scalar(db, "SELECT COUNT(*) AS [Value] FROM Employees WHERE CopiedLastName IS NULL"));
+        Assert.Equal(2, await db.Orders.CountAsync());
+    }
+
+    private static SqlServerAppDbContext ContextWithNewerMigration(string connectionString)
+    {
+        var options = new DbContextOptionsBuilder<SqlServerAppDbContext>().UseAzureSqlServer(connectionString);
+#pragma warning disable EF1001
+        options.ReplaceService<IMigrationsAssembly, AssemblyWithNewerMigration>();
+#pragma warning restore EF1001
+        return new SqlServerAppDbContext((DbContextOptions<SqlServerAppDbContext>)options.Options);
+    }
+
+    private static async Task<(int Code, string Output, string Errors)> Run(
+        string[] args, string? connectionString, Func<string, SqlServerAppDbContext>? contextFactory = null)
     {
         var output = new StringWriter();
         var errors = new StringWriter();
         var delays = Enumerable.Repeat(TimeSpan.Zero, 5).ToArray();
-        var code = await RestoreCli.RunAsync(args, connectionString, output, errors, delays);
+        var code = await RestoreCli.RunAsync(args, connectionString, output, errors, delays, contextFactory);
         return (code, output.ToString(), errors.ToString());
     }
 
@@ -336,4 +369,32 @@ public sealed class RestoreBackupTests : IDisposable
         databases.Add(builder.ConnectionString);
         return databases[^1];
     }
+
+    [Migration(Id)]
+    private sealed class NewerMigration : Migration
+    {
+        public const string Id = "29990101000000_AddedAfterTheBackup";
+
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.Sql("ALTER TABLE [Employees] ADD [CopiedLastName] nvarchar(64) NULL;");
+            migrationBuilder.Sql("EXEC(N'UPDATE [Employees] SET [CopiedLastName] = [LastName]');");
+        }
+    }
+
+#pragma warning disable EF1001
+    private sealed class AssemblyWithNewerMigration(
+        ICurrentDbContext currentContext,
+        IDbContextOptions options,
+        IMigrationsIdGenerator idGenerator,
+        IDiagnosticsLogger<DbLoggerCategory.Migrations> logger)
+        : MigrationsAssembly(currentContext, options, idGenerator, logger)
+    {
+        public override IReadOnlyDictionary<string, TypeInfo> Migrations =>
+            new SortedList<string, TypeInfo>(base.Migrations.ToDictionary())
+            {
+                [NewerMigration.Id] = typeof(NewerMigration).GetTypeInfo(),
+            };
+    }
+#pragma warning restore EF1001
 }

@@ -24,7 +24,7 @@ merge do main            → Deploy Staging: obraz edge i sha-<7 znaków> → St
 ręczny "Deploy Release"  → obraz v<X.Y.Z> → Produkcja → gałąź release/vX.Y.Z + tag vX.Y.Z + GitHub Release
 ```
 
-- Przed wdrożeniem na Staging jego baza jest zasilana najnowszą dzienną kopią produkcyjną (`scripts/restore-backup`); szczegóły i wymagane sekrety w [stanie projektu](docs/PROJECT_STATE.md#zasilanie-stagingu-kopią-produkcyjną).
+- Baza Staging jest zasilana najnowszą dzienną kopią produkcyjną (`scripts/restore-backup`) tylko na żądanie, przy zmianie migracji SQL Server albo dla PR z etykietą `need-restore`; szczegóły i wymagane sekrety w [stanie projektu](docs/PROJECT_STATE.md#zasilanie-stagingu-kopią-produkcyjną).
 - Release uruchamia się w Actions z gałęzi `main`, z parametrem `version` (np. `1.0.0`).
 - Gałąź i tag powstają dopiero po udanym wdrożeniu i są zablokowane Rulesetami. Hotfix to nowy patch z `main` (np. `1.0.1`).
 - Oba środowiska dostają obraz po niezmiennym digeście `@sha256:...`, przez OIDC. Tag `latest` nie jest publikowany.

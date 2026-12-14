@@ -8,7 +8,7 @@ on:
       restore_backup:
         description: Czy odtworzyć bazę Staging z najnowszego backupu produkcyjnego
         type: boolean
-        default: true
+        default: false
 
 concurrency:
   group: deploy-staging
@@ -18,6 +18,7 @@ permissions:
   contents: read
   packages: write
   id-token: write
+  pull-requests: read
 
 jobs:
   deploy:
@@ -25,10 +26,46 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: staging
-    env:
-      RESTORE_BACKUP: ${{ github.event_name == 'push' || inputs.restore_backup }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Zdecyduj, czy odtworzyć bazę
+        id: decision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESTORE_INPUT: ${{ inputs.restore_backup }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          reason=skipped
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$RESTORE_INPUT" = "true" ]; then
+              reason=manual
+            fi
+          else
+            if ! git cat-file -e "$BEFORE^{commit}"; then
+              echo "::error::Nie ma poprzedniego commita main, więc nie da się sprawdzić zmian w migracjach. Uruchom workflow ręcznie i zdecyduj o restore_backup."
+              exit 1
+            fi
+            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- backend/Migrations/SqlServer)
+            if [ -n "$changed" ]; then
+              reason=migrations
+            else
+              labels=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[].labels[].name')
+              if grep -qx need-restore <<< "$labels"; then
+                reason="label: need-restore"
+              fi
+            fi
+          fi
+          should_restore=true
+          if [ "$reason" = "skipped" ]; then
+            should_restore=false
+          fi
+          echo "should_restore=$should_restore" >> "$GITHUB_OUTPUT"
+          echo "restore_reason=$reason" >> "$GITHUB_OUTPUT"
+          echo "Odtwarzanie bazy Staging: $reason" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Zaloguj do GHCR
         env:
@@ -55,12 +92,12 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-dotnet@v4
-        if: env.RESTORE_BACKUP == 'true'
+        if: steps.decision.outputs.should_restore == 'true'
         with:
           dotnet-version: 10.0.x
 
       - name: Zbuduj narzędzie odtwarzania
-        if: env.RESTORE_BACKUP == 'true'
+        if: steps.decision.outputs.should_restore == 'true'
         run: dotnet build scripts/restore-backup -c Release --nologo
 
       - name: Zaloguj do Azure
@@ -87,7 +124,7 @@ jobs:
 
       - name: Pobierz najnowszy backup produkcyjny
         id: backup
-        if: env.RESTORE_BACKUP == 'true'
+        if: steps.decision.outputs.should_restore == 'true'
         env:
           STORAGE_ACCOUNT: ${{ secrets.AZURE_BACKUP_STORAGE_ACCOUNT }}
         run: |
@@ -104,7 +141,7 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Dezaktywuj aktywną rewizję Stagingu
-        if: env.RESTORE_BACKUP == 'true'
+        if: steps.decision.outputs.should_restore == 'true'
         env:
           CONTAINER_APP: ${{ secrets.AZURE_CONTAINER_APP_NAME }}
           RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
@@ -120,7 +157,7 @@ jobs:
           done
 
       - name: Odtwórz bazę Stagingu
-        if: env.RESTORE_BACKUP == 'true'
+        if: steps.decision.outputs.should_restore == 'true'
         env:
           UNIPRO_RESTORE_SQLSERVER: ${{ secrets.AZURE_STAGING_SQL_CONNECTION_STRING }}
         run: dotnet run --project scripts/restore-backup -c Release --no-build -- /tmp/latest-backup.json.gz
