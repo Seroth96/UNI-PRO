@@ -60,7 +60,6 @@
       <app-attendance-rates
         [employee]="employee"
         [defaultFrom]="firstDay()"
-        closeLabel="Wróć do wynagrodzeń"
         (changed)="changed.emit()"
         (closed)="editingId.set(null)"
       />

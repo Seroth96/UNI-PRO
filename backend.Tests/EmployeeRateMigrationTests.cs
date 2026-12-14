@@ -9,7 +9,7 @@ namespace Backend.Tests;
 public class EmployeeRateMigrationTests
 {
     [Fact]
-    public async Task Sqlite_migration_gives_every_employee_a_starting_rate()
+    public async Task Sqlite_migrations_leave_no_automatic_rates()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -18,8 +18,33 @@ public class EmployeeRateMigrationTests
         await AssertBackfill(db);
     }
 
+    [Fact]
+    public async Task Sqlite_migration_removes_only_automatic_rates()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+
+        await AssertCleanup(db);
+    }
+
     [SqlServerFact]
-    public async Task Sql_server_migration_gives_every_employee_a_starting_rate()
+    public async Task Sql_server_migration_removes_only_automatic_rates()
+    {
+        var connectionString = SqlServerTestSupport.NewDatabase();
+        try
+        {
+            await using var db = SqlServerTestSupport.Context(connectionString);
+            await AssertCleanup(db);
+        }
+        finally
+        {
+            SqlServerTestSupport.Drop(connectionString);
+        }
+    }
+
+    [SqlServerFact]
+    public async Task Sql_server_migrations_leave_no_automatic_rates()
     {
         var connectionString = SqlServerTestSupport.NewDatabase();
         try
@@ -58,7 +83,35 @@ public class EmployeeRateMigrationTests
             Assert.Equal(new DateOnly(2000, 1, 1), x.EffectiveFrom);
             Assert.Equal(0m, x.HourlyRate);
             Assert.Equal(2m, x.HourlyBonusRate);
-            Assert.Null(x.RemovedAt);
+            Assert.NotNull(x.RemovedAt);
         });
+    }
+
+    private static async Task AssertCleanup(AppDbContext db)
+    {
+        var migrations = db.Database.GetMigrations().ToList();
+        var index = migrations.FindIndex(x => x.EndsWith("_RemoveStartingEmployeeRates", StringComparison.Ordinal));
+        await db.GetService<IMigrator>().MigrateAsync(migrations[index - 1]);
+        var removedBefore = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var start = new DateOnly(2000, 1, 1);
+        EmployeeRate Rate(DateOnly from, decimal hourly, decimal bonus, DateTime? removedAt = null) =>
+            new() { EffectiveFrom = from, HourlyRate = hourly, HourlyBonusRate = bonus, RemovedAt = removedAt };
+        Employee Person(params EmployeeRate[] rates) => new() { FirstName = "A", LastName = "Test", Rates = [.. rates] };
+        db.Employees.AddRange(
+            Person(Rate(start, 0m, 2m), Rate(new DateOnly(2026, 5, 1), 0m, 2m)),
+            Person(Rate(start, 12m, 2m)),
+            Person(Rate(start, 0m, 3m)),
+            Person(Rate(start, 0m, 2m, removedBefore)));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        await db.Database.MigrateAsync();
+
+        var rates = await db.EmployeeRates.AsNoTracking().OrderBy(x => x.Id).ToListAsync();
+        Assert.Equal(5, rates.Count);
+        Assert.Equal(
+            [(start, 0m, 2m), (start, 0m, 2m)],
+            rates.Where(x => x.RemovedAt is not null).Select(x => (x.EffectiveFrom, x.HourlyRate, x.HourlyBonusRate)));
+        Assert.Contains(rates, x => x.RemovedAt == removedBefore);
     }
 }

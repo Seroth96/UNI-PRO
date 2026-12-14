@@ -6,9 +6,6 @@
       <p class="error-banner" role="alert">{{ message }}</p>
     }
 
-    @if (ratesOf(); as employee) {
-      <app-attendance-rates [employee]="employee" (changed)="changed.emit()" (closed)="ratesOf.set(null)" />
-    } @else {
     <table class="admin-table">
       <thead>
         <tr>
@@ -37,7 +34,6 @@
               <td>{{ employee.isActive ? 'Tak' : 'Nie' }}</td>
               <td class="actions">
                 <button type="button" class="link" [disabled]="editing() !== null" (click)="startEdit(employee)">Edytuj</button>
-                <button type="button" class="link" [disabled]="editing() !== null" (click)="ratesOf.set(employee)">Stawki</button>
                 <button type="button" class="link danger" [disabled]="editing() !== null" (click)="askDelete(employee)">Usuń</button>
               </td>
             </tr>
@@ -50,7 +46,6 @@
       <button type="button" class="primary" [disabled]="editing() !== null" (click)="startAdd()">+ Dodaj pracownika</button>
       <button type="button" class="secondary" (click)="closed.emit()">Zamknij</button>
     </div>
-    }
   </div>
 </div>
 
