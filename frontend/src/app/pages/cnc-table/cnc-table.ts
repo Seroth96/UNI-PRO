@@ -10,7 +10,7 @@ import { OrderAlert, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
 import { fillerCount } from '../../shared/print-rows';
-import { mergeSavedPart, replaceOrder, setPartStatus, setUnitPartStatus, showProgress } from '../../shared/order-units';
+import { isCncDone, mergeSavedPart, replaceOrder, setPartStatus, setUnitPartStatus, showProgress } from '../../shared/order-units';
 import { isLocked } from '../../shared/order-shipping';
 import { UnitExpansion } from '../../shared/unit-expansion';
 import { StatusCell } from '../../shared/status-cell';
@@ -26,6 +26,7 @@ interface CncRow {
   readonly order: OrderDto;
   readonly visible: boolean;
   readonly alert: OrderAlert | null;
+  readonly ready: boolean;
   readonly material: MaterialBadge | null;
   readonly carriedFrom: string | null;
   readonly cells: readonly (CncCell | null)[];
@@ -93,6 +94,7 @@ export class CncTablePage {
       order,
       visible: this.filters.matches(order),
       alert: orderAlert(order, this.today),
+      ready: isCncDone(order),
       carriedFrom: isCarriedOver(order.productionMonth, selectedMonth) ? monthShort(order.productionMonth) : null,
       material: materialBadge(order, materials),
       cells: columns.map((column) => pickCell(column, order)),

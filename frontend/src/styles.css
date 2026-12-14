@@ -133,8 +133,10 @@ button.link.danger {
   font-size: 0.8rem;
 }
 
-.production-table tr.ready td {
-  background: var(--status-done-bg) !important;
+@media screen {
+  .data-table tr.ready td {
+    background: var(--status-done-bg) !important;
+  }
 }
 
 .production-table tr.shipped td {
@@ -561,13 +563,6 @@ td.filtered-out {
     height: auto;
     padding-left: 1pt !important;
     font-size: 7pt !important;
-  }
-
-  .data-table tr.urgent td,
-  .data-table tr.overdue td {
-    background: var(--alert-bg) !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
   }
 
   .material {

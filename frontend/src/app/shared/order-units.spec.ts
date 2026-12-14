@@ -1,7 +1,9 @@
-import { CNC_PARTS, makeCncOrder, makeOrder, makeUnits } from '../testing/fixtures';
+import { OrderDto, ProductionTaskStatus } from '../models/api.models';
+import { CNC_PARTS, makeCncOrder, makeOrder, makeUnits, withPartStatus } from '../testing/fixtures';
 import { currentMonth } from './date-utils';
 import {
   aggregateStatus,
+  isCncDone,
   mergeSavedStage,
   replaceOrder,
   setPartStatus,
@@ -187,6 +189,49 @@ describe('order-units', () => {
 
     it('opcja druku sztuk jest domyślnie wyłączona', () => {
       expect(new UnitExpansion().printUnits()).toBe(false);
+    });
+  });
+
+  describe('isCncDone', () => {
+    const withRequired = (status: ProductionTaskStatus, quantity = 1): OrderDto => {
+      const base = makeCncOrder('WP', { quantity });
+      return {
+        ...base,
+        cuttingParts: base.cuttingParts.map((part) => (part.status === 'NotApplicable' ? part : { ...part, status })),
+      };
+    };
+
+    it('jest prawdą, gdy wszystkie części inne niż „Nie dotyczy” są gotowe', () => {
+      expect(isCncDone(withRequired('Done'))).toBe(true);
+    });
+
+    it.each(['Todo', 'InProgress'] as const)('jest fałszem, gdy choć jedna wymagana część ma status %s', (status) => {
+      expect(isCncDone(withPartStatus(withRequired('Done'), 'TW', status))).toBe(false);
+    });
+
+    it('jest fałszem bez żadnej wymaganej części', () => {
+      expect(isCncDone(makeCncOrder('WT', { quantity: 1 }))).toBe(false);
+      expect(isCncDone(makeOrder({ quantity: 1, cuttingParts: [] }))).toBe(false);
+    });
+
+    it('liczy faktyczne statusy w zamówieniu, a nie przypisania domyślne typu', () => {
+      expect(isCncDone(withPartStatus(withRequired('Done'), 'PNK', 'Todo'))).toBe(false);
+      expect(isCncDone(withPartStatus(withRequired('Done'), 'TW', 'NotApplicable'))).toBe(true);
+      expect(isCncDone(withPartStatus(makeCncOrder('WT', { quantity: 1 }), 'TW', 'Done'))).toBe(true);
+    });
+
+    it('dla wielu sztuk wymaga gotowości każdej sztuki', () => {
+      const done = makeUnits(withRequired('Done', 3));
+      expect(isCncDone(done)).toBe(true);
+      expect(isCncDone(setUnitPartStatus(done, 3, 1, 'InProgress'))).toBe(false);
+      expect(isCncDone(setUnitPartStatus(done, 3, 1, 'NotApplicable'))).toBe(false);
+    });
+
+    it('dla wielu sztuk nie ufa samemu wierszowi głównemu', () => {
+      const done = makeUnits(withRequired('Done', 3));
+      const stale = setUnitPartStatus(done, 2, 1, 'Todo');
+      expect(isCncDone({ ...stale, cuttingParts: done.cuttingParts })).toBe(false);
+      expect(isCncDone({ ...done, units: done.units.slice(0, 2) })).toBe(false);
     });
   });
 });
