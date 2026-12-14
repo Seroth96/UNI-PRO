@@ -35,6 +35,7 @@ jobs:
           repository="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/uni-pro"
           tag="sha-${GITHUB_SHA::7}"
           docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --build-arg APP_VERSION=edge --build-arg "GIT_SHA=${GITHUB_SHA::7}" \
             -t "$repository:$tag" -t "$repository:edge" .
           docker push "$repository:$tag"
           docker push "$repository:edge"
@@ -59,7 +60,7 @@ jobs:
           CONTAINER_APP: ${{ secrets.AZURE_CONTAINER_APP_NAME }}
           RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
           IMAGE: ${{ steps.image.outputs.reference }}
-        run: bash .github/scripts/deploy-container-app.sh "$IMAGE" "edge-${GITHUB_SHA::7}"
+        run: bash .github/scripts/deploy-container-app.sh "$IMAGE" "edge-${GITHUB_SHA::7}" Staging
 
       - name: Podsumowanie
         env:

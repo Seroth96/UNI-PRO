@@ -33,7 +33,7 @@ README.md                      opis projektu, uruchomienie, proces zespołu agen
 UniPro.slnx                    rozwiązanie .NET
 Directory.Build.props          UseAppHost=false (bez generowania lokalnych .exe)
 Dockerfile                     multi-stage: Angular, publish .NET, aspnet 10 (alpine)
-docker-compose.yml             lokalny sandbox: serwis unipro, port 8080, wolumen ./data
+docker-compose.yml             lokalny sandbox: serwis unipro, port 8080, wolumen ./data, App__Environment=Local
 .dockerignore                  wykluczenia kontekstu budowania
 ```
 
@@ -41,6 +41,7 @@ docker-compose.yml             lokalny sandbox: serwis unipro, port 8080, wolume
 | Metoda | Ścieżka | Opis |
 |---|---|---|
 | GET | `/api/health` | `{ status: "ok", database: bool }`, sprawdza dostępność bazy przez otwarcie połączenia; dostępny bez nagłówka Easy Auth. Frontend (`HealthService`) pyta raz przy starcie i po każdym powrocie na kartę, bez cyklicznego odpytywania |
+| GET | `/api/app-info` | `{ environment, version, commitSha }`; `environment` to `App:Environment` (`Staging`, `Local`, `Production`, bez rozróżniania wielkości liter; inna wartość daje `Production`), a bez niej `Local` w trybie Development i `Production` poza nim; `version` i `commitSha` to `App:Version` i `App:CommitSha` (domyślnie `dev` i `local`). Chroniony nagłówkiem Easy Auth jak pozostałe `/api/*`. Frontend (`AppInfoService`) pyta raz przy starcie |
 | GET | `/api/dictionaries` | komplet słowników w jednym żądaniu: `fanTypes`, `cuttingParts`, `fanTypeParts`, `productionStages`, `materials`, posortowane po `DisplayOrder` |
 | GET | `/api/dictionaries/fan-types` | typy wentylatorów / zleceń (`WP`, `WPM`, `WT`, `USLUGA`) |
 | GET | `/api/dictionaries/materials` | materiały (`CZ` stal czarna, domyślny, `304`, `316`) |
@@ -185,6 +186,7 @@ Skrypt czyta kopię pliku (oryginału nie zmienia), odmawia przy innej wersji mi
 - **Release:** Actions → „Deploy Release” → gałąź `main`, `version` w formacie `MAJOR.MINOR.PATCH` bez `v`. Przed buildem workflow odrzuca inną gałąź, zły format oraz istniejącą gałąź `release/v<wersja>` lub tag `v<wersja>`. Dopiero po udanym wdrożeniu tworzy gałąź `release/v<wersja>`, tag `v<wersja>` i GitHub Release z tagiem obrazu i digestem.
 - **Zablokowane wydania:** Rulesety na GitHubie blokują zmianę i usunięcie gałęzi `release/*` i tagów `v*`. Na gałęziach release nikt nie pracuje. Hotfix to zwykły PR do `main` i release z kolejnym numerem patch, np. `1.0.1`.
 - **Digest:** wdrożenie zawsze wskazuje `ghcr.io/seroth96/uni-pro@sha256:...`, więc restart i zimny start nie podmieniają wersji. Tag `latest` nie jest publikowany. Żaden workflow nie czeka na CI z `main`; zmiany trafiają tam przez PR z wymaganymi checkami.
+- **Wersja i środowisko:** `Dockerfile` przyjmuje build-args `APP_VERSION` (domyślnie `dev`) i `GIT_SHA` (domyślnie `local`) i zapisuje je w obrazie jako `App__Version` i `App__CommitSha`. Staging buduje z `edge`, release z `v<wersja>`, oba z 7 znakami SHA. Środowiska nie ma w obrazie: `deploy-container-app.sh` dostaje je jako trzeci argument (`Staging` albo `Production`) i przy każdym wdrożeniu ustawia zmienną `App__Environment` przez `--set-env-vars`, więc pozostałe zmienne aplikacji zostają.
 - **Weryfikacja:** `.github/scripts/deploy-container-app.sh` czeka do 10 minut, aż aplikacja ma `provisioningState = Succeeded`, rewizja `Provisioned` i jest `latestReadyRevisionName`. Nie odpytuje aplikacji po HTTP (blokuje to Easy Auth). Przy 0 replikach kopia i migracja mogą ruszyć dopiero przy pierwszym żądaniu, więc zielone wdrożenie nie dowodzi udanej migracji: po releasie otwórz aplikację i sprawdź logi.
 - **Ponowienie:** gdy rewizja o danym sufiksie już istnieje, kolejna dostaje dopisek `-r<numer runu>-<próba>`. Ponowiony release przed utworzeniem tagu buduje obraz od nowa (nowy digest pod tym samym tagiem `v<wersja>`).
 - **Release przerwany po wdrożeniu:** jeśli gałąź i tag nie powstały, uruchom ponownie nieudany job albo utwórz je ręcznie na wdrożonym commicie. Jeśli powstały, a brakuje GitHub Release, dokończ sam Release (ponowne uruchomienie odrzuci istniejącą wersję). Digest jest w logu kroku budowania obrazu.
@@ -210,11 +212,11 @@ Agent QA działa w `qa-agent` z tokenem tylko do odczytu i `--permission-mode by
 **Ochrona przed wyciekiem** (repozytorium jest publiczne):
 - `secret-guard` skanuje linie dodane w PR względem `main`: adresy usług Azure z konkretną nazwą, fragmenty connection stringów i kluczy z wartością oraz adresy e-mail spoza `example.com` i `users.noreply.github.com`. Placeholder w nawiasach ostrych przechodzi. W logu jest tylko plik i linia, bez wartości.
 - `opus-review` traktuje każdy wyciek (także nazwy zasobów, GUID-y z Entra ID i dane z produkcji) jako `[BLOCKER]`.
-- Skan nie cofa publikacji: wypchnięty sekret trzeba zmienić. `secret-guard` nie jest wymaganym checkiem, więc sprawdź go przed merge.
+- Skan nie cofa publikacji: wypchnięty sekret trzeba zmienić. `secret-guard` jest wymaganym checkiem na `main`.
 
 **Poprawki (Wariant A):** bez automatycznych pętli naprawczych; poprawka to kolejny commit na tej samej gałęzi, który uruchamia pipeline od nowa.
 
-**Ograniczenia:** review i QA działają tylko dla PR właściciela i współpracowników, więc PR otwarty przez `claude[bot]` (etykieta `approved`, `@claude`) je pomija. Wymagane checki w branch protection: `backend`, `frontend`, `migration-guard`, `sqlserver`, `qa-verify`. GitHub uznaje pominięty job za zaliczony, więc czerwony `opus-review` (który pomija `qa-agent` i `qa-verify`) sam nie blokuje merge: sprawdź go przed scaleniem.
+**Ograniczenia:** review i QA działają tylko dla PR właściciela i współpracowników, więc PR otwarty przez `claude[bot]` (etykieta `approved`, `@claude`) je pomija. Wymagane checki w branch protection: `backend`, `frontend`, `migration-guard`, `sqlserver`, `secret-guard`, `qa-verify`. GitHub uznaje pominięty job za zaliczony, więc czerwony `opus-review` (który pomija `qa-agent` i `qa-verify`) sam nie blokuje merge: sprawdź go przed scaleniem.
 
 ## Widoki frontendu
 Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w Dockerze jest serwowany przez backend). Interfejs jest w całości po polsku, daty w formacie `dd.MM.yyyy` (locale `pl-PL`).
@@ -230,6 +232,12 @@ Frontend używa proxy `frontend/proxy.conf.json` do `http://localhost:5241` (w D
 **Druk bez nagłówków przeglądarki (wszystkie widoki):** globalny `@page` ma `margin: 0` oraz `content: none` dla `@top-left`, `@top-right`, `@bottom-left` i `@bottom-right`, więc przeglądarka nie ma miejsca na tytuł karty, adres, numer strony i datę (Edge i Firefox). Dawny margines 7 mm jest wypełnieniem kontenera `main` (`app.css`, `@media print`) z `box-decoration-break: clone`, więc powtarza się na każdej wydrukowanej stronie. Test w Edge: eksport PDF z włączonym nagłówkiem i stopką nie pokazuje żadnych napisów w rogach. Firefox nie rysuje nagłówka ani stopki w eksporcie bez okna (Marionette), więc tam opiera się to na `margin: 0` (Firefox w tym przypadku nie ma gdzie ich umieścić); układ stron sprawdzony w obu przeglądarkach.
 
 **Layout (`app.ts`):** górny pasek `#1B2A8F` z logo UNI-PRO (`frontend/public/logo.png`, serwowane jako `/logo.png`), zakładki `Produkcja`, `Detale CNC`, `Słowniki`, `Obecność` (czcionka 600, aktywna 700) i kropka statusu API (`/api/health`, sprawdzana przy starcie i po powrocie na kartę: zielona, żółta gdy baza niedostępna, czerwona gdy API nie odpowiada, tooltip z opisem).
+
+**Środowisko i wersja** (`AppInfoService`, jedno `GET /api/app-info` na załadowanie strony; przy błędzie nie ma banera, stopki ani prefiksu):
+- **Staging:** nad paskiem bursztynowy baner „STAGING – środowisko testowe” z ciemnym tekstem, a pasek nawigacji ma bursztynową dolną krawędź.
+- **Stopka** (wszystkie środowiska): jedna wyciszona linia, na produkcji `<wersja> · <commit>`, na Stagingu i lokalnie `STAGING|LOCAL · <wersja> · <commit>`.
+- **Tytuł karty** (`shared/environment-title-strategy.ts`): prefiks `[STAGING] ` lub `[LOCAL] ` na każdej trasie, na produkcji bez prefiksu.
+- **Wysokość i druk:** `app-root` to kolumna flex na wysokość okna (baner, pasek, `main`, stopka). Przewija się `main`, a nie okno; strony z `.page` wypełniają `main` (minimum `24rem`), więc tabele przewijają się w środku, a legenda zostaje na dole. W `@media print` układ wraca do zwykłego przepływu blokowego, a baner i stopka są ukryte.
 
 **Karta przeglądarki:** tytuł domyślny „UNI-PRO – system produkcji”, tytuły tras w formie „Produkcja – UNI-PRO” (`app.routes.ts`), `lang="pl"`, `theme-color` `#1B2A8F`. Ikony w `frontend/public/`: `favicon.ico`, `favicon.png`, `apple-touch-icon.png` (napis „UNI” nad „PRO” w dwóch wierszach, granat `#313280` na żółtym `#FFED00`, kolory z logo; do zastąpienia, jeśli powstanie oficjalna ikona kwadratowa). Adresy ikon w `index.html` mają `?v=2`, bo przeglądarki trzymają favicony w cache bardzo długo: po zmianie ikon podbij numer wersji.
 

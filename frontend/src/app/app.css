@@ -1,4 +1,21 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.staging-banner {
+  flex: none;
+  padding: 0.25rem 1.25rem;
+  background: #ffb300;
+  color: #1a1a1a;
+  font-weight: 700;
+  text-align: center;
+}
+
 .topbar {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 1.5rem;
@@ -6,6 +23,10 @@
   height: 3.25rem;
   background: var(--primary);
   color: #fff;
+}
+
+.topbar.staging {
+  border-bottom: 4px solid #ffb300;
 }
 
 .brand {
@@ -68,15 +89,40 @@ nav a.active {
 }
 
 main {
-  padding: 1rem 1.25rem 2rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem 1.25rem 0.5rem;
+}
+
+.app-footer {
+  flex: none;
+  overflow: hidden;
+  padding: 0.15rem 1.25rem 0.25rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media print {
-  .topbar {
+  :host {
+    display: block;
+    height: auto;
+  }
+
+  .staging-banner,
+  .topbar,
+  .app-footer {
     display: none;
   }
 
   main {
+    display: block;
+    overflow: visible;
     padding: 7mm;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;

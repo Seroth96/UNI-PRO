@@ -60,6 +60,7 @@ jobs:
           set -euo pipefail
           repository="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/uni-pro"
           docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --build-arg "APP_VERSION=v$VERSION" --build-arg "GIT_SHA=${GITHUB_SHA::7}" \
             -t "$repository:v$VERSION" .
           docker push "$repository:v$VERSION"
           reference=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$repository:v$VERSION" |
@@ -82,7 +83,7 @@ jobs:
           CONTAINER_APP: ${{ secrets.AZURE_CONTAINER_APP_NAME }}
           RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
           IMAGE: ${{ steps.image.outputs.reference }}
-        run: bash .github/scripts/deploy-container-app.sh "$IMAGE" "v${VERSION//./-}"
+        run: bash .github/scripts/deploy-container-app.sh "$IMAGE" "v${VERSION//./-}" Production
 
       - name: Utwórz gałąź i tag wydania
         run: git push --atomic origin "$GITHUB_SHA:refs/heads/release/v$VERSION" "$GITHUB_SHA:refs/tags/v$VERSION"

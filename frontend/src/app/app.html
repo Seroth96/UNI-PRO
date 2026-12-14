@@ -1,4 +1,8 @@
-<header class="topbar">
+@if (appInfo.isStaging()) {
+  <div class="staging-banner">STAGING – środowisko testowe</div>
+}
+
+<header class="topbar" [class.staging]="appInfo.isStaging()">
   <a class="brand" routerLink="/produkcja">
     <img class="logo" src="logo.png" alt="UNI-PRO" width="135" height="36" />
   </a>
@@ -20,3 +24,7 @@
 <main>
   <router-outlet />
 </main>
+
+@if (appInfo.versionLine(); as line) {
+  <footer class="app-footer">{{ line }}</footer>
+}
