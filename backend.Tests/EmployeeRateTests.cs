@@ -61,6 +61,19 @@ public class EmployeeRateTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Half_a_grosz_is_rounded_up_in_the_monthly_pay()
+    {
+        var id = await CreateEmployee();
+        (await Add(id, new { effectiveFrom = "2026-05-01", hourlyRate = 10.01m, hourlyBonusRate = 0.01m })).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/attendance/{id}/2026-05-04", new { status = "Present", startTime = "07:00", endTime = "07:30" }))
+            .EnsureSuccessStatusCode();
+
+        var pay = await Pay(id, "2026-05");
+
+        Assert.Equal((0.5m, 5.01m, 0.01m, 5.02m), (pay.WorkHours, pay.BasePay, pay.BonusPay, pay.Total));
+    }
+
+    [Fact]
     public async Task Employee_list_does_not_expose_rates()
     {
         await CreateEmployee();
