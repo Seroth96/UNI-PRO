@@ -247,7 +247,7 @@ jobs:
               if jq -r '.body // empty' review-input/pr.json | grep -q '^## Uwagi NIT'; then
                 echo 'Runda poprawek `[NIT]` jest już za tym PR: tych uwag nie trzeba poprawiać.'
               else
-                echo 'Uwagi `[NIT]` czekają na jedną rundę poprawek przed merge (w opisie PR nie ma jeszcze sekcji `## Uwagi NIT`).'
+                echo 'Uwagi `[NIT]` czekają na jedną rundę poprawek przed merge (gdy startował ten przebieg, w opisie PR nie było sekcji `## Uwagi NIT`).'
               fi
               echo
             fi
