@@ -9,6 +9,7 @@ public static class AttendanceEndpoints
 {
     private const int NameMaxLength = 64;
     private const int NotesMaxLength = 500;
+    private const string DayOffMessage = "W weekendy i święta można wpisać tylko godziny pracy.";
     private static readonly TimeOnly DefaultStart = new(7, 0);
     private static readonly TimeOnly DefaultEnd = new(15, 0);
 
@@ -123,13 +124,16 @@ public static class AttendanceEndpoints
         }
 
         var last = first.AddMonths(1).AddDays(-1);
-        var entries = await db.AttendanceEntries.AsNoTracking().Active()
-            .Where(x => x.Date >= first && x.Date <= last)
-            .OrderBy(x => x.Date)
-            .ToListAsync(ct);
+        var entries = (await db.AttendanceEntries.AsNoTracking().Active()
+                .Where(x => x.Date >= first && x.Date <= last)
+                .OrderBy(x => x.Date)
+                .ToListAsync(ct))
+            .Where(WorkCalendar.Counts)
+            .ToList();
 
+        var withEntries = entries.Select(x => x.EmployeeId).Distinct().ToList();
         var employees = await db.Employees.AsNoTracking().Active()
-            .Where(x => x.IsActive || db.AttendanceEntries.Active().Any(e => e.EmployeeId == x.Id && e.Date >= first && e.Date <= last))
+            .Where(x => x.IsActive || withEntries.Contains(x.Id))
             .OrderBy(x => x.DisplayOrder).ThenBy(x => x.LastName).ThenBy(x => x.FirstName).ThenBy(x => x.Id)
             .ToListAsync(ct);
 
@@ -172,7 +176,7 @@ public static class AttendanceEndpoints
             return Results.NotFound();
         }
 
-        var errors = ValidateEntry(request);
+        var errors = ValidateEntry(request, day);
         if (errors.Count > 0)
         {
             return Results.ValidationProblem(errors);
@@ -263,13 +267,17 @@ public static class AttendanceEndpoints
         return errors;
     }
 
-    private static Dictionary<string, string[]> ValidateEntry(AttendanceEntryRequest request)
+    private static Dictionary<string, string[]> ValidateEntry(AttendanceEntryRequest request, DateOnly day)
     {
         Dictionary<string, string[]> errors = new();
 
         if (request.Status is null || !Enum.IsDefined(request.Status.Value))
         {
             errors["status"] = ["Status jest wymagany."];
+        }
+        else if (request.Status != AttendanceStatus.Present && WorkCalendar.IsDayOff(day))
+        {
+            errors["status"] = [DayOffMessage];
         }
 
         if (request.Status == AttendanceStatus.Present)

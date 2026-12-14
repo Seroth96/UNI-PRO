@@ -186,7 +186,7 @@ public class MonthLockTests(LockedMonthsApiFactory factory) : IClassFixture<Lock
         var employeeId = (await created.Content.ReadFromJsonAsync<EmployeeDto>(OrdersTestSupport.Json))!.Id;
         var body = new { status = "Vacation" };
 
-        foreach (var date in new[] { "2026-12-05", "2026-11-30", "2026-10-01" })
+        foreach (var date in new[] { "2026-12-04", "2026-11-30", "2026-10-01" })
         {
             Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/attendance/{employeeId}/{date}", body)).StatusCode);
         }
