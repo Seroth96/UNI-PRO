@@ -424,4 +424,56 @@ describe('CncTablePage', () => {
 
     expect(row().classList.contains('ready')).toBe(false);
   });
+
+  const late = { quantity: 1, deadline: '2020-01-01' } as const;
+  const allDone = (order: OrderDto): OrderDto => ({
+    ...order,
+    cuttingParts: order.cuttingParts.map((part) => (part.status === 'NotApplicable' ? part : { ...part, status: 'Done' as const })),
+  });
+  const alertState = (fixture: ComponentFixture<CncTablePage>): (readonly [boolean, boolean, boolean, string | null])[] =>
+    Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row):not(.print-filler)')).map(
+      (row) => [row.classList.contains('urgent'), row.classList.contains('overdue'), row.classList.contains('ready'), row.getAttribute('title')] as const,
+    );
+
+  it('nie alarmuje o terminie ani pilności, gdy wszystkie wymagane części są gotowe', async () => {
+    const fixture = await setup([
+      allDone(makeCncOrder('WP', { id: 1, ...late })),
+      allDone(makeCncOrder('WP', { id: 2, ...late, isUrgent: true })),
+      makeUnits(allDone(makeCncOrder('WP', { id: 3, ...late, quantity: 2 }))),
+    ]);
+
+    expect(alertState(fixture)).toEqual([
+      [false, false, true, null],
+      [false, false, true, null],
+      [false, false, true, null],
+    ]);
+  });
+
+  it('zostawia neutralny wiersz, w którym wszystkie części to „Nie dotyczy”', async () => {
+    const fixture = await setup([
+      makeCncOrder('WT', { id: 1, ...late }),
+      makeCncOrder('WT', { id: 2, ...late, isUrgent: true }),
+    ]);
+
+    expect(alertState(fixture)).toEqual([
+      [false, false, false, null],
+      [false, false, false, null],
+    ]);
+  });
+
+  it('zdejmuje alert po wycięciu ostatniej części i przywraca go, gdy zapis się nie powiedzie', async () => {
+    const order = allDone(makeCncOrder('WP', { id: 1, ...late }));
+    const fixture = await setup([
+      { ...order, cuttingParts: order.cuttingParts.map((part) => (part.code === 'TW' ? { ...part, status: 'InProgress' as const } : part)) },
+    ]);
+    expect(alertState(fixture)).toEqual([[false, true, false, 'Termin minął']]);
+
+    rowButtons(fixture, 0)[1].click();
+    fixture.detectChanges();
+
+    expect(alertState(fixture)).toEqual([[false, false, true, null]]);
+    http.expectOne('/api/orders/1/cutting-parts/2').flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(alertState(fixture)).toEqual([[false, true, false, 'Termin minął']]);
+  });
 });

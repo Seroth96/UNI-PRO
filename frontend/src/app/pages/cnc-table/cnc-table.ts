@@ -10,7 +10,7 @@ import { OrderAlert, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
 import { fillerCount } from '../../shared/print-rows';
-import { isCncDone, mergeSavedPart, replaceOrder, setPartStatus, setUnitPartStatus, showProgress } from '../../shared/order-units';
+import { hasCncScope, isCncDone, mergeSavedPart, replaceOrder, setPartStatus, setUnitPartStatus, showProgress } from '../../shared/order-units';
 import { isLocked } from '../../shared/order-shipping';
 import { UnitExpansion } from '../../shared/unit-expansion';
 import { StatusCell } from '../../shared/status-cell';
@@ -90,19 +90,22 @@ export class CncTablePage {
     const columns = this.columns();
     const materials = this.materials();
     const selectedMonth = this.filters.month();
-    return this.orders().map((order) => ({
-      order,
-      visible: this.filters.matches(order),
-      alert: orderAlert(order, this.today),
-      ready: isCncDone(order),
-      carriedFrom: isCarriedOver(order.productionMonth, selectedMonth) ? monthShort(order.productionMonth) : null,
-      material: materialBadge(order, materials),
-      cells: columns.map((column) => pickCell(column, order)),
-      units: order.units.map((unit) => ({
-        unitNumber: unit.unitNumber,
-        cells: columns.map((column) => unit.cuttingParts.find((part) => part.cuttingPartId === column.part.id)?.status ?? null),
-      })),
-    }));
+    return this.orders().map((order) => {
+      const ready = isCncDone(order);
+      return {
+        order,
+        visible: this.filters.matches(order),
+        alert: !ready && hasCncScope(order) ? orderAlert(order, this.today) : null,
+        ready,
+        carriedFrom: isCarriedOver(order.productionMonth, selectedMonth) ? monthShort(order.productionMonth) : null,
+        material: materialBadge(order, materials),
+        cells: columns.map((column) => pickCell(column, order)),
+        units: order.units.map((unit) => ({
+          unitNumber: unit.unitNumber,
+          cells: columns.map((column) => unit.cuttingParts.find((part) => part.cuttingPartId === column.part.id)?.status ?? null),
+        })),
+      };
+    });
   });
 
   protected readonly fillerRows = computed(() => fillerCount(this.rows().length));
