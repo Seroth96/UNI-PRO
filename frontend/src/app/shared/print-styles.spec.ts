@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { App } from '../app';
 import { CncTablePage } from '../pages/cnc-table/cnc-table';
 import { ProductionTablePage } from '../pages/production-table/production-table';
+import { CNC_DICTIONARY, makeCncOrder } from '../testing/fixtures';
 import { printPageRule } from './print-page';
 
 const allCss = (): string => Array.from(document.querySelectorAll('style')).map((style) => style.textContent ?? '').join('\n');
@@ -96,6 +97,19 @@ describe('style wydruku i nawigacji', () => {
 
     expect(styles).toMatch(/nav\[[^\]]+\]\s+a\[[^\]]+\]\s*\{[^}]*font-weight:\s*600/);
     expect(styles).toMatch(/nav\[[^\]]+\]\s+a\.active\[[^\]]+\]\s*\{[^}]*font-weight:\s*700/);
+  });
+
+  it('nie zostawia kolorowego tła za ikoną statusu na wydruku', async () => {
+    await TestBed.configureTestingModule({
+      imports: [CncTablePage],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    TestBed.createComponent(CncTablePage).detectChanges();
+    TestBed.inject(HttpTestingController).expectOne('/api/dictionaries').flush(CNC_DICTIONARY);
+    TestBed.inject(HttpTestingController).expectOne((request) => request.url === '/api/orders').flush([makeCncOrder('WP')]);
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(printCss()).toMatch(/\.cell\[[^\]]+\]\s+app-status-icon\[[^\]]+\]\s*\{\s*background:\s*none/);
   });
 
   it('nie barwi teł wierszy na wydruku żadnej tabeli, a na ekranie zostawia zielone i różowe podświetlenie', async () => {
