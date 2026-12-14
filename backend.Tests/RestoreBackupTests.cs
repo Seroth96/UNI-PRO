@@ -309,6 +309,7 @@ public sealed class RestoreBackupTests : IDisposable
                 StartTime = new TimeOnly(7, 0),
                 EndTime = new TimeOnly(14, 15),
             },
+            new AttendanceEntry { Date = new DateOnly(2026, 12, 2), Status = AttendanceStatus.Vacation, RemovedAt = Moment() },
             new AttendanceEntry { Date = new DateOnly(2026, 12, 2), Status = AttendanceStatus.SickLeave },
         ];
         employee.Rates =

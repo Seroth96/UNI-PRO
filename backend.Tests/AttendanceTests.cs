@@ -187,7 +187,7 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task ClearEntry_RemovesTheDayAndIsIdempotent()
+    public async Task ClearEntry_HidesTheDayKeepsTheRowAndIsIdempotent()
     {
         var id = await CreateEmployee("Iga", "Czysta");
         await Save(id, "2026-05-04", new { status = "Vacation" });
@@ -196,6 +196,44 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/attendance/{id}/2026-05-04")).StatusCode);
 
         Assert.Empty(Assert.Single((await Month("2026-05")).Employees, x => x.Id == id).Entries);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var removed = await db.AttendanceEntries.SingleAsync(x => x.EmployeeId == id);
+        Assert.NotNull(removed.RemovedAt);
+        Assert.Equal(AttendanceStatus.Vacation, removed.Status);
+    }
+
+    [Fact]
+    public async Task ClearedEntry_IsNotPaidAndSavingTheDayAgainAddsANewRow()
+    {
+        var id = await CreateEmployee("Ola", "Ponowna");
+        (await client.PostAsJsonAsync($"/api/employees/{id}/rates", new { effectiveFrom = "2026-05-01", hourlyRate = 10 })).EnsureSuccessStatusCode();
+        await Save(id, "2026-05-04", new { status = "Present" });
+        (await client.DeleteAsync($"/api/attendance/{id}/2026-05-04")).EnsureSuccessStatusCode();
+
+        var cleared = Assert.Single((await Month("2026-05")).Employees, x => x.Id == id);
+        Assert.Equal(0m, cleared.Pay.Total);
+        Assert.Equal(0, cleared.Summary.PresentDays);
+
+        Assert.Equal(HttpStatusCode.OK, (await Save(id, "2026-05-04", new { status = "SickLeave" })).StatusCode);
+
+        var saved = Assert.Single((await Month("2026-05")).Employees, x => x.Id == id);
+        Assert.Equal(AttendanceStatus.SickLeave, Assert.Single(saved.Entries).Status);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var rows = await db.AttendanceEntries.Where(x => x.EmployeeId == id).OrderBy(x => x.Id).ToListAsync();
+        Assert.Equal([AttendanceStatus.Present, AttendanceStatus.SickLeave], rows.Select(x => x.Status));
+        Assert.Equal([true, false], rows.Select(x => x.RemovedAt is not null));
+    }
+
+    [Fact]
+    public async Task InactiveEmployee_WithOnlyClearedEntriesIsNotListed()
+    {
+        var id = await CreateEmployee("Ula", "Nieaktywna", isActive: false);
+        await Save(id, "2026-05-04", new { status = "Present" });
+        (await client.DeleteAsync($"/api/attendance/{id}/2026-05-04")).EnsureSuccessStatusCode();
+
+        Assert.DoesNotContain((await Month("2026-05")).Employees, x => x.Id == id);
     }
 
     [Fact]

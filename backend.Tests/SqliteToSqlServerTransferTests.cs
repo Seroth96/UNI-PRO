@@ -177,6 +177,9 @@ public sealed class SqliteToSqlServerTransferTests : IDisposable
         var employee = await Post(client, "/api/employees", new { firstName = "Łukasz", lastName = "Żak", displayOrder = 1 });
         (await client.PutAsJsonAsync($"/api/attendance/{employee}/2026-12-01", new { status = "Present", startTime = "07:00", endTime = "15:15" }))
             .EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/attendance/{employee}/2026-12-02", new { status = "Vacation" })).EnsureSuccessStatusCode();
+        (await client.DeleteAsync($"/api/attendance/{employee}/2026-12-02")).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/attendance/{employee}/2026-12-02", new { status = "SickLeave" })).EnsureSuccessStatusCode();
         var rate = new { effectiveFrom = "2026-12-01", hourlyRate = 12.34m };
         var replaced = await Post(client, $"/api/employees/{employee}/rates", rate);
         (await client.DeleteAsync($"/api/employees/{employee}/rates/{replaced}")).EnsureSuccessStatusCode();

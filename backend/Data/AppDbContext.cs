@@ -135,7 +135,7 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<AttendanceEntry>(entity =>
         {
-            entity.HasIndex(x => new { x.EmployeeId, x.Date }).IsUnique();
+            entity.HasIndex(x => new { x.EmployeeId, x.Date }).IsUnique().HasFilter("\"RemovedAt\" IS NULL");
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
             entity.Property(x => x.Hours).HasPrecision(4, 2);
             entity.Property(x => x.Notes).HasMaxLength(500);

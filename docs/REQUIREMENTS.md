@@ -143,6 +143,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 - Widok miesięczny **pionowy**: wiersze = dni wybranego miesiąca (weekendy wyróżnione wizualnie), a każdy pracownik ma własną grupę kolumn (`Od`, `Do`, `Podpis`), więc tabela poszerza się wraz z liczbą pracowników.
 - Kliknięcie w dzień pozwala szybko oznaczyć status: `Obecny` (domyślnie 07:00–15:00), `Urlop`, `L4`, `Nieobecny`, `Nieobecność usprawiedliwiona`.
 - Godziny pracy wynikają wyłącznie z godziny rozpoczęcia i zakończenia (różnica `Do` − `Od`, domyślnie 07:00–15:00 = 8 h); nadgodziny to po prostu dłuższy zakres. Dla nieobecności godziny są zerowane.
+- Wyczyszczenie wpisu dnia to soft delete: pole jest puste i dzień nie liczy się do sum ani wypłaty, ale wpis zostaje w bazie. Fizycznie dane kasuje najwyżej skrypt uruchamiany świadomie, nigdy aplikacja.
 - Weekendy i polskie święta ustawowe (w tym Wigilia, Boże Ciało) są wyszarzone na ekranie i wydruku.
 - Proste podsumowanie w wierszu pod dniami: suma dni obecnych, suma godzin, dni urlopu/L4.
 - Wydruk A4 pionowo z kolumnami `Od`, `Do`, `Podpis`, dzielony na arkusze po 4 pracowników; dwa tryby: „Drukuj dla pracowników” (puste pola dla dni obecności, widoczne `L4`/`U`/`N`/`NU`, bez wiersza `Razem`) oraz pełna wersja biurowa z godzinami i wierszem `Razem`. Aplikacja ma działać także w Firefoksie.

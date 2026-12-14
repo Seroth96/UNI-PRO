@@ -41,8 +41,14 @@ public class EmployeeRateMigrationTests
         await db.Database.ExecuteSqlRawAsync(
             "INSERT INTO Employees (FirstName, LastName, IsActive, DisplayOrder, RemovedAt) VALUES ('A', 'Test', 1, 0, NULL), ('B', 'Test', 0, 1, '2026-01-01 00:00:00')");
 
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO AttendanceEntries (EmployeeId, Date, Status) SELECT Id, '2026-05-04', 'Vacation' FROM Employees");
+
         await db.Database.MigrateAsync();
 
+        var entries = await db.AttendanceEntries.AsNoTracking().ToListAsync();
+        Assert.Equal(2, entries.Count);
+        Assert.All(entries, x => Assert.Null(x.RemovedAt));
         var employees = await db.Employees.AsNoTracking().OrderBy(x => x.Id).ToListAsync();
         var rates = await db.EmployeeRates.AsNoTracking().OrderBy(x => x.EmployeeId).ToListAsync();
         Assert.Equal(2, employees.Count);

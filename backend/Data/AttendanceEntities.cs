@@ -37,7 +37,7 @@ public class EmployeeRate : ISoftDeletable
     public static EmployeeRate Initial() => new() { EffectiveFrom = InitialEffectiveFrom, HourlyBonusRate = DefaultBonusRate };
 }
 
-public class AttendanceEntry
+public class AttendanceEntry : ISoftDeletable
 {
     public int Id { get; set; }
     public int EmployeeId { get; set; }
@@ -48,4 +48,5 @@ public class AttendanceEntry
     public TimeOnly? StartTime { get; set; }
     public TimeOnly? EndTime { get; set; }
     public string? Notes { get; set; }
+    public DateTime? RemovedAt { get; set; }
 }

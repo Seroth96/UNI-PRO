@@ -124,13 +124,13 @@ public static class AttendanceEndpoints
         }
 
         var last = first.AddMonths(1).AddDays(-1);
-        var entries = await db.AttendanceEntries.AsNoTracking()
+        var entries = await db.AttendanceEntries.AsNoTracking().Active()
             .Where(x => x.Date >= first && x.Date <= last)
             .OrderBy(x => x.Date)
             .ToListAsync(ct);
 
         var employees = await db.Employees.AsNoTracking().Active()
-            .Where(x => x.IsActive || db.AttendanceEntries.Any(e => e.EmployeeId == x.Id && e.Date >= first && e.Date <= last))
+            .Where(x => x.IsActive || db.AttendanceEntries.Active().Any(e => e.EmployeeId == x.Id && e.Date >= first && e.Date <= last))
             .OrderBy(x => x.DisplayOrder).ThenBy(x => x.LastName).ThenBy(x => x.FirstName).ThenBy(x => x.Id)
             .ToListAsync(ct);
 
@@ -179,7 +179,7 @@ public static class AttendanceEndpoints
             return Results.ValidationProblem(errors);
         }
 
-        var entry = await db.AttendanceEntries.FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.Date == day, ct);
+        var entry = await db.AttendanceEntries.Active().FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.Date == day, ct);
         if (entry is null)
         {
             entry = new AttendanceEntry { EmployeeId = employeeId, Date = day };
@@ -217,10 +217,10 @@ public static class AttendanceEndpoints
             return Results.NotFound();
         }
 
-        var entry = await db.AttendanceEntries.FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.Date == day, ct);
+        var entry = await db.AttendanceEntries.Active().FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.Date == day, ct);
         if (entry is not null)
         {
-            db.AttendanceEntries.Remove(entry);
+            entry.RemovedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
         }
 

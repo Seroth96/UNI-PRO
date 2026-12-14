@@ -47,6 +47,9 @@ namespace Backend.Migrations.SqlServer
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<TimeOnly?>("StartTime")
                         .HasColumnType("time");
 
@@ -58,7 +61,8 @@ namespace Backend.Migrations.SqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("EmployeeId", "Date")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[RemovedAt] IS NULL");
 
                     b.ToTable("AttendanceEntries");
                 });

@@ -19,6 +19,9 @@ public class SqlServerAppDbContext(DbContextOptions<SqlServerAppDbContext> optio
         modelBuilder.Entity<EmployeeRate>()
             .HasIndex(x => new { x.EmployeeId, x.EffectiveFrom })
             .HasFilter("[RemovedAt] IS NULL");
+        modelBuilder.Entity<AttendanceEntry>()
+            .HasIndex(x => new { x.EmployeeId, x.Date })
+            .HasFilter("[RemovedAt] IS NULL");
     }
 }
 
