@@ -4,7 +4,7 @@
 
 ## Środowiska
 - **Produkcja:** wyłącznie Azure (sekcja „Produkcja w Azure”), od 2026-12-08.
-- **Staging:** osobna aplikacja w Azure Container Apps z własną bazą Azure SQL Serverless (darmowa, z auto-pause). Dostaje każdą zmianę z `main` (sekcja „Wdrożenia (CD)”).
+- **Staging:** osobna aplikacja w Azure Container Apps z własną bazą Azure SQL Serverless (darmowa, z auto-pause). Dostaje każdą zmianę z `main` i przed wdrożeniem jest zasilany najnowszą dzienną kopią produkcyjną, więc zawiera prawdziwe dane, w tym pracowników i obecności (sekcja „Zasilanie Stagingu kopią produkcyjną”).
 - **Lokalne (Docker, SQLite w `./data`, port 8080):** jednorazowy sandbox deweloperski i testowy. Można go uruchamiać, zatrzymywać, przebudowywać i resetować razem z bazą. Nie łączy się z zasobami produkcyjnymi.
 
 ## Struktura folderów
@@ -13,7 +13,7 @@
 .github/workflows/ci.yml       build i testy (SQLite i SQL Server), smoke test obrazu Dockera, potem opus-review i qa-verify
 .github/workflows/issue-flow.yml  Issue z etykietą analyze (analiza) lub approved (implementacja i PR)
 .github/workflows/migration-guard.yml  podgląd SQL migracji w PR i blokada ryzykownych operacji
-.github/workflows/deploy-staging.yml  po pushu na main: obraz na GHCR i wdrożenie na Staging
+.github/workflows/deploy-staging.yml  po pushu na main: obraz na GHCR, zasilenie bazy Staging kopią i wdrożenie na Staging
 .github/workflows/deploy-release.yml  ręczny release: obraz v<wersja>, wdrożenie na produkcję, gałąź, tag i GitHub Release
 .github/scripts/deploy-container-app.sh  wspólne wdrożenie rewizji w Container Apps po digeście i weryfikacja
 .github/CODEOWNERS             właściciel: @Seroth96
@@ -25,6 +25,7 @@
 backend/                       .NET Web API (EF Core: SQLite lub SQL Server)
 backend.Tests/                 testy xunit (WebApplicationFactory)
 scripts/migrate-sqlite-to-sqlserver/  jednorazowe przeniesienie danych z unipro.db do Azure SQL
+scripts/restore-backup/       odtworzenie bazy SQL Server z kopii json.gz (zasilanie Stagingu, odtwarzanie awaryjne)
 frontend/                      Angular (standalone, Signals)
 docs/PROJECT_STATE.md          ten plik
 docs/REQUIREMENTS.md           specyfikacja wymagań (RF i RNF)
@@ -145,7 +146,16 @@ Konfiguracja (sekcja `DatabaseBackup`): `Enabled` (domyślnie `true`), `Director
 
 **Kopie w Azure Blob** (sekcja `BlobBackup`): `Enabled` (domyślnie `false`), `ConnectionString` (sekret), `ContainerName` (`backups`), `DailyRetentionDays` (30). Eksport (`DatabaseExporter`) czyta tabele prosto z bazy, nie przez model EF, więc działa też na schemacie sprzed migracji. Format: gzip z JSON `{ formatVersion, createdAtUtc, provider, tables: { <Tabela>: [wiersze] } }`, razem z `__EFMigrationsHistory`. `BlobBackupWorker` przy starcie i co godzinę sprawdza listę plików; bazy dotyka tylko, gdy brakuje kopii na dziś. Przy uśpionym kontenerze dzień bez ruchu nie ma kopii. Zalecane: włączyć soft delete dla blobów na koncie magazynu.
 
-**Odtwarzanie:** pierwsza linia to przywracanie do punktu w czasie w Azure SQL. Dla plików `json.gz` nie ma narzędzia importu (ręczne odtworzenie).
+**Odtwarzanie:** pierwsza linia to przywracanie do punktu w czasie w Azure SQL. Pliki `json.gz` odtwarza `scripts/restore-backup`: argumentem jest ścieżka pliku, a connection string SQL Server pochodzi ze zmiennej `UNIPRO_RESTORE_SQLSERVER`.
+
+```powershell
+dotnet run --project scripts/restore-backup -- <plik.json.gz>
+```
+
+- **Zabezpieczenia:** narzędzie odmawia, gdy nazwa bazy (`DB_NAME()`) nie kończy się na `-staging`; odtwarzanie awaryjne innej bazy wymaga flagi `--allow-non-staging`. **Usuwa wszystkie tabele `dbo` w bazie docelowej** razem z danymi. Odmawia też przed dotknięciem bazy, gdy plik nie jest kopią w formacie `DatabaseExporter` albo zawiera migracje nieznane kodowi (np. z nowszej wersji lub z SQLite).
+- **Przebieg:** usunięcie kluczy obcych i tabel `dbo` (bez `DROP DATABASE`, wystarcza `db_owner`), migracja do ostatniej migracji z kopii, w jednej transakcji wstawienie wszystkich wierszy z oryginalnymi `Id` i weryfikacja kluczy obcych, a na końcu nowsze migracje z bieżącego kodu. Tabele i kolumny w kopii muszą zgadzać się ze schematem jej migracji.
+- **Logi:** tylko nazwa pliku, `createdAtUtc`, migracje i liczby wierszy, a przy błędzie etap, tabela i numer błędu SQL. Nigdy connection string, nazwy serwera i bazy ani wartości z danych.
+- **Połączenie:** 6 prób z przerwami do 30 s (wybudzanie bazy serverless).
 
 **Przeniesienie danych (wykonane 2026-12-08).** Skrypt zostaje na wypadek zasilenia nowej, pustej bazy. Nie uruchamiaj go w ramach developmentu przeciwko produkcji. Procedura: zatrzymaj aplikację źródłową, zrób kopię jej katalogu `data`, wpuść swój adres IP w zaporze Azure SQL i z katalogu repozytorium uruchom:
 
@@ -201,6 +211,18 @@ gh release create v<wersja> --verify-tag --generate-notes --notes "Obraz: ghcr.i
 
 - **Cofnięcie wersji:** ręcznie w Azure `az containerapp update --image <poprzedni obraz@sha256>`. Baza się nie cofa: stary kod działa na nowszym schemacie tylko przy migracjach dodających (nowe tabele i kolumny), więc zmiany niszczące dziel na dwa wydania. Dane przywraca się przez przywracanie do punktu w czasie w Azure SQL lub z kopii w Blob, bez kasowania rekordów.
 - **Konfiguracja poza repozytorium:** sekrety repo `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`; w environmentach `staging` i `production` osobny `AZURE_CONTAINER_APP_NAME`. W Azure dwa federated credentials (subject `repo:<właściciel>/<repo>:environment:staging` i `...:environment:production`) oraz reguła skalowania cron. Zalecane: w obu environmentach dopuścić wdrożenia tylko z `main`.
+
+### Zasilanie Stagingu kopią produkcyjną
+
+`deploy-staging.yml` przy każdym pushu na `main` oraz ręcznie (parametr `restore_backup`, domyślnie włączony) robi po kolei: build i push obrazu, build narzędzia, logowanie OIDC, kontrolę, że Staging ma wyłączony `BlobBackup`, pobranie najnowszego (według daty w nazwie) `unipro-daily-*.json.gz` z kontenera `backups`, dezaktywację aktywnej rewizji Stagingu, `scripts/restore-backup`, usunięcie pliku z runnera i wdrożenie nowej rewizji. Nazwa kopii trafia do podsumowania runu. Przy `restore_backup=false` baza i działająca rewizja zostają bez zmian do wdrożenia.
+
+- **Błąd odtwarzania** zatrzymuje wdrożenie, a Staging zostaje bez aktywnej rewizji (i ewentualnie z niepełną bazą) do ponownego uruchomienia workflow. Ponowienie działa także wtedy, gdy żadna rewizja nie jest aktywna.
+- **Świeżość:** przy uśpionym kontenerze produkcja nie robi kopii w dniu bez ruchu, więc najnowsza może mieć kilka dni.
+- **Dostęp do danych:** Staging ma prawdziwe dane, w tym pracowników i obecności (status `SickLeave` to informacja o zdrowiu). Aplikacja korzysta z tej samej rejestracji Entra ID co produkcja (te same dwa konta). Dane widzą też osoby z dostępem do bazy Stagingu w Azure, a osoby mogące zmieniać `main` mogą do nich sięgnąć przez workflow.
+- **Wymagania w Azure:** tożsamość OIDC workflow ma na kontenerze `backups` tylko rolę `Storage Blob Data Reader`; na serwerze SQL włączone „Allow Azure services” (runner nie dostaje uprawnień do zapory); baza Staging ma nazwę zakończoną na `-staging` (produkcyjna nie), a użytkownik z connection stringa rolę `db_owner`; aplikacja Staging ma `BlobBackup__Enabled=false`, żeby nie nadpisywać ani nie usuwać kopii produkcyjnych.
+- **Sekrety environmentu `staging`:** `AZURE_BACKUP_STORAGE_ACCOUNT` (nazwa konta magazynu) i `AZURE_STAGING_SQL_CONNECTION_STRING`.
+- **Zalecana praktyka:** osobna tożsamość OIDC dla Stagingu jako `AZURE_CLIENT_ID` w environmencie `staging` (sekret environmentu nadpisuje sekret repo), żeby dostęp do kopii nie trafiał do tożsamości wdrażającej produkcję.
+- **Subject federated credential:** musi być identyczny z tym, który podaje log kroku „Zaloguj do Azure”; GitHub może dołączać do niego identyfikatory (`repo:<właściciel>@<id>/<repo>@<id>:environment:staging`).
 
 ## Proces pracy agentów
 **Start:** lokalnie `/uni-pro-feature <opis>` (bez Issue, z bramką akceptacji przed edycją plików) albo Issue z etykietą `analyze` (komentarz z analizą), a potem `approved` (implementacja i PR). Etykiety działają tylko, gdy dodaje je osoba z prawem zapisu.
@@ -333,6 +355,7 @@ node scripts/import/import-orders.mjs http://localhost:8080 <plik-zamowien.json>
 | Azure SQL jako drugi provider, kopie w Azure Blob, skrypt przeniesienia danych (RNF-6) | gotowe |
 | Produkcja w Azure: Container Apps, Azure SQL, Blob, Entra ID; dane przeniesione (RNF-5, RNF-6) | gotowe |
 | CD z GitHub Actions: Staging po merge do `main`, ręczny release na produkcję po digeście (RNF-5) | gotowe |
+| Odtwarzanie kopii `json.gz` i zasilanie Stagingu kopią produkcyjną (RNF-5, RNF-6) | gotowe (workflow niesprawdzony na Azure) |
 | README projektu i zespół agentów: `system-analyst`, `qa-verifier` (`.claude/agents/`) | gotowe |
 | Jeden pipeline PR (`CI → opus-review → qa-verify`, etykieta `tested`), skill `/uni-pro-feature` i flow Issue z etykietami `analyze` / `approved` | gotowe |
 | Przygotowanie pod Azure Container Apps: health bez cyklicznego odpytywania, opcjonalny wymóg nagłówka Easy Auth, publikacja obrazu na GHCR (RNF-5) | gotowe |

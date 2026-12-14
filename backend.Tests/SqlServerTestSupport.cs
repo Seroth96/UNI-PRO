@@ -33,3 +33,14 @@ public sealed class SqlServerFactAttribute : FactAttribute
         }
     }
 }
+
+public sealed class SqlServerTheoryAttribute : TheoryAttribute
+{
+    public SqlServerTheoryAttribute()
+    {
+        if (SqlServerTestSupport.Server is null)
+        {
+            Skip = "Wymaga zmiennej UNIPRO_TEST_SQLSERVER z testowym SQL Server.";
+        }
+    }
+}

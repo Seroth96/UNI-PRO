@@ -6,4 +6,5 @@
     <Project Path="backend/Backend.csproj" />
   </Folder>
   <Project Path="scripts/migrate-sqlite-to-sqlserver/MigrateSqliteToSqlServer.csproj" />
+  <Project Path="scripts/restore-backup/RestoreBackup.csproj" />
 </Solution>
