@@ -27,6 +27,9 @@ Pokaż wynik i **zatrzymaj się**. Poproś wprost o odpowiedzi na pytania i akce
 4. Build i testy. Lokalnie backend blokuje Smart App Control, więc uruchom go w kontenerze SDK (komenda w `.claude/agents/qa-verifier.md`). Lokalne kontenery i `data` to sandbox, który wolno resetować; nigdy nie łącz się z produkcją w Azure.
 5. Commit, push i PR do `main`.
 
+## 4. Po pipeline'ie
+Poczekaj na koniec przebiegu, przeczytaj komentarze review i QA i wykonaj rundę poprawek według `CLAUDE.md`, sekcja „Zespół agentów”: `[BLOCKER]` i czerwone joby obowiązkowo, `[NIT]` dokładnie w jednej rundzie z sekcją `## Uwagi NIT` w opisie PR. Na koniec powiedz użytkownikowi, co poprawiono, co pominięto i dlaczego.
+
 ## Opis PR
 ```markdown
 ## Co zmieniono
