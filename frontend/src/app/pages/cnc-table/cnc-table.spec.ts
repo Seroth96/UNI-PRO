@@ -389,4 +389,39 @@ describe('CncTablePage', () => {
       expect(lefts[i].left).toBeCloseTo(lefts[i - 1].left + lefts[i - 1].width);
     }
   });
+
+  it('podświetla na zielono tylko wiersz ze wszystkimi wymaganymi częściami gotowymi', async () => {
+    const done = (order: OrderDto): OrderDto => ({
+      ...order,
+      cuttingParts: order.cuttingParts.map((part) => (part.status === 'NotApplicable' ? part : { ...part, status: 'Done' as const })),
+    });
+    const fixture = await setup([
+      done(makeCncOrder('WP', { id: 1, quantity: 1 })),
+      makeCncOrder('WP', { id: 2, quantity: 1 }),
+      makeCncOrder('WT', { id: 3, quantity: 1 }),
+      makeUnits(done(makeCncOrder('WPM', { id: 4, quantity: 2 }))),
+    ]);
+
+    const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row):not(.print-filler)'));
+
+    expect(rows.map((row) => row.classList.contains('ready'))).toEqual([true, false, false, true]);
+    expect(root(fixture).querySelectorAll('tr.unit-row.ready')).toHaveLength(0);
+  });
+
+  it('włącza i wyłącza zielone podświetlenie od razu po kliknięciu statusu', async () => {
+    const order = makeCncOrder('WT', { id: 1, quantity: 1 });
+    const fixture = await setup([
+      { ...order, cuttingParts: order.cuttingParts.map((part) => (part.code === 'TW' ? { ...part, status: 'InProgress' as const } : part)) },
+    ]);
+    const row = (): HTMLElement => root(fixture).querySelector('tbody tr:not(.print-filler)') as HTMLElement;
+    expect(row().classList.contains('ready')).toBe(false);
+
+    rowButtons(fixture, 0)[1].click();
+    fixture.detectChanges();
+    expect(row().classList.contains('ready')).toBe(true);
+    http.expectOne('/api/orders/1/cutting-parts/2').flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(row().classList.contains('ready')).toBe(false);
+  });
 });

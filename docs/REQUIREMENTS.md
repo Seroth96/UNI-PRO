@@ -112,6 +112,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 - **Szybka edycja jednym kliknięciem:** Kliknięcie w komórkę etapu przełącza status cyklicznie (`Todo` -> `InProgress` -> `Done` -> `NotApplicable` -> `Todo`) i natychmiast zapisuje zmianę przez API (optimistic UI lub lekki PATCH).
 - **Tooltip:** Najechanie na skrót w nagłówku kolumny wyświetla pełną nazwę etapu ze słownika.
 - Wyróżnienie wizualne wierszy z `IsUrgent = true` lub przekroczonym terminem (gdy `GOT != Done`).
+- **Wydruk `/produkcja` i `/cnc` nie ma teł wierszy** (ani zielonych, ani czerwonych/różowych): wszystkie komórki są białe, żeby wydruk czarno-biały był czysty. Podświetlenia działają tylko na ekranie.
 - Materiał jest pokazany jako mały znaczek przy modelu (`304`, `316`), z pełną nazwą w tooltipie. Dla stali czarnej (domyślnej) znaczka nie ma.
 - **Stała legenda na dole ekranu** (jak w `/cnc`, bez przycisku i bez okna): cztery ikony statusów oraz etapy ze słownika `productionStages` (skrót i pełna nazwa), generowana ze słownika. Legenda jest ukryta w druku.
 - Kolumny `#` i `Termin` są przyklejone (`sticky`) po lewej stronie, razem z `LP`, `Typ / Model / Usługa` i `Firma`; to samo w tabeli `/cnc`.
@@ -127,6 +128,7 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
   - Gdy typ ma przypisane części w słowniku `FanTypePart`, pokazujemy tylko kolumny przypisane do tego typu. Dotyczy to także `WT`: jego części pochodzą ze słowników tak samo jak dla pozostałych typów.
   - Dla `Wszystkie` oraz typu bez przypisań w słowniku pokazujemy wszystkie części. Filtr dotyczy tylko ekranu: **wydruk zawsze ma wszystkie kolumny części** (28).
 - Kliknięcie w komórkę przełącza 4-stanowy status identycznie jak w tabeli głównej.
+- **Zielone podświetlenie wiersza (tylko ekran):** wiersz główny jest ukończony w zakresie CNC, gdy zamówienie ma co najmniej jedną część o statusie innym niż `NotApplicable` i wszystkie takie części są `Done` (dla `Quantity > 1`: każda sztuka `1..Quantity`). Liczy się faktyczny stan części w zamówieniu, a nie domyślne przypisania typu; `GOT` nie ma tu znaczenia. Zielone ma pierwszeństwo przed wyróżnieniem pilnego i po terminie.
 - **Zamówienia wielosztukowe (`Quantity > 1`):** wiersz główny ma przycisk rozwijania podwierszy (po jednym na każdą sztukę `1..Quantity`) ze statusami części CNC per sztuka (np. wycięte 5 z 12). Dla `Quantity == 1` przycisku nie ma. Kliknięcie w wierszu głównym ustawia status dla wszystkich sztuk naraz, kliknięcie sztuki zmienia tylko ją i przelicza wiersz główny (reguły w RF-2). Domyślnie wydruk pokazuje wyłącznie wiersze główne; podwiersze są drukowane tylko wtedy, gdy użytkownik włączy taką opcję.
 - **Tooltip:** Najechanie na każdy skrót (`Ł`, `TW`, `PNK` itd.) wyświetla jego pełną nazwę z legendy.
 - **Legenda skrótów jest cały czas widoczna na dole widoku** (bez przycisku i bez okna), generowana w 100% ze słownika z bazy. Zawiera cztery ikony statusów oraz wszystkie części w tych samych strefach co tabela (skrót, pełna nazwa, w podpowiedzi typy domyślne). Legenda nie jest drukowana, bo przy długiej liście zaśmiecałaby wydruk.

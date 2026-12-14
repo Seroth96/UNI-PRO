@@ -52,4 +52,8 @@
     border: none;
     background: none !important;
   }
+
+  .cell app-status-icon {
+    background: none;
+  }
 }
