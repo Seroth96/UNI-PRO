@@ -13,7 +13,8 @@ fieldset {
   border-radius: 4px;
 }
 
-label {
+label,
+.date-field {
   display: flex;
   flex-direction: column;
   font-size: 0.85rem;

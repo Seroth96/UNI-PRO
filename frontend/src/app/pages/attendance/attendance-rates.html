@@ -31,14 +31,17 @@
 
 <fieldset (keydown.enter)="add()">
   <legend>Nowa stawka od dnia</legend>
-  <label>Od dnia <input type="date" aria-label="Od dnia" [value]="from()" (input)="onInput('from', $event)" /></label>
+  <div class="date-field">
+    <span>Od dnia</span>
+    <app-date-select [value]="from()" (changed)="from.set($event)" />
+  </div>
   <label>Stawka/h (zł) <input type="text" inputmode="decimal" aria-label="Stawka/h" [value]="hourly()" (input)="onInput('hourly', $event)" /></label>
   <label>Premia/h (zł) <input type="text" inputmode="decimal" aria-label="Premia/h" [value]="bonus()" (input)="onInput('bonus', $event)" /></label>
   <button type="button" class="primary" [disabled]="busy()" (click)="add()">Dodaj stawkę</button>
 </fieldset>
 
 <div class="footer">
-  <button type="button" class="secondary" (click)="closed.emit()">Wróć do listy</button>
+  <button type="button" class="secondary" (click)="closed.emit()">{{ closeLabel() }}</button>
 </div>
 
 @if (pendingDelete(); as rate) {

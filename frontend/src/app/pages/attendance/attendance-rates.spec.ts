@@ -56,7 +56,8 @@ describe('AttendanceRates', () => {
   });
 
   it('dodaje stawkę z przecinkiem, z domyślną premią 2,00, i odświeża listę', () => {
-    expect(field('Od dnia').value).toBe('2026-12-15');
+    const chosen = (label: string): string => root().querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!.value;
+    expect([chosen('Dzień'), chosen('Miesiąc'), chosen('Rok')]).toEqual(['15', '12', '2026']);
     expect(field('Premia/h').value).toBe('2,00');
     type('Stawka/h', '33,25');
     button('Dodaj stawkę')?.click();

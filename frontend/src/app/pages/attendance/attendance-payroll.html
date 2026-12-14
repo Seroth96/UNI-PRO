@@ -1,0 +1,69 @@
+<div class="backdrop" (click)="closed.emit()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pay-title" (click)="$event.stopPropagation()">
+    <h2 id="pay-title">Wynagrodzenia – {{ monthName() }}</h2>
+
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th scope="col">Pracownik</th>
+          <th scope="col">Godziny pracy</th>
+          <th scope="col">Stawka/h</th>
+          <th scope="col">Premia/h</th>
+          <th scope="col">Podstawa</th>
+          <th scope="col">Premia</th>
+          <th scope="col">L4 (80%)</th>
+          <th scope="col">Suma</th>
+          <th scope="col" class="actions">Akcje</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (employee of employees(); track employee.id) {
+          @let pay = employee.pay;
+          <tr>
+            <th scope="row">{{ employee.lastName }} {{ employee.firstName }}</th>
+            <td>{{ hoursText(pay.workHours) }}</td>
+            <td>{{ money(pay.hourlyRate) }}</td>
+            <td>{{ money(pay.hourlyBonusRate) }}</td>
+            <td>{{ money(pay.basePay) }}</td>
+            <td>{{ money(pay.bonusPay) }}</td>
+            <td>{{ money(pay.sickLeavePay) }}</td>
+            <td class="total">{{ money(pay.total) }}</td>
+            <td class="actions">
+              <button type="button" class="link" [attr.aria-label]="'Edytuj stawki: ' + employee.lastName + ' ' + employee.firstName" (click)="editingId.set(employee.id)">Edytuj</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row" colspan="7">Razem do wypłaty</th>
+          <td class="total">{{ money(total()) }}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <p class="pay-note">
+      Stawka i premia: obowiązujące ostatniego dnia miesiąca; każdy dzień liczony jest według stawki z tego dnia.
+      Premia tylko za obecność, L4 to 8 h × 80% stawki za dzień.
+    </p>
+
+    <div class="footer">
+      <button type="button" class="secondary" (click)="closed.emit()">Zamknij</button>
+    </div>
+  </div>
+</div>
+
+@if (editing(); as employee) {
+  <div class="backdrop over" (click)="editingId.set(null)">
+    <div class="modal narrow" role="dialog" aria-modal="true" aria-label="Edycja stawek" (click)="$event.stopPropagation()">
+      <app-attendance-rates
+        [employee]="employee"
+        [defaultFrom]="firstDay()"
+        closeLabel="Wróć do wynagrodzeń"
+        (changed)="changed.emit()"
+        (closed)="editingId.set(null)"
+      />
+    </div>
+  </div>
+}

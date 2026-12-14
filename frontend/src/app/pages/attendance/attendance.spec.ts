@@ -373,12 +373,19 @@ describe('AttendancePage', () => {
     expect(root(fixture).querySelector('.error-banner')?.textContent).toContain('Pracownik nie istnieje.');
   });
 
-  it('pokazuje wynagrodzenie za miesiąc tylko na ekranie, nigdy na arkuszach wydruku', async () => {
+  it('pokazuje wynagrodzenia w oknie spod przycisku, a nie pod tabelą ani na wydruku', async () => {
     const fixture = await setup();
 
-    const summary = root(fixture).querySelector('.pay-summary')!;
-    expect(texts(summary.querySelectorAll('thead th'))).toEqual(['Pracownik', 'Godziny pracy', 'Stawka/h', 'Premia/h', 'Podstawa', 'Premia', 'L4 (80%)', 'Suma']);
-    expect(texts(summary.querySelectorAll('tbody tr > *'))).toEqual(['Nowak Anna', '18,5 h', '30,00 zł', '2,00 zł', '555,00 zł', '37,00 zł', '0,00 zł', '592,00 zł']);
+    expect(root(fixture).querySelector('app-attendance-payroll')).toBeNull();
+    expect(root(fixture).textContent).not.toContain('zł');
+
+    Array.from(root(fixture).querySelectorAll<HTMLButtonElement>('.toolbar button'))
+      .find((button) => button.textContent?.trim() === 'Wynagrodzenia')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(root(fixture).querySelector('app-attendance-payroll h2')?.textContent).toContain('grudzień 2026');
+    expect(root(fixture).querySelector('app-attendance-payroll tbody')?.textContent).toContain('Nowak Anna');
     expect(root(fixture).querySelector('.print-sheets')?.textContent).not.toContain('zł');
   });
 
