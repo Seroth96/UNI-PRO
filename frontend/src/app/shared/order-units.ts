@@ -25,6 +25,22 @@ export function showProgress(order: Pick<OrderDto, 'quantity'>, doneCount: numbe
   return order.quantity > 1 && doneCount !== null && doneCount > 0 && doneCount < order.quantity;
 }
 
+export function isCncDone(order: Pick<OrderDto, 'quantity' | 'cuttingParts' | 'units'>): boolean {
+  const required = order.cuttingParts.filter((part) => part.status !== 'NotApplicable');
+  if (required.length === 0 || required.some((part) => part.status !== 'Done')) {
+    return false;
+  }
+  if (order.quantity <= 1) {
+    return true;
+  }
+  return Array.from({ length: order.quantity }, (_, index) => index + 1).every((unitNumber) => {
+    const unit = order.units.find((candidate) => candidate.unitNumber === unitNumber);
+    return required.every(
+      (part) => unit?.cuttingParts.find((unitPart) => unitPart.cuttingPartId === part.cuttingPartId)?.status === 'Done',
+    );
+  });
+}
+
 function applyStageStatus(order: OrderDto, stageId: number, status: ProductionTaskStatus): OrderDto {
   const count = order.units.length;
   return {

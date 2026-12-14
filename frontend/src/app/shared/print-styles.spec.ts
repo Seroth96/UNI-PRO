@@ -97,4 +97,29 @@ describe('style wydruku i nawigacji', () => {
     expect(styles).toMatch(/nav\[[^\]]+\]\s+a\[[^\]]+\]\s*\{[^}]*font-weight:\s*600/);
     expect(styles).toMatch(/nav\[[^\]]+\]\s+a\.active\[[^\]]+\]\s*\{[^}]*font-weight:\s*700/);
   });
+
+  it('nie barwi teł wierszy na wydruku żadnej tabeli, a na ekranie zostawia zielone i różowe podświetlenie', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ProductionTablePage, CncTablePage],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    TestBed.createComponent(ProductionTablePage);
+    TestBed.createComponent(CncTablePage);
+    TestBed.inject(HttpTestingController).match(() => true);
+
+    const rules = Array.from(document.styleSheets).flatMap((sheet) => Array.from(sheet.cssRules));
+    const media = (name: string): CSSStyleRule[] =>
+      rules
+        .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule && rule.media.mediaText === name)
+        .flatMap((rule) => Array.from(rule.cssRules))
+        .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule);
+    const tinted = (rule: CSSStyleRule): boolean => /--status-done-bg|--alert-bg/.test(rule.cssText);
+
+    expect(media('print').filter((rule) => /tr\.(ready|urgent|overdue)/.test(rule.selectorText) && tinted(rule))).toEqual([]);
+    expect(media('print').find((rule) => /^\.data-table th, \.data-table td$/.test(rule.selectorText))?.cssText).toMatch(
+      /background: (#fff|rgb\(255, 255, 255\)) !important/,
+    );
+    expect(media('screen').some((rule) => rule.selectorText === '.data-table tr.ready td' && tinted(rule))).toBe(true);
+    expect(allCss()).toMatch(/\.data-table tr\.urgent td[^{]*\{[^}]*--alert-bg/);
+  });
 });
