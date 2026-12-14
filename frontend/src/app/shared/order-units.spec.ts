@@ -209,9 +209,10 @@ describe('order-units', () => {
       expect(isCncDone(withPartStatus(withRequired('Done'), 'TW', status))).toBe(false);
     });
 
-    it('jest fałszem bez żadnej wymaganej części', () => {
-      expect(isCncDone(makeCncOrder('WT', { quantity: 1 }))).toBe(false);
-      expect(isCncDone(makeOrder({ quantity: 1, cuttingParts: [] }))).toBe(false);
+    it('jest prawdą bez żadnej wymaganej części, bo nie ma nic do wycięcia', () => {
+      expect(isCncDone(makeCncOrder('WT', { quantity: 1 }))).toBe(true);
+      expect(isCncDone(makeUnits(makeCncOrder('WT', { quantity: 2 })))).toBe(true);
+      expect(isCncDone(makeOrder({ quantity: 1, cuttingParts: [] }))).toBe(true);
     });
 
     it('liczy faktyczne statusy w zamówieniu, a nie przypisania domyślne typu', () => {

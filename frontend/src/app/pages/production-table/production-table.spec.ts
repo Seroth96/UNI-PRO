@@ -156,6 +156,7 @@ describe('ProductionTablePage', () => {
 
     expect(rows.map((row) => row.classList.contains('urgent'))).toEqual([true, false, false, false]);
     expect(rows.map((row) => row.classList.contains('overdue'))).toEqual([false, true, false, false]);
+    expect(rows.map((row) => row.classList.contains('late'))).toEqual([false, true, true, false]);
   });
 
   it('po kliknięciu zmienia status etapu od razu i zapisuje go przez PATCH', async () => {

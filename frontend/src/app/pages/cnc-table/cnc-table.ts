@@ -6,11 +6,11 @@ import { DictionariesService } from '../../services/dictionaries.service';
 import { OrdersService } from '../../services/orders.service';
 import { CncCell, CncColumn, buildCncColumns, pickCell, zoneSpans, zoneStarts } from '../../shared/cnc-columns';
 import { ARCHIVE_NOTICE, isCarriedOver, monthLabel, monthShort } from '../../shared/date-utils';
-import { OrderAlert, orderAlert } from '../../shared/order-alert';
+import { OrderAlert, isLate, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
 import { fillerCount } from '../../shared/print-rows';
-import { hasCncScope, isCncDone, mergeSavedPart, replaceOrder, setPartStatus, setUnitPartStatus, showProgress } from '../../shared/order-units';
+import { isCncDone, mergeSavedPart, replaceOrder, setPartStatus, setUnitPartStatus, showProgress } from '../../shared/order-units';
 import { isLocked } from '../../shared/order-shipping';
 import { UnitExpansion } from '../../shared/unit-expansion';
 import { StatusCell } from '../../shared/status-cell';
@@ -27,6 +27,7 @@ interface CncRow {
   readonly visible: boolean;
   readonly alert: OrderAlert | null;
   readonly ready: boolean;
+  readonly late: boolean;
   readonly material: MaterialBadge | null;
   readonly carriedFrom: string | null;
   readonly cells: readonly (CncCell | null)[];
@@ -95,8 +96,9 @@ export class CncTablePage {
       return {
         order,
         visible: this.filters.matches(order),
-        alert: !ready && hasCncScope(order) ? orderAlert(order, this.today) : null,
+        alert: ready ? null : orderAlert(order, this.today),
         ready,
+        late: isLate(order, this.today),
         carriedFrom: isCarriedOver(order.productionMonth, selectedMonth) ? monthShort(order.productionMonth) : null,
         material: materialBadge(order, materials),
         cells: columns.map((column) => pickCell(column, order)),

@@ -390,7 +390,7 @@ describe('CncTablePage', () => {
     }
   });
 
-  it('podświetla na zielono tylko wiersz ze wszystkimi wymaganymi częściami gotowymi', async () => {
+  it('podświetla na zielono wiersze, w których nie ma już nic do wycięcia', async () => {
     const done = (order: OrderDto): OrderDto => ({
       ...order,
       cuttingParts: order.cuttingParts.map((part) => (part.status === 'NotApplicable' ? part : { ...part, status: 'Done' as const })),
@@ -404,7 +404,7 @@ describe('CncTablePage', () => {
 
     const rows = Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row):not(.print-filler)'));
 
-    expect(rows.map((row) => row.classList.contains('ready'))).toEqual([true, false, false, true]);
+    expect(rows.map((row) => row.classList.contains('ready'))).toEqual([true, false, true, true]);
     expect(root(fixture).querySelectorAll('tr.unit-row.ready')).toHaveLength(0);
   });
 
@@ -435,6 +435,11 @@ describe('CncTablePage', () => {
       (row) => [row.classList.contains('urgent'), row.classList.contains('overdue'), row.classList.contains('ready'), row.getAttribute('title')] as const,
     );
 
+  const lateRows = (fixture: ComponentFixture<CncTablePage>): boolean[] =>
+    Array.from(root(fixture).querySelectorAll<HTMLElement>('tbody tr:not(.unit-row):not(.print-filler)')).map((row) =>
+      row.classList.contains('late'),
+    );
+
   it('nie alarmuje o terminie ani pilności, gdy wszystkie wymagane części są gotowe', async () => {
     const fixture = await setup([
       allDone(makeCncOrder('WP', { id: 1, ...late })),
@@ -447,18 +452,30 @@ describe('CncTablePage', () => {
       [false, false, true, null],
       [false, false, true, null],
     ]);
+    expect(lateRows(fixture)).toEqual([true, true, true]);
   });
 
-  it('zostawia neutralny wiersz, w którym wszystkie części to „Nie dotyczy”', async () => {
+  it('gasi czerwony termin dopiero po zapłacie lub wysłaniu', async () => {
+    const fixture = await setup(
+      (['None', 'ReadyToShip', 'Paid', 'Shipped'] as const).map((shippingStatus, index) =>
+        allDone(makeCncOrder('WP', { id: index + 1, ...late, shippingStatus })),
+      ),
+    );
+
+    expect(lateRows(fixture)).toEqual([true, true, false, false]);
+  });
+
+  it('barwi na zielono wiersz, w którym wszystkie części to „Nie dotyczy”, i zostawia czerwony termin', async () => {
     const fixture = await setup([
       makeCncOrder('WT', { id: 1, ...late }),
       makeCncOrder('WT', { id: 2, ...late, isUrgent: true }),
     ]);
 
     expect(alertState(fixture)).toEqual([
-      [false, false, false, null],
-      [false, false, false, null],
+      [false, false, true, null],
+      [false, false, true, null],
     ]);
+    expect(lateRows(fixture)).toEqual([true, true]);
   });
 
   it('zdejmuje alert po wycięciu ostatniej części i przywraca go, gdy zapis się nie powiedzie', async () => {

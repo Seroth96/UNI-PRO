@@ -57,6 +57,7 @@
             [class.filtered-out]="!row.visible"
             [class.urgent]="row.alert === 'urgent'"
             [class.overdue]="row.alert === 'overdue'"
+            [class.late]="row.late"
             [class.ready]="isFinalStageDone(row.order)"
             [class.shipped]="row.order.shippingStatus === 'Shipped'"
             [attr.title]="row.alert === 'urgent' ? 'Pilne zamówienie' : row.alert === 'overdue' ? 'Termin minął' : null"

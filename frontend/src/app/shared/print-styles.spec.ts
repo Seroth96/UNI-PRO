@@ -112,6 +112,21 @@ describe('style wydruku i nawigacji', () => {
     expect(printCss()).toMatch(/\.cell\[[^\]]+\]\s+app-status-icon\[[^\]]+\]\s*\{\s*background:\s*none/);
   });
 
+  it('drukuje wiersze nagłówka obu tabel na szarym tle, także bez grafik tła', () => {
+    TestBed.configureTestingModule({
+      imports: [CncTablePage],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    TestBed.createComponent(CncTablePage);
+    TestBed.inject(HttpTestingController).match(() => true);
+
+    const rule = printCss().match(/\.data-table thead th\s*\{[^}]*#d9d9d9[^}]*\}/)?.[0] ?? '';
+
+    expect(rule).toMatch(/background:\s*#d9d9d9 !important/);
+    expect(rule).toMatch(/font-weight:\s*700/);
+    expect(rule).toMatch(/print-color-adjust:\s*exact/);
+  });
+
   it('nie barwi teł wierszy na wydruku żadnej tabeli, a na ekranie zostawia zielone i różowe podświetlenie', async () => {
     await TestBed.configureTestingModule({
       imports: [ProductionTablePage, CncTablePage],

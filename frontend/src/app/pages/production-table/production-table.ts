@@ -13,7 +13,7 @@ import { OrdersService } from '../../services/orders.service';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { ARCHIVE_NOTICE, isCarriedOver, monthLabel, monthShort } from '../../shared/date-utils';
 import { MaterialBadge, materialBadge } from '../../shared/material-badge';
-import { OrderAlert, orderAlert } from '../../shared/order-alert';
+import { OrderAlert, isLate, orderAlert } from '../../shared/order-alert';
 import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
 import { mergeSavedStage, replaceOrder, setStageStatus, setUnitStageStatus, showProgress } from '../../shared/order-units';
@@ -56,6 +56,7 @@ interface OrderRow {
   readonly visible: boolean;
   readonly cells: readonly StageCell[];
   readonly alert: OrderAlert | null;
+  readonly late: boolean;
   readonly material: MaterialBadge | null;
   readonly carriedFrom: string | null;
   readonly units: readonly UnitRow[];
@@ -115,6 +116,7 @@ export class ProductionTablePage {
       order,
       visible: this.filters.matches(order),
       alert: orderAlert(order, this.today),
+      late: isLate(order, this.today),
       carriedFrom: isCarriedOver(order.productionMonth, selectedMonth) ? monthShort(order.productionMonth) : null,
       material: materialBadge(order, materials),
       cells: stages.map((stage) => {

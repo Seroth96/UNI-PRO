@@ -70,6 +70,7 @@
             [class.urgent]="row.alert === 'urgent'"
             [class.overdue]="row.alert === 'overdue'"
             [class.ready]="row.ready"
+            [class.late]="row.late"
             [attr.title]="row.alert === 'urgent' ? 'Pilne zamówienie' : row.alert === 'overdue' ? 'Termin minął' : null"
           >
             <td class="col-lp">{{ row.order.orderNumber }}</td>
