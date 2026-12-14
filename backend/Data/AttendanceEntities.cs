@@ -24,7 +24,6 @@ public class Employee : ISoftDeletable
 public class EmployeeRate : ISoftDeletable
 {
     public const decimal DefaultBonusRate = 2.00m;
-    public static readonly DateOnly InitialEffectiveFrom = new(2000, 1, 1);
 
     public int Id { get; set; }
     public int EmployeeId { get; set; }
@@ -33,8 +32,6 @@ public class EmployeeRate : ISoftDeletable
     public decimal HourlyRate { get; set; }
     public decimal HourlyBonusRate { get; set; }
     public DateTime? RemovedAt { get; set; }
-
-    public static EmployeeRate Initial() => new() { EffectiveFrom = InitialEffectiveFrom, HourlyBonusRate = DefaultBonusRate };
 }
 
 public class AttendanceEntry : ISoftDeletable

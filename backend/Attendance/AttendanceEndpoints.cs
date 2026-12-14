@@ -51,7 +51,6 @@ public static class AttendanceEndpoints
             LastName = request.LastName!.Trim(),
             IsActive = request.IsActive,
             DisplayOrder = request.DisplayOrder,
-            Rates = [EmployeeRate.Initial()],
         };
         db.Employees.Add(employee);
         await db.SaveChangesAsync(ct);

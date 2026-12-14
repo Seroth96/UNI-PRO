@@ -29,13 +29,46 @@ public class EmployeeRateTests(ApiFactory factory) : IClassFixture<ApiFactory>
             .Employees.Single(x => x.Id == employeeId).Pay;
 
     [Fact]
-    public async Task New_employee_starts_with_zero_rate_and_default_bonus()
+    public async Task New_employee_has_no_rates_and_earns_nothing()
     {
         var id = await CreateEmployee();
+        (await client.PutAsJsonAsync($"/api/attendance/{id}/2026-04-06", new { status = "Present" })).EnsureSuccessStatusCode();
 
-        var rate = Assert.Single(await Rates(id));
+        Assert.Empty(await Rates(id));
+        var pay = await Pay(id, "2026-04");
+        Assert.Equal((8m, 0m, 0m, 0m), (pay.WorkHours, pay.HourlyRate, pay.HourlyBonusRate, pay.Total));
+    }
 
-        Assert.Equal(new EmployeeRateDto(rate.Id, new DateOnly(2000, 1, 1), 0m, 2m), rate);
+    [Fact]
+    public async Task Edited_rate_changes_the_entry_and_the_pay()
+    {
+        var id = await CreateEmployee();
+        var created = await DictionaryEditSupport.Read<EmployeeRateDto>(await Add(id, new { effectiveFrom = "2026-06-01", hourlyRate = 30, hourlyBonusRate = 3 }));
+        (await client.PutAsJsonAsync($"/api/attendance/{id}/2026-06-08", new { status = "Present" })).EnsureSuccessStatusCode();
+
+        var response = await client.PutAsJsonAsync($"/api/employees/{id}/rates/{created.Id}", new { effectiveFrom = "2026-06-02", hourlyRate = 41.5m });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var expected = new EmployeeRateDto(created.Id, new DateOnly(2026, 6, 2), 41.5m, 3m);
+        Assert.Equal(expected, await DictionaryEditSupport.Read<EmployeeRateDto>(response));
+        Assert.Equal(expected, Assert.Single(await Rates(id)));
+        Assert.Equal(356m, (await Pay(id, "2026-06")).Total);
+    }
+
+    [Fact]
+    public async Task Edit_keeps_the_day_unique_and_validates_values()
+    {
+        var id = await CreateEmployee();
+        var first = await DictionaryEditSupport.Read<EmployeeRateDto>(await Add(id, new { effectiveFrom = "2026-03-01", hourlyRate = 30 }));
+        (await Add(id, new { effectiveFrom = "2026-04-01", hourlyRate = 31 })).EnsureSuccessStatusCode();
+        var path = $"/api/employees/{id}/rates/{first.Id}";
+
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(path, new { effectiveFrom = "2026-04-01", hourlyRate = 30 })).StatusCode);
+        await OrdersTestSupport.AssertValidationError(await client.PutAsJsonAsync(path, new { effectiveFrom = "2026-03-01", hourlyRate = -1 }), "hourlyRate");
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(path, new { effectiveFrom = "2026-03-01", hourlyRate = 33 })).StatusCode);
+        var other = await CreateEmployee();
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"/api/employees/{other}/rates/{first.Id}", new { effectiveFrom = "2026-03-01", hourlyRate = 1 })).StatusCode);
+        Assert.Equal([31m, 33m], (await Rates(id)).Select(x => x.HourlyRate));
     }
 
     [Fact]
@@ -54,10 +87,10 @@ public class EmployeeRateTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var rates = await Rates(id);
         var pay = await Pay(id, "2026-03");
 
-        Assert.Equal(["2026-03-16", "2026-03-01", "2000-01-01"], rates.Select(x => x.EffectiveFrom.ToString("yyyy-MM-dd")));
+        Assert.Equal(["2026-03-16", "2026-03-01"], rates.Select(x => x.EffectiveFrom.ToString("yyyy-MM-dd")));
         Assert.Equal(new EmployeePayDto(40m, 5m, 16m, 1, 560m, 56m, 256m, 872m), pay);
         var february = await Pay(id, "2026-02");
-        Assert.Equal((0m, 2m), (february.HourlyRate, february.HourlyBonusRate));
+        Assert.Equal((0m, 0m), (february.HourlyRate, february.HourlyBonusRate));
     }
 
     [Fact]
@@ -95,7 +128,7 @@ public class EmployeeRateTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await OrdersTestSupport.AssertValidationError(await Add(id, new { effectiveFrom = "2026-03-01", hourlyRate = 100000000 }), "hourlyRate");
         await OrdersTestSupport.AssertValidationError(await Add(id, new { effectiveFrom = "2026-03-01", hourlyRate = 1, hourlyBonusRate = -1 }), "hourlyBonusRate");
         Assert.Equal(HttpStatusCode.BadRequest, (await Add(id, new { effectiveFrom = "01.03.2026", hourlyRate = 1 })).StatusCode);
-        Assert.Single(await Rates(id));
+        Assert.Empty(await Rates(id));
     }
 
     [Fact]
@@ -120,7 +153,7 @@ public class EmployeeRateTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Removed_and_unknown_employees_have_no_rate_endpoints()
     {
         var id = await CreateEmployee();
-        var rate = Assert.Single(await Rates(id));
+        var rate = await DictionaryEditSupport.Read<EmployeeRateDto>(await Add(id, new { effectiveFrom = "2026-03-01", hourlyRate = 1 }));
         (await client.DeleteAsync($"/api/employees/{id}")).EnsureSuccessStatusCode();
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/employees/{id}/rates")).StatusCode);
@@ -133,7 +166,7 @@ public class EmployeeRateTests(ApiFactory factory) : IClassFixture<ApiFactory>
 public class EmployeeRateMonthLockTests(LockedMonthsApiFactory factory) : IClassFixture<LockedMonthsApiFactory>
 {
     [Fact]
-    public async Task Rates_in_locked_months_cannot_be_added_or_removed()
+    public async Task Rates_in_locked_months_cannot_be_added_edited_or_removed()
     {
         factory.Clock.Set(2026, 3, 10);
         var client = factory.CreateClient();
@@ -150,6 +183,12 @@ public class EmployeeRateMonthLockTests(LockedMonthsApiFactory factory) : IClass
         Assert.Equal(HttpStatusCode.Conflict, add.StatusCode);
         Assert.Contains(MonthLock.Message, await add.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.Conflict, remove.StatusCode);
-        Assert.Equal(2, (await client.GetFromJsonAsync<List<EmployeeRateDto>>($"/api/employees/{id}/rates"))!.Count);
+        var edit = await client.PutAsJsonAsync($"/api/employees/{id}/rates/{rate.Id}", new { effectiveFrom = "2026-04-01", hourlyRate = 99 });
+        Assert.Equal(HttpStatusCode.Conflict, edit.StatusCode);
+        var open = await DictionaryEditSupport.Read<EmployeeRateDto>(
+            await client.PostAsJsonAsync($"/api/employees/{id}/rates", new { effectiveFrom = "2026-04-01", hourlyRate = 10 }));
+        var move = await client.PutAsJsonAsync($"/api/employees/{id}/rates/{open.Id}", new { effectiveFrom = "2026-01-20", hourlyRate = 10 });
+        Assert.Equal(HttpStatusCode.Conflict, move.StatusCode);
+        Assert.Equal([rate, open], (await client.GetFromJsonAsync<List<EmployeeRateDto>>($"/api/employees/{id}/rates"))!.OrderBy(x => x.EffectiveFrom));
     }
 }

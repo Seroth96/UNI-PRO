@@ -21,6 +21,7 @@
         <td>{{ money(rate.hourlyBonusRate) }}</td>
         <td class="actions">
           @if (!locked(rate)) {
+            <button type="button" class="link" [disabled]="busy()" (click)="startEdit(rate)">Edytuj</button>
             <button type="button" class="link danger" [disabled]="busy()" (click)="pendingDelete.set(rate)">Usuń</button>
           }
         </td>
@@ -29,19 +30,22 @@
   </tbody>
 </table>
 
-<fieldset (keydown.enter)="add()">
-  <legend>Nowa stawka od dnia</legend>
+<fieldset (keydown.enter)="save()">
+  <legend>{{ editing() ? 'Edycja stawki od ' + editing()!.effectiveFrom : 'Nowa stawka od dnia' }}</legend>
   <div class="date-field">
     <span>Od dnia</span>
     <app-date-select [value]="from()" (changed)="from.set($event)" />
   </div>
   <label>Stawka/h (zł) <input type="text" inputmode="decimal" aria-label="Stawka/h" [value]="hourly()" (input)="onInput('hourly', $event)" /></label>
   <label>Premia/h (zł) <input type="text" inputmode="decimal" aria-label="Premia/h" [value]="bonus()" (input)="onInput('bonus', $event)" /></label>
-  <button type="button" class="primary" [disabled]="busy()" (click)="add()">Dodaj stawkę</button>
+  <button type="button" class="primary" [disabled]="busy()" (click)="save()">{{ editing() ? 'Zapisz zmiany' : 'Dodaj stawkę' }}</button>
+  @if (editing()) {
+    <button type="button" class="secondary" [disabled]="busy()" (click)="cancelEdit()">Anuluj edycję</button>
+  }
 </fieldset>
 
 <div class="footer">
-  <button type="button" class="secondary" (click)="closed.emit()">{{ closeLabel() }}</button>
+  <button type="button" class="secondary" (click)="closed.emit()">Wróć do wynagrodzeń</button>
 </div>
 
 @if (pendingDelete(); as rate) {

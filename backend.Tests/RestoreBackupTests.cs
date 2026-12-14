@@ -180,7 +180,7 @@ public sealed class RestoreBackupTests : IDisposable
     }
 
     [SqlServerFact]
-    public async Task Backup_without_employee_rates_gets_a_starting_rate_for_every_employee()
+    public async Task Backup_without_employee_rates_is_restored_with_an_empty_history()
     {
         var source = NewDatabase("");
         await using (var old = SqlServerTestSupport.Context(source))
@@ -200,9 +200,8 @@ public sealed class RestoreBackupTests : IDisposable
         var result = await Run([Write(content)], target);
 
         Assert.Equal(0, result.Code);
-        var rates = await db.EmployeeRates.AsNoTracking().ToListAsync();
-        Assert.Equal((await db.Employees.Select(x => x.Id).ToListAsync()).Order(), rates.Select(x => x.EmployeeId).Order());
-        Assert.All(rates, x => Assert.Equal((new DateOnly(2000, 1, 1), 0m, 2m), (x.EffectiveFrom, x.HourlyRate, x.HourlyBonusRate)));
+        Assert.Equal(2, await db.Employees.CountAsync());
+        Assert.Empty(await db.EmployeeRates.AsNoTracking().ToListAsync());
     }
 
     [SqlServerFact]
@@ -314,7 +313,7 @@ public sealed class RestoreBackupTests : IDisposable
         ];
         employee.Rates =
         [
-            EmployeeRate.Initial(),
+            new EmployeeRate { EffectiveFrom = new DateOnly(2026, 1, 1), HourlyRate = 0m, HourlyBonusRate = 2m },
             new EmployeeRate { EffectiveFrom = new DateOnly(2026, 12, 1), HourlyRate = 12.34m, HourlyBonusRate = 0.5m, RemovedAt = Moment() },
             new EmployeeRate { EffectiveFrom = new DateOnly(2026, 12, 1), HourlyRate = 11.11m, HourlyBonusRate = 2m },
         ];

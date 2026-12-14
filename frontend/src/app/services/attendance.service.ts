@@ -55,6 +55,10 @@ export class AttendanceService {
     return this.http.post<EmployeeRateDto>(`/api/employees/${employeeId}/rates`, request);
   }
 
+  updateRate(employeeId: number, rateId: number, request: EmployeeRateRequest): Observable<EmployeeRateDto> {
+    return this.http.put<EmployeeRateDto>(`/api/employees/${employeeId}/rates/${rateId}`, request);
+  }
+
   deleteRate(employeeId: number, rateId: number): Observable<void> {
     return this.http.delete<void>(`/api/employees/${employeeId}/rates/${rateId}`);
   }

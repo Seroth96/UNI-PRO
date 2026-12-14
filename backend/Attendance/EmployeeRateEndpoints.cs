@@ -14,6 +14,7 @@ public static class EmployeeRateEndpoints
     {
         employees.MapGet("/{id:int}/rates", GetRates);
         employees.MapPost("/{id:int}/rates", AddRate);
+        employees.MapPut("/{id:int}/rates/{rateId:int}", UpdateRate);
         employees.MapDelete("/{id:int}/rates/{rateId:int}", DeleteRate);
     }
 
@@ -64,28 +65,46 @@ public static class EmployeeRateEndpoints
             HourlyBonusRate = request.HourlyBonusRate ?? EmployeeRate.DefaultBonusRate,
         };
         db.EmployeeRates.Add(rate);
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException)
-        {
-            db.ChangeTracker.Clear();
-            if (await sameDay.AnyAsync(ct))
-            {
-                return Duplicate();
-            }
+        return await SaveUnlessTaken(db, sameDay, ct)
+            ? Results.Created($"/api/employees/{id}/rates/{rate.Id}", ToDto(rate))
+            : Duplicate();
+    }
 
-            throw;
+    private static async Task<IResult> UpdateRate(int id, int rateId, EmployeeRateRequest request, AppDbContext db, MonthLock monthLock, CancellationToken ct)
+    {
+        var rate = await FindRate(db, id, rateId, ct);
+        if (rate is null)
+        {
+            return Results.NotFound();
         }
 
-        return Results.Created($"/api/employees/{id}/rates/{rate.Id}", ToDto(rate));
+        var errors = Validate(request);
+        if (errors.Count > 0)
+        {
+            return Results.ValidationProblem(errors);
+        }
+
+        var from = request.EffectiveFrom!.Value;
+        if (monthLock.IsLocked(Month(rate.EffectiveFrom)) || monthLock.IsLocked(Month(from)))
+        {
+            return AttendanceEndpoints.LockedMonth();
+        }
+
+        var sameDay = db.EmployeeRates.Active().Where(x => x.EmployeeId == id && x.EffectiveFrom == from && x.Id != rateId);
+        if (await sameDay.AnyAsync(ct))
+        {
+            return Duplicate();
+        }
+
+        rate.EffectiveFrom = from;
+        rate.HourlyRate = request.HourlyRate!.Value;
+        rate.HourlyBonusRate = request.HourlyBonusRate ?? rate.HourlyBonusRate;
+        return await SaveUnlessTaken(db, sameDay, ct) ? Results.Ok(ToDto(rate)) : Duplicate();
     }
 
     private static async Task<IResult> DeleteRate(int id, int rateId, AppDbContext db, MonthLock monthLock, CancellationToken ct)
     {
-        var rate = await db.EmployeeRates.Active()
-            .FirstOrDefaultAsync(x => x.Id == rateId && x.EmployeeId == id && x.Employee.RemovedAt == null, ct);
+        var rate = await FindRate(db, id, rateId, ct);
         if (rate is null)
         {
             return Results.NotFound();
@@ -99,6 +118,29 @@ public static class EmployeeRateEndpoints
         rate.RemovedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
+    }
+
+    private static Task<EmployeeRate?> FindRate(AppDbContext db, int employeeId, int rateId, CancellationToken ct) =>
+        db.EmployeeRates.Active()
+            .FirstOrDefaultAsync(x => x.Id == rateId && x.EmployeeId == employeeId && x.Employee.RemovedAt == null, ct);
+
+    private static async Task<bool> SaveUnlessTaken(AppDbContext db, IQueryable<EmployeeRate> sameDay, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear();
+            if (await sameDay.AnyAsync(ct))
+            {
+                return false;
+            }
+
+            throw;
+        }
     }
 
     private static Dictionary<string, string[]> Validate(EmployeeRateRequest request)
