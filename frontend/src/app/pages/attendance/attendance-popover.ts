@@ -34,7 +34,7 @@ import { TimeSelect } from './time-select';
         <span class="field-error">Godzina zakończenia musi być późniejsza niż rozpoczęcia.</span>
       }
       <div class="choices">
-        @for (info of statuses; track info.status) {
+        @for (info of statuses(); track info.status) {
           <button
             type="button"
             [class]="'choice st-' + info.status.toLowerCase()"
@@ -45,6 +45,9 @@ import { TimeSelect } from './time-select';
           </button>
         }
       </div>
+      @if (dayOff()) {
+        <span class="hint">Weekend lub święto: można wpisać tylko godziny pracy.</span>
+      }
       @if (entry()) {
         <button type="button" class="link danger" [disabled]="busy()" (click)="cleared.emit()">Wyczyść</button>
       }
@@ -79,6 +82,11 @@ import { TimeSelect } from './time-select';
 
     .title span {
       color: var(--muted);
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 0.85em;
     }
 
     .worked {
@@ -141,11 +149,12 @@ export class AttendancePopover {
   readonly top = input.required<number>();
   readonly left = input.required<number>();
   readonly busy = input(false);
+  readonly dayOff = input(false);
   readonly chosen = output<AttendanceEntryRequest>();
   readonly cleared = output<void>();
   readonly closed = output<void>();
 
-  protected readonly statuses = STATUS_INFO;
+  protected readonly statuses = computed(() => (this.dayOff() ? STATUS_INFO.filter((info) => info.status === 'Present') : STATUS_INFO));
   private readonly notesInput = signal<string | null>(null);
   protected readonly startInput = signal<string | null>(null);
   protected readonly endInput = signal<string | null>(null);

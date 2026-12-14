@@ -301,6 +301,24 @@ describe('AttendancePage', () => {
 
 
 
+  it('w weekend i święto pozwala wpisać tylko godziny pracy', async () => {
+    const fixture = await setup();
+    const choices = (): string[] => texts(root(fixture).querySelectorAll('app-attendance-popover .choice'));
+
+    cells(fixture)[7].click();
+    fixture.detectChanges();
+
+    expect(root(fixture).querySelector('app-attendance-popover .title')?.textContent).toContain('2026-12-05');
+    expect(choices()).toEqual(['Obecny (8 h)']);
+    expect(root(fixture).querySelector('app-attendance-popover .hint')?.textContent).toContain('tylko godziny pracy');
+
+    cells(fixture)[5].click();
+    fixture.detectChanges();
+
+    expect(choices()).toHaveLength(5);
+    expect(root(fixture).querySelector('app-attendance-popover .hint')).toBeNull();
+  });
+
   it('czyści wpis dnia', async () => {
     const fixture = await setup();
 

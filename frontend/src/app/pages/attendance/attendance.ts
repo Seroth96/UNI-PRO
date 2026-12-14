@@ -61,6 +61,7 @@ export class AttendancePage {
     })),
   );
   protected readonly printSheets = computed(() => chunk(this.rows(), PRINT_EMPLOYEES_PER_PAGE));
+  protected readonly popoverDayOff = computed(() => this.days().some((day) => day.date === this.popover()?.date && day.dayOff));
   protected readonly popoverEntry = computed(() => {
     const open = this.popover();
     return open ? this.rows().find((row) => row.employee.id === open.employee.id)?.entries.get(open.date) : undefined;
