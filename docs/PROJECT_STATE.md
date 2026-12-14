@@ -4,6 +4,7 @@
 
 ## Środowiska
 - **Produkcja:** wyłącznie Azure (sekcja „Produkcja w Azure”), od 2026-12-08.
+- **Staging:** osobna aplikacja w Azure Container Apps z własną bazą Azure SQL Serverless (darmowa, z auto-pause). Dostaje każdą zmianę z `main` (sekcja „Wdrożenia (CD)”).
 - **Lokalne (Docker, SQLite w `./data`, port 8080):** jednorazowy sandbox deweloperski i testowy. Można go uruchamiać, zatrzymywać, przebudowywać i resetować razem z bazą. Nie łączy się z zasobami produkcyjnymi.
 
 ## Struktura folderów
@@ -12,7 +13,9 @@
 .github/workflows/ci.yml       build i testy (SQLite i SQL Server), smoke test obrazu Dockera, potem opus-review i qa-verify
 .github/workflows/issue-flow.yml  Issue z etykietą analyze (analiza) lub approved (implementacja i PR)
 .github/workflows/migration-guard.yml  podgląd SQL migracji w PR i blokada ryzykownych operacji
-.github/workflows/publish-image.yml  publikacja obrazu Dockera na GHCR po pushu na main
+.github/workflows/deploy-staging.yml  po pushu na main: obraz na GHCR i wdrożenie na Staging
+.github/workflows/deploy-release.yml  ręczny release: obraz v<wersja>, wdrożenie na produkcję, gałąź, tag i GitHub Release
+.github/scripts/deploy-container-app.sh  wspólne wdrożenie rewizji w Container Apps po digeście i weryfikacja
 .github/CODEOWNERS             właściciel: @Seroth96
 .claude/skills/uni-pro-feature/  skill: analiza, akceptacja, implementacja i PR z kryteriami akceptacji
 .claude/agents/system-analyst.md  subagent (Opus): potrzeba biznesowa → specyfikacja Issue
@@ -137,7 +140,7 @@ Konfiguracja (sekcja `DatabaseBackup`): `Enabled` (domyślnie `true`), `Director
 **CI migracji** (`.github/workflows/migration-guard.yml`, job `migration-guard`): gdy PR zmienia `backend/Migrations/`, generuje `dotnet ef migrations script` od ostatniej niezmienionej migracji z gałęzi bazowej (zwykle ostatniej na `main`; przy edycji istniejącej migracji od tej przed nią), wpisuje listę plików i SQL w jeden aktualizowany komentarz PR (pełny skrypt także jako artefakt `migration-sql`). `DROP TABLE` (także przebudowa tabeli w SQLite), `DROP COLUMN`, `DELETE FROM`, `TRUNCATE` i `UPDATE` tabel z danymi czerwienią check, dopóki PR nie dostanie etykiety `approved-data-migration`. Migracje SQLite i SQL Server (`backend/Migrations/SqlServer/`) mają osobne skrypty i sekcje w tym samym komentarzu, z tymi samymi regułami. Etykieta obowiązuje też dla kolejnych commitów, więc po zmianie migracji przejrzyj komentarz ponownie. `migration-guard` jest wymaganym checkiem w branch protection, razem z `backend` i `frontend`.
 
 ## Azure SQL
-`Database:Provider` (zmienna `Database__Provider`): `Sqlite` (domyślnie) albo `SqlServer`; inna wartość zatrzymuje start. `SqlServer` używa `SqlServerAppDbContext` z `EnableRetryOnFailure` i connection stringiem z `ConnectionStrings:Default` (w Azure jako sekret). Kopie plikowe SQLite są wtedy pominięte. Obraz zawiera `icu-libs` i `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false`, których wymaga `Microsoft.Data.SqlClient`.
+`Database:Provider` (zmienna `Database__Provider`): `Sqlite` (domyślnie) albo `SqlServer`; inna wartość zatrzymuje start. `SqlServer` używa `SqlServerAppDbContext` z `EnableRetryOnFailure` (6 ponowień, przerwa do 30 s, razem ok. 60 s: tyle potrzebuje uśpiona baza serverless na wybudzenie; obejmuje zapytania i `MigrateAsync` przy starcie) i connection stringiem z `ConnectionStrings:Default` (w Azure jako sekret). Kopie plikowe SQLite są wtedy pominięte. Obraz zawiera `icu-libs` i `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false`, których wymaga `Microsoft.Data.SqlClient`.
 
 **Kopie w Azure Blob** (sekcja `BlobBackup`): `Enabled` (domyślnie `false`), `ConnectionString` (sekret), `ContainerName` (`backups`), `DailyRetentionDays` (30). Eksport (`DatabaseExporter`) czyta tabele prosto z bazy, nie przez model EF, więc działa też na schemacie sprzed migracji. Format: gzip z JSON `{ formatVersion, createdAtUtc, provider, tables: { <Tabela>: [wiersze] } }`, razem z `__EFMigrationsHistory`. `BlobBackupWorker` przy starcie i co godzinę sprawdza listę plików; bazy dotyka tylko, gdy brakuje kopii na dziś. Przy uśpionym kontenerze dzień bez ruchu nie ma kopii. Zalecane: włączyć soft delete dla blobów na koncie magazynu.
 
@@ -158,17 +161,44 @@ Skrypt czyta kopię pliku (oryginału nie zmienia), odmawia przy innej wersji mi
 **Znane ograniczenia:** ponowienie zapisu po zerwanym, ale zatwierdzonym połączeniu może w rzadkim przypadku zdublować rekord; pierwsze sprawdzenie `/api/health` po uśpieniu bazy serverless może zwrócić `database: false`.
 
 ## Produkcja w Azure (RNF-5)
-- **Aplikacja:** Azure Container Apps, plan Consumption, 0–1 replik (scale-to-zero), 0,25 vCPU / 0,5 GiB RAM. Domyślny adres HTTPS usługi, bez własnej domeny; użytkownicy mają go przypiętego jako aplikację lub skrót.
+- **Aplikacja:** Azure Container Apps, plan Consumption, 0–1 replik (scale-to-zero; w godzinach pracy reguła KEDA cron, niżej), 0,25 vCPU / 0,5 GiB RAM. Domyślny adres HTTPS usługi, bez własnej domeny; użytkownicy mają go przypiętego jako aplikację lub skrót.
 - **Baza:** Azure SQL Database (Basic), `Database__Provider=SqlServer`.
 - **Kopie:** Azure Blob Storage, dzienne i przed migracją (`BlobBackup`, sekcja „Azure SQL”).
 - **Dostęp:** Microsoft Entra ID przez Easy Auth (jeden tenant, tylko dwa przypisane konta) i `Auth__RequireEasyAuthHeader=true`.
-- **Wdrożenie:** nie ma jeszcze automatycznego deployu z GitHub Actions. Po merge powstaje nowy obraz, a wchodzi przy zimnym starcie po uśpieniu albo po ręcznym restarcie rewizji.
-- **Obraz:** `publish-image.yml` po każdym pushu na `main` (i ręcznie przez `workflow_dispatch`, tylko z `main`) buduje `Dockerfile` i wypycha `ghcr.io/seroth96/uni-pro` z tagami `latest` i `sha-<7 znaków>`. Nie czeka na wynik CI z `main`; zmiany trafiają tam przez PR z wymaganymi checkami.
+- **Wdrożenie:** wyłącznie ręcznym releasem po niezmiennym digeście obrazu (sekcja „Wdrożenia (CD)”). Merge do `main` nie zmienia produkcji. Do pierwszego releasu produkcja działa na ostatnim obrazie z tagiem `latest`, którego żaden workflow już nie nadpisuje.
 - **GHCR:** bez hasła Azure pobierze obraz tylko przy widoczności pakietu `Public` (nieodwracalnej); pakiet prywatny wymaga w Container Apps tokenu `read:packages`.
 - **Uśpienie (scale-to-zero):** frontend nie odpytuje API cyklicznie, więc bezczynna otwarta karta nie wybudza kontenera. Kropka statusu pokazuje stan z ostatniego sprawdzenia (start lub powrót na kartę). Pierwsze żądanie po uśpieniu trwa dłużej (start, kopia i migracje).
 - **Easy Auth:** `Auth:RequireEasyAuthHeader` (zmienna `Auth__RequireEasyAuthHeader`, domyślnie `false`). Gdy `true`, `/api/*` poza `/api/health` bez niepustego nagłówka `X-MS-CLIENT-PRINCIPAL` dostaje `401`. Backend nie weryfikuje treści nagłówka, więc włączaj tylko razem z uwierzytelnianiem Container Apps; bez bramki nagłówek można podrobić.
 - **Dane:** SQLite w Container Apps nie nadaje się na produkcję: bez wolumenu baza znika po uśpieniu, restarcie i nowej rewizji, a na Azure Files (SMB) grozi uszkodzeniem.
 - `HEALTHCHECK` z `Dockerfile` nie działa w Container Apps; sondy na `/api/health` ustawia się w usłudze.
+
+## Wdrożenia (CD)
+| | Staging | Produkcja |
+|---|---|---|
+| Workflow | `deploy-staging.yml` | `deploy-release.yml` |
+| Start | push na `main`, ręcznie `workflow_dispatch` | tylko ręcznie (`workflow_dispatch`) z `main`, parametr `version` |
+| GitHub environment | `staging` | `production` |
+| Tagi obrazu | `edge`, `sha-<7 znaków>` | `v<wersja>` |
+| Sufiks rewizji | `edge-<7 znaków>` | `v<wersja z myślnikami>`, np. `v1-0-0` |
+| Skalowanie | 0–1 replik | reguła KEDA cron: 1 replika pn–pt 7:00–15:00 (`Europe/Warsaw`), poza tym 0–1 |
+
+- **Release:** Actions → „Deploy Release” → gałąź `main`, `version` w formacie `MAJOR.MINOR.PATCH` bez `v`. Przed buildem workflow odrzuca inną gałąź, zły format oraz istniejącą gałąź `release/v<wersja>` lub tag `v<wersja>`. Dopiero po udanym wdrożeniu tworzy gałąź `release/v<wersja>`, tag `v<wersja>` i GitHub Release z tagiem obrazu i digestem.
+- **Zablokowane wydania:** Rulesety na GitHubie blokują zmianę i usunięcie gałęzi `release/*` i tagów `v*`. Na gałęziach release nikt nie pracuje. Hotfix to zwykły PR do `main` i release z kolejnym numerem patch, np. `1.0.1`.
+- **Digest:** wdrożenie zawsze wskazuje `ghcr.io/seroth96/uni-pro@sha256:...`, więc restart i zimny start nie podmieniają wersji. Tag `latest` nie jest publikowany. Żaden workflow nie czeka na CI z `main`; zmiany trafiają tam przez PR z wymaganymi checkami.
+- **Weryfikacja:** `.github/scripts/deploy-container-app.sh` czeka do 10 minut, aż aplikacja ma `provisioningState = Succeeded`, rewizja `Provisioned` i jest `latestReadyRevisionName`. Nie odpytuje aplikacji po HTTP (blokuje to Easy Auth). Przy 0 replikach kopia i migracja mogą ruszyć dopiero przy pierwszym żądaniu, więc zielone wdrożenie nie dowodzi udanej migracji: po releasie otwórz aplikację i sprawdź logi.
+- **Ponowienie:** gdy rewizja o danym sufiksie już istnieje, kolejna dostaje dopisek `-r<numer runu>-<próba>`. Ponowiony release przed utworzeniem tagu buduje obraz od nowa (nowy digest pod tym samym tagiem `v<wersja>`).
+- **Release przerwany po wdrożeniu:** jeśli gałąź i tag nie powstały, uruchom ponownie nieudany job albo utwórz je ręcznie na wdrożonym commicie. Jeśli powstały, a brakuje GitHub Release, dokończ sam Release (ponowne uruchomienie odrzuci istniejącą wersję). Digest jest w logu kroku budowania obrazu.
+
+```powershell
+git push --atomic origin <sha>:refs/heads/release/v<wersja> <sha>:refs/tags/v<wersja>
+```
+
+```powershell
+gh release create v<wersja> --verify-tag --generate-notes --notes "Obraz: ghcr.io/seroth96/uni-pro:v<wersja>, digest: <digest>"
+```
+
+- **Cofnięcie wersji:** ręcznie w Azure `az containerapp update --image <poprzedni obraz@sha256>`. Baza się nie cofa: stary kod działa na nowszym schemacie tylko przy migracjach dodających (nowe tabele i kolumny), więc zmiany niszczące dziel na dwa wydania. Dane przywraca się przez przywracanie do punktu w czasie w Azure SQL lub z kopii w Blob, bez kasowania rekordów.
+- **Konfiguracja poza repozytorium:** sekrety repo `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`; w environmentach `staging` i `production` osobny `AZURE_CONTAINER_APP_NAME`. W Azure dwa federated credentials (subject `repo:<właściciel>/<repo>:environment:staging` i `...:environment:production`) oraz reguła skalowania cron. Zalecane: w obu environmentach dopuścić wdrożenia tylko z `main`.
 
 ## Proces pracy agentów
 **Start:** lokalnie `/uni-pro-feature <opis>` (bez Issue, z bramką akceptacji przed edycją plików) albo Issue z etykietą `analyze` (komentarz z analizą), a potem `approved` (implementacja i PR). Etykiety działają tylko, gdy dodaje je osoba z prawem zapisu.
@@ -294,7 +324,7 @@ node scripts/import/import-orders.mjs http://localhost:8080 <plik-zamowien.json>
 | Kopie zapasowe SQLite (dzienne i przed migracją) oraz kontrola SQL migracji w PR (RNF-4) | gotowe |
 | Azure SQL jako drugi provider, kopie w Azure Blob, skrypt przeniesienia danych (RNF-6) | gotowe |
 | Produkcja w Azure: Container Apps, Azure SQL, Blob, Entra ID; dane przeniesione (RNF-5, RNF-6) | gotowe |
-| Automatyczny deploy z GitHub Actions (CD) | odłożony |
+| CD z GitHub Actions: Staging po merge do `main`, ręczny release na produkcję po digeście (RNF-5) | gotowe |
 | README projektu i zespół agentów: `system-analyst`, `qa-verifier` (`.claude/agents/`) | gotowe |
 | Jeden pipeline PR (`CI → opus-review → qa-verify`, etykieta `tested`), skill `/uni-pro-feature` i flow Issue z etykietami `analyze` / `approved` | gotowe |
 | Przygotowanie pod Azure Container Apps: health bez cyklicznego odpytywania, opcjonalny wymóg nagłówka Easy Auth, publikacja obrazu na GHCR (RNF-5) | gotowe |

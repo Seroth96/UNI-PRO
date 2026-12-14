@@ -3,6 +3,7 @@ using Backend.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -45,6 +46,20 @@ public class DatabaseProviderTests
         Assert.IsType<BlobBackupService>(provider.GetRequiredService<IPreMigrationBackup>());
         Assert.DoesNotContain(services, x => x.ServiceType == typeof(SqliteBackupService));
         Assert.DoesNotContain(services, x => x.ImplementationType == typeof(DailyBackupWorker));
+    }
+
+    [Fact]
+    public void SqlServer_retry_window_covers_serverless_wake_up()
+    {
+        var services = Register("SqlServer", SqlServerConnectionString);
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+
+        var strategy = Assert.IsAssignableFrom<ExecutionStrategy>(
+            scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.CreateExecutionStrategy());
+
+        Assert.Equal(6, strategy.MaxRetryCount);
+        Assert.Equal(TimeSpan.FromSeconds(30), strategy.MaxRetryDelay);
     }
 
     [Fact]

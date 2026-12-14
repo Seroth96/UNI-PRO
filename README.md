@@ -15,7 +15,22 @@ Dokumentacja: [wymagania](docs/REQUIREMENTS.md), [stan projektu](docs/PROJECT_ST
 
 ## Produkcja
 
-Aplikacja produkcyjna działa w Azure: Container Apps (usypiana przy braku ruchu), Azure SQL Database, kopie w Azure Blob Storage i logowanie Microsoft Entra ID tylko dla przypisanych kont. Nowa wersja po merge trafia na GHCR i wchodzi przy zimnym starcie po uśpieniu albo po ręcznym restarcie rewizji. Szczegóły: [stan projektu](docs/PROJECT_STATE.md#produkcja-w-azure-rnf-5).
+Aplikacja produkcyjna działa w Azure: Container Apps (usypiana przy braku ruchu), Azure SQL Database, kopie w Azure Blob Storage i logowanie Microsoft Entra ID tylko dla przypisanych kont. Szczegóły: [stan projektu](docs/PROJECT_STATE.md#produkcja-w-azure-rnf-5).
+
+## Wdrożenia
+
+```
+merge do main            → Deploy Staging: obraz edge i sha-<7 znaków> → Staging
+ręczny "Deploy Release"  → obraz v<X.Y.Z> → Produkcja → gałąź release/vX.Y.Z + tag vX.Y.Z + GitHub Release
+```
+
+- Release uruchamia się w Actions z gałęzi `main`, z parametrem `version` (np. `1.0.0`).
+- Gałąź i tag powstają dopiero po udanym wdrożeniu i są zablokowane Rulesetami. Hotfix to nowy patch z `main` (np. `1.0.1`).
+- Oba środowiska dostają obraz po niezmiennym digeście `@sha256:...`, przez OIDC. Tag `latest` nie jest publikowany.
+- Skalowanie (KEDA): produkcja ma 1 replikę pn–pt 7:00–15:00, poza tym 0–1; Staging zawsze 0–1.
+- Wartości Azure są wyłącznie w sekretach GitHub.
+
+Cofanie wersji, ponawianie przerwanego releasu i konfiguracja: [stan projektu](docs/PROJECT_STATE.md#wdrożenia-cd).
 
 ## Uruchomienie lokalne (sandbox)
 

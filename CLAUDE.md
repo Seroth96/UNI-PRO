@@ -8,12 +8,14 @@ Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zam�
 
 ## Środowiska
 - **Produkcja działa wyłącznie w Azure** (Container Apps, Azure SQL, Blob Storage, logowanie Entra ID). Szczegóły: `docs/PROJECT_STATE.md`, sekcja „Produkcja w Azure”.
+- **Staging też działa w Azure** i dostaje każdą zmianę z `main`; produkcję zmienia tylko ręczny release (`docs/PROJECT_STATE.md`, sekcja „Wdrożenia (CD)”).
 - **Lokalnie (Docker, SQLite w `./data`, port 8080) to jednorazowy sandbox.** Można go swobodnie uruchamiać, zatrzymywać, przebudowywać i resetować, także usuwać lokalną bazę testową.
 - Podczas developmentu i testów nigdy nie łącz się z produkcyjnym Azure SQL, Blob ani aplikacją.
 - Repozytorium jest publiczne: bez sekretów, connection stringów, adresów e-mail, produkcyjnego URL-a, identyfikatorów Entra ID, nazw zasobów Azure i danych z produkcji. Pilnują tego job `secret-guard` (wzorce w dodanych liniach) i `opus-review` (`[BLOCKER]`).
 
 ## Strategia: trunk-based development
-- Jedyna długo żyjąca gałąź to `main`. Nie twórz gałęzi `develop`, `release` itp.
+- Jedyna długo żyjąca gałąź robocza to `main`. Nie twórz gałęzi `develop`, `release` itp.
+- Wyjątek: gałęzie `release/vX.Y.Z` tworzy wyłącznie workflow `deploy-release.yml`. To zablokowane znaczniki wydań: nie twórz ich ręcznie (poza dokończeniem przerwanego releasu) i nie pracuj na nich. Hotfix idzie przez `main`.
 - Pracuj na krótko żyjących gałęziach (`claude/...`), małe zmiany, jeden cel na PR.
 - Po zakończeniu pracy **od razu otwórz pull request do `main`** (`gh pr create --base main`), bez czekania na prośbę.
 - PR-y są mergowane przez **Squash and merge**, więc tytuł PR-a staje się docelowym komunikatem commita na `main`: musi być zwięzły i opisowy.

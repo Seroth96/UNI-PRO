@@ -183,7 +183,9 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 ### RNF-5. Hosting w kontenerze (Azure Container Apps, scale-to-zero)
 - Produkcja działa wyłącznie w Azure Container Apps (plan Consumption, 0–1 replik, 0,25 vCPU / 0,5 GiB) pod domyślnym adresem HTTPS usługi, bez własnej domeny.
 - Dostęp wymaga logowania Microsoft Entra ID (Easy Auth, jeden tenant), tylko dla dwóch przypisanych kont.
-- Obraz z `Dockerfile` jest publikowany automatycznie na `ghcr.io/seroth96/uni-pro` (tagi `latest` i `sha-<hash>`), wyłącznie z gałęzi `main`.
+- Po każdym pushu na `main` obraz z `Dockerfile` trafia na `ghcr.io/seroth96/uni-pro` (tagi `edge` i `sha-<hash>`) i jest automatycznie wdrażany po digeście na Staging (0–1 replik).
+- Produkcja zmienia się wyłącznie przez ręczny release z `main` z wersją `MAJOR.MINOR.PATCH`: obraz `v<wersja>`, wdrożenie po digeście, a po nim zablokowana gałąź `release/v<wersja>`, tag `v<wersja>` i GitHub Release. Tag `latest` nie jest publikowany.
+- Na produkcji reguła cron utrzymuje 1 replikę pn–pt 7:00–15:00 czasu polskiego, poza nią 0–1. Logowanie do Azure przez OIDC, wartości Azure wyłącznie w sekretach GitHub.
 - Frontend nie odpytuje `/api/health` cyklicznie, żeby otwarta karta nie blokowała uśpienia kontenera: sprawdza przy starcie i po każdym powrocie na kartę.
 - Opcja `Auth:RequireEasyAuthHeader` (domyślnie wyłączona, na produkcji włączona razem z Easy Auth) wymaga nagłówka `X-MS-CLIENT-PRINCIPAL` dla `/api/*` poza `/api/health`; bez niego API zwraca `401`.
 - Dane produkcyjne w Azure przechowuje Azure SQL (`Database:Provider=SqlServer`); SQLite w kontenerze Azure nie jest używany do danych produkcyjnych.
@@ -193,4 +195,5 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 - Gdy kopia w Blob jest włączona i snapshot przed migracją się nie uda, aplikacja nie startuje. Gdy jest wyłączona, migruje z ostrzeżeniem w logu.
 - Teksty zamówienia dłuższe niż limit (model/usługa 500, firma 300, uwaga o silniku 300, uwagi 4000 znaków) są odrzucane przez API (400), a nie obcinane.
 - Jednorazowe przeniesienie danych z SQLite wykonuje `scripts/migrate-sqlite-to-sqlserver`: 1:1 z oryginalnymi `Id`, w jednej transakcji, tylko do bazy bez danych biznesowych i z nietkniętymi słownikami (jedyny wyjątek od zakazu kasowania: wiersze seeda w tej świeżej bazie), z raportem liczności i kodem błędu przy niezgodności.
+- Połączenie z Azure SQL ponawia błędy przejściowe tak, by start i pierwsze zapytanie przetrwały wybudzanie bazy serverless (do ok. 60 s).
 - Migracje SQL Server podlegają tej samej kontroli `migration-guard` co SQLite.

@@ -1,0 +1,80 @@
+name: Deploy Staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zaloguj do GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Zbuduj i wypchnij obraz
+        id: image
+        run: |
+          set -euo pipefail
+          repository="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/uni-pro"
+          tag="sha-${GITHUB_SHA::7}"
+          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            -t "$repository:$tag" -t "$repository:edge" .
+          docker push "$repository:$tag"
+          docker push "$repository:edge"
+          reference=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$repository:$tag" |
+            grep -m 1 -F "$repository@sha256:")
+          {
+            echo "repository=$repository"
+            echo "tag=$tag"
+            echo "reference=$reference"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Zaloguj do Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Wdróż na Staging
+        id: deploy
+        env:
+          CONTAINER_APP: ${{ secrets.AZURE_CONTAINER_APP_NAME }}
+          RESOURCE_GROUP: ${{ secrets.AZURE_RESOURCE_GROUP }}
+          IMAGE: ${{ steps.image.outputs.reference }}
+        run: bash .github/scripts/deploy-container-app.sh "$IMAGE" "edge-${GITHUB_SHA::7}"
+
+      - name: Podsumowanie
+        env:
+          REPOSITORY: ${{ steps.image.outputs.repository }}
+          TAG: ${{ steps.image.outputs.tag }}
+          IMAGE: ${{ steps.image.outputs.reference }}
+          SUFFIX: ${{ steps.deploy.outputs.suffix }}
+        run: |
+          {
+            echo "## Wdrożono na Staging"
+            echo
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Tagi: \`$REPOSITORY:edge\`, \`$REPOSITORY:$TAG\`"
+            echo "- Obraz: \`$IMAGE\`"
+            echo "- Sufiks rewizji: \`$SUFFIX\`"
+            echo
+            echo "Sprawdzony jest tylko stan rewizji. Przy 0 replikach kopia i migracja bazy mogą ruszyć dopiero przy pierwszym żądaniu."
+          } >> "$GITHUB_STEP_SUMMARY"
