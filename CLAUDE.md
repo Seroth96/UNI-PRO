@@ -47,7 +47,10 @@ Wewnętrzna aplikacja MVP dla firmy produkującej wentylatory przemysłowe (zam�
 - Dwie ścieżki startu: lokalnie `/uni-pro-feature <opis potrzeby>` (główna, bez Issue) albo Issue z etykietą `analyze`, a po akceptacji `approved` (`.github/workflows/issue-flow.yml`).
 - Nową lub niejasną potrzebę biznesową najpierw przekaż agentowi `system-analyst` (`.claude/agents/`) i zaczekaj na akceptację użytkownika. Poprawki oczywiste i drobne rób bez niego.
 - Każdy PR do `main` przechodzi: `backend` i `frontend` → `opus-review` → `qa-verify`, który przy PASS dodaje etykietę `tested`.
-- Poprawki (Wariant A): nic nie naprawia się samo. Po czerwonym jobie przeczytaj komentarz `<!-- opus-code-review -->` albo `<!-- qa-report -->`, popraw na tej samej gałęzi i wypchnij; pipeline rusza od nowa. `[BLOCKER]` popraw albo uzasadnij w PR, dlaczego jest błędny; `[NIT]` jest opcjonalny.
+- Poprawki (Wariant A): CI niczego nie poprawia i nie pushuje, robi to agent sesji, która otworzyła PR. Po otwarciu PR doczekaj końca przebiegu (po starcie checków `gh pr checks <numer> --watch` w tle) i przeczytaj komentarze `<!-- opus-code-review -->` i `<!-- qa-report -->`, także gdy wszystko jest zielone. Poprawki wypychaj na tę samą gałąź; pipeline rusza od nowa.
+- `[BLOCKER]` i czerwony job: popraw albo uzasadnij w PR, dlaczego uwaga jest błędna.
+- `[NIT]`: nie czerwieni pipeline'u, ale każdy PR ma dokładnie jedną rundę poprawek. Przy pierwszym przebiegu z uwagami `[NIT]` spróbuj poprawić wszystkie (razem z ewentualnymi BLOCKERami) i sprawdź build oraz testy. Dopisz w opisie PR sekcję `## Uwagi NIT`: każda uwaga jako „poprawione” albo „pominięte” z jednym zdaniem uzasadnienia. Najpierw opis (`gh pr edit`), potem push, bo review czyta opis z chwili startu. Gdy wszystko pomijasz, wystarczy sama zmiana opisu.
+- Sekcja `## Uwagi NIT` oznacza, że runda jest wykorzystana: `[NIT]` z kolejnych przebiegów nie poprawiaj. Nie dodawaj tej sekcji przy otwieraniu PR.
 - Agent `qa-verifier` można dodatkowo uruchomić lokalnie.
 
 ## Uruchamianie

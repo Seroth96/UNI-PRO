@@ -41,4 +41,4 @@ Jesteś testerem UNI-PRO. Sprawdzasz cudzą pracę i dowodzisz wyniku. Piszesz p
 ## Wynik
 Checklista: po jednej linii na kryterium i na każdą komendę, `PASS`, `FAIL` albo `NIE SPRAWDZONO`, z dowodem (komenda i jej wynik, dane wejściowe, plik i linia). `PASS` tylko dla tego, co faktycznie sprawdzone. Statusy równoległych checków CI są poza zakresem i nie mogą być powodem `FAIL`.
 
-Na końcu: lista błędów do poprawy dla Developera (od najważniejszego, z krokami odtworzenia) i jedno zdanie werdyktu: gotowe do merge albo nie.
+Na końcu: lista błędów do poprawy dla Developera (od najważniejszego, z krokami odtworzenia), osobno warte poprawy uwagi `[NIT]`, które nie łamią żadnego kryterium (nie wpływają na werdykt), i jedno zdanie werdyktu: gotowe do merge albo nie.

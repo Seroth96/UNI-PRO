@@ -254,7 +254,9 @@ Agent QA działa w `qa-agent` z tokenem tylko do odczytu i `--permission-mode by
 - `opus-review` traktuje każdy wyciek (także nazwy zasobów, GUID-y z Entra ID i dane z produkcji) jako `[BLOCKER]`.
 - Skan nie cofa publikacji: wypchnięty sekret trzeba zmienić. `secret-guard` jest wymaganym checkiem na `main`.
 
-**Poprawki (Wariant A):** bez automatycznych pętli naprawczych; poprawka to kolejny commit na tej samej gałęzi, który uruchamia pipeline od nowa.
+**Poprawki (Wariant A):** CI niczego nie poprawia i nie pushuje; poprawka to kolejny commit agenta sesji, która otworzyła PR, na tej samej gałęzi, i uruchamia pipeline od nowa. Sesja po otwarciu PR czeka na koniec przebiegu i czyta komentarze review i QA, także przy zielonym wyniku.
+
+**Uwagi `[NIT]`:** nie czerwienią pipeline'u, ale każdy PR ma jedną rundę poprawek. Sesja próbuje poprawić uwagi z pierwszego przebiegu, w którym się pojawiły, i dopisuje w opisie PR sekcję `## Uwagi NIT` (poprawione albo pominięte z powodem). Ta sekcja jest znacznikiem wykorzystanej rundy: późniejsze `[NIT]` nie są poprawiane, więc nie ma pętli. Komentarz `opus-review` pokazuje, czy runda jeszcze czeka, a reviewer nie powtarza uwag opisanych jako pominięte. QA oznacza `[NIT]` uwagi, które nie łamią kryteriów. Świadomie bez joba pushującego na gałąź (uprawnienia, osobny token i koszt w publicznym repozytorium). Ograniczenie: PR bez otwartej sesji (np. po `approved`) nie dostanie rundy sam; trzeba poprosić sesję o poprawienie uwag.
 
 **Ograniczenia:** review i QA działają tylko dla PR właściciela i współpracowników, więc PR otwarty przez `claude[bot]` (etykieta `approved`, `@claude`) je pomija. Wymagane checki w branch protection: `backend`, `frontend`, `migration-guard`, `sqlserver`, `secret-guard`, `qa-verify`. GitHub uznaje pominięty job za zaliczony, więc czerwony `opus-review` (który pomija `qa-agent` i `qa-verify`) sam nie blokuje merge: sprawdź go przed scaleniem.
 

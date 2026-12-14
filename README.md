@@ -112,7 +112,7 @@ Analityk (Opus) zwraca specyfikację, wpływ na bazę, kryteria akceptacji i do 
 
 ```
 backend + frontend      build i testy
-  → opus-review         komentarz [BLOCKER] / [NIT]; każdy BLOCKER = czerwony job
+  → opus-review         komentarz [BLOCKER] / [NIT]; BLOCKER = czerwony job, NIT = jedna runda poprawek
   → qa-verify           tabela AC | PASS/FAIL | Dowód; PASS = etykieta tested
   → merge (właściciel)  Squash and merge
 ```
