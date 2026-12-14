@@ -20,6 +20,21 @@ public record EmployeeAttendanceDto(
     string LastName,
     bool IsActive,
     IReadOnlyList<AttendanceEntryDto> Entries,
-    AttendanceSummaryDto Summary);
+    AttendanceSummaryDto Summary,
+    EmployeePayDto Pay);
+
+public record EmployeeRateRequest(DateOnly? EffectiveFrom, decimal? HourlyRate, decimal? HourlyBonusRate = null);
+
+public record EmployeeRateDto(int Id, DateOnly EffectiveFrom, decimal HourlyRate, decimal HourlyBonusRate);
+
+public record EmployeePayDto(
+    decimal HourlyRate,
+    decimal HourlyBonusRate,
+    decimal WorkHours,
+    int SickLeaveDays,
+    decimal BasePay,
+    decimal BonusPay,
+    decimal SickLeavePay,
+    decimal Total);
 
 public record MonthAttendanceDto(string Month, IReadOnlyList<EmployeeAttendanceDto> Employees);

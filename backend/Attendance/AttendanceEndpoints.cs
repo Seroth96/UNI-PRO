@@ -20,6 +20,7 @@ public static class AttendanceEndpoints
         employees.MapPut("/order", ReorderEmployees);
         employees.MapPut("/{id:int}", UpdateEmployee);
         employees.MapDelete("/{id:int}", DeleteEmployee);
+        employees.MapEmployeeRateEndpoints();
 
         var attendance = app.MapGroup("/api/attendance");
         attendance.MapGet("/", GetMonth);
@@ -50,6 +51,7 @@ public static class AttendanceEndpoints
             LastName = request.LastName!.Trim(),
             IsActive = request.IsActive,
             DisplayOrder = request.DisplayOrder,
+            Rates = [EmployeeRate.Initial()],
         };
         db.Employees.Add(employee);
         await db.SaveChangesAsync(ct);
@@ -132,6 +134,12 @@ public static class AttendanceEndpoints
             .OrderBy(x => x.DisplayOrder).ThenBy(x => x.LastName).ThenBy(x => x.FirstName).ThenBy(x => x.Id)
             .ToListAsync(ct);
 
+        var ids = employees.Select(x => x.Id).ToList();
+        var rates = (await db.EmployeeRates.AsNoTracking().Active()
+                .Where(x => ids.Contains(x.EmployeeId) && x.EffectiveFrom <= last)
+                .ToListAsync(ct))
+            .ToLookup(x => x.EmployeeId);
+
         var rows = employees.Select(employee =>
         {
             var own = entries.Where(x => x.EmployeeId == employee.Id).ToList();
@@ -141,7 +149,8 @@ public static class AttendanceEndpoints
                 employee.LastName,
                 employee.IsActive,
                 [.. own.Select(ToDto)],
-                Summarize(own));
+                Summarize(own),
+                PayCalculator.Calculate(own, [.. rates[employee.Id]], last));
         });
 
         return Results.Ok(new MonthAttendanceDto(month!, [.. rows]));
@@ -188,7 +197,7 @@ public static class AttendanceEndpoints
         return Results.Ok(ToDto(entry));
     }
 
-    private static IResult LockedMonth() =>
+    internal static IResult LockedMonth() =>
         Results.Problem(detail: MonthLock.Message, statusCode: StatusCodes.Status409Conflict, title: "Konflikt");
 
     private static async Task<IResult> ClearEntry(int employeeId, string date, AppDbContext db, MonthLock monthLock, CancellationToken ct)

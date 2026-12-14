@@ -16,6 +16,9 @@ public class SqlServerAppDbContext(DbContextOptions<SqlServerAppDbContext> optio
             entity.Property(x => x.MotorNote).HasMaxLength(OrderTextLimits.MotorNote);
             entity.Property(x => x.Notes).HasMaxLength(OrderTextLimits.Notes);
         });
+        modelBuilder.Entity<EmployeeRate>()
+            .HasIndex(x => new { x.EmployeeId, x.EffectiveFrom })
+            .HasFilter("[RemovedAt] IS NULL");
     }
 }
 

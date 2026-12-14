@@ -68,6 +68,19 @@ export function formatHours(hours: number): string {
   return `${String(hours).replace('.', ',')} h`;
 }
 
+export function formatAmount(value: number): string {
+  return value.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+export function formatMoney(value: number): string {
+  return `${formatAmount(value)} zł`;
+}
+
+export function parseAmount(value: string): number | null {
+  const text = value.trim().replace(',', '.');
+  return /^\d{1,8}(\.\d{1,2})?$/.test(text) ? Number(text) : null;
+}
+
 export function cellClass(entry: AttendanceEntryDto | undefined): string {
   if (!entry) {
     return '';

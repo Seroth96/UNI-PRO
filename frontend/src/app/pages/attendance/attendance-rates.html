@@ -1,0 +1,52 @@
+<h3>Stawki: {{ employee().firstName }} {{ employee().lastName }}</h3>
+
+@if (error(); as message) {
+  <p class="error-banner" role="alert">{{ message }}</p>
+}
+
+<table class="admin-table">
+  <thead>
+    <tr>
+      <th>Od dnia</th>
+      <th>Stawka/h</th>
+      <th>Premia/h</th>
+      <th class="actions">Akcje</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (rate of rates(); track rate.id) {
+      <tr>
+        <td>{{ rate.effectiveFrom }}</td>
+        <td>{{ money(rate.hourlyRate) }}</td>
+        <td>{{ money(rate.hourlyBonusRate) }}</td>
+        <td class="actions">
+          @if (!locked(rate)) {
+            <button type="button" class="link danger" [disabled]="busy()" (click)="pendingDelete.set(rate)">Usuń</button>
+          }
+        </td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+<fieldset (keydown.enter)="add()">
+  <legend>Nowa stawka od dnia</legend>
+  <label>Od dnia <input type="date" aria-label="Od dnia" [value]="from()" (input)="onInput('from', $event)" /></label>
+  <label>Stawka/h (zł) <input type="text" inputmode="decimal" aria-label="Stawka/h" [value]="hourly()" (input)="onInput('hourly', $event)" /></label>
+  <label>Premia/h (zł) <input type="text" inputmode="decimal" aria-label="Premia/h" [value]="bonus()" (input)="onInput('bonus', $event)" /></label>
+  <button type="button" class="primary" [disabled]="busy()" (click)="add()">Dodaj stawkę</button>
+</fieldset>
+
+<div class="footer">
+  <button type="button" class="secondary" (click)="closed.emit()">Wróć do listy</button>
+</div>
+
+@if (pendingDelete(); as rate) {
+  <app-confirm-dialog
+    title="Usunąć stawkę?"
+    [message]="'Stawka od ' + rate.effectiveFrom + ' przestanie obowiązywać. Wpis zostanie w bazie.'"
+    [busy]="busy()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="pendingDelete.set(null)"
+  />
+}

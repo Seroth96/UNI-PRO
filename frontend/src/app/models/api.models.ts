@@ -239,6 +239,31 @@ export interface EmployeeAttendanceDto {
   readonly isActive: boolean;
   readonly entries: readonly AttendanceEntryDto[];
   readonly summary: AttendanceSummaryDto;
+  readonly pay: EmployeePayDto;
+}
+
+export interface EmployeePayDto {
+  readonly hourlyRate: number;
+  readonly hourlyBonusRate: number;
+  readonly workHours: number;
+  readonly sickLeaveDays: number;
+  readonly basePay: number;
+  readonly bonusPay: number;
+  readonly sickLeavePay: number;
+  readonly total: number;
+}
+
+export interface EmployeeRateDto {
+  readonly id: number;
+  readonly effectiveFrom: string;
+  readonly hourlyRate: number;
+  readonly hourlyBonusRate: number;
+}
+
+export interface EmployeeRateRequest {
+  readonly effectiveFrom: string;
+  readonly hourlyRate: number;
+  readonly hourlyBonusRate: number;
 }
 
 export interface MonthAttendanceDto {

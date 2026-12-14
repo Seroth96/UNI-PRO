@@ -17,6 +17,7 @@ const ANNA: EmployeeAttendanceDto = {
     { date: '2026-12-03', status: 'Vacation', hours: null, notes: null, startTime: null, endTime: null },
   ],
   summary: SUMMARY,
+  pay: { hourlyRate: 30, hourlyBonusRate: 2, workHours: 18.5, sickLeaveDays: 0, basePay: 555, bonusPay: 37, sickLeavePay: 0, total: 592 },
 };
 
 describe('AttendancePage', () => {
@@ -370,6 +371,15 @@ describe('AttendancePage', () => {
     fixture.detectChanges();
 
     expect(root(fixture).querySelector('.error-banner')?.textContent).toContain('Pracownik nie istnieje.');
+  });
+
+  it('pokazuje wynagrodzenie za miesiąc tylko na ekranie, nigdy na arkuszach wydruku', async () => {
+    const fixture = await setup();
+
+    const summary = root(fixture).querySelector('.pay-summary')!;
+    expect(texts(summary.querySelectorAll('thead th'))).toEqual(['Pracownik', 'Godziny pracy', 'Stawka/h', 'Premia/h', 'Podstawa', 'Premia', 'L4 (80%)', 'Suma']);
+    expect(texts(summary.querySelectorAll('tbody tr > *'))).toEqual(['Nowak Anna', '18,5 h', '30,00 zł', '2,00 zł', '555,00 zł', '37,00 zł', '0,00 zł', '592,00 zł']);
+    expect(root(fixture).querySelector('.print-sheets')?.textContent).not.toContain('zł');
   });
 
   it('otwiera panel pracowników i ładuje listę', async () => {

@@ -68,6 +68,7 @@ public sealed class BlobBackupTests : IDisposable
             LastName = "Żak",
             RemovedAt = removedAt,
             Entries = [new() { Date = new DateOnly(2026, 12, 1), StartTime = new TimeOnly(7, 0), Hours = 8.25m }],
+            Rates = [new() { EffectiveFrom = new DateOnly(2026, 12, 1), HourlyRate = 12.34m, HourlyBonusRate = 2m, RemovedAt = removedAt }],
         });
         await db.SaveChangesAsync();
 

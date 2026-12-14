@@ -90,6 +90,9 @@ public static class Transfer
             .MakeGenericMethod(entity)
             .Invoke(null, [db, ct])!;
 
+    private static bool IsOutsideFilter(IReadOnlyIndex index, object row) =>
+        index.GetFilter() is not null && row is ISoftDeletable { RemovedAt: not null };
+
     private static void Preflight(IModel model, Dictionary<Type, List<object>> data)
     {
         List<string> problems = [];
@@ -121,6 +124,7 @@ public static class Transfer
             foreach (var index in type.GetIndexes().Where(x => x.IsUnique))
             {
                 var duplicates = rows
+                    .Where(row => !IsOutsideFilter(index, row))
                     .GroupBy(row => JsonSerializer.Serialize(index.Properties.Select(x =>
                         Value(x, row) is string text ? text.TrimEnd().ToUpperInvariant() : Value(x, row))))
                     .Where(x => x.Count() > 1);
@@ -260,6 +264,9 @@ public static class Transfer
 
     public static IReadOnlyList<string> Fingerprint(IEntityType type, IEnumerable<object> rows) =>
         [.. rows
-            .Select(row => JsonSerializer.Serialize(type.GetProperties().OrderBy(x => x.Name).Select(x => Value(x, row))))
+            .Select(row => JsonSerializer.Serialize(type.GetProperties().OrderBy(x => x.Name).Select(x => Comparable(Value(x, row)))))
             .Order(StringComparer.Ordinal)];
+
+    private static object? Comparable(object? value) =>
+        value is decimal number ? number / 1.0000000000000000000000000000m : value;
 }

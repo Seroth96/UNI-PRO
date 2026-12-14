@@ -347,6 +347,38 @@ namespace Backend.Migrations
                     b.ToTable("Employees");
                 });
 
+            modelBuilder.Entity("Backend.Data.EmployeeRate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("HourlyBonusRate")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("HourlyRate")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId", "EffectiveFrom")
+                        .IsUnique()
+                        .HasFilter("\"RemovedAt\" IS NULL");
+
+                    b.ToTable("EmployeeRates");
+                });
+
             modelBuilder.Entity("Backend.Data.FanType", b =>
                 {
                     b.Property<int>("Id")
@@ -1038,6 +1070,17 @@ namespace Backend.Migrations
                     b.Navigation("Employee");
                 });
 
+            modelBuilder.Entity("Backend.Data.EmployeeRate", b =>
+                {
+                    b.HasOne("Backend.Data.Employee", "Employee")
+                        .WithMany("Rates")
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+                });
+
             modelBuilder.Entity("Backend.Data.FanTypePart", b =>
                 {
                     b.HasOne("Backend.Data.CuttingPart", "CuttingPart")
@@ -1171,6 +1214,8 @@ namespace Backend.Migrations
             modelBuilder.Entity("Backend.Data.Employee", b =>
                 {
                     b.Navigation("Entries");
+
+                    b.Navigation("Rates");
                 });
 
             modelBuilder.Entity("Backend.Data.FanType", b =>

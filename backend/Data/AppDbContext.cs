@@ -26,6 +26,7 @@ public class AppDbContext : DbContext
     public DbSet<OrderUnitCuttingPart> OrderUnitCuttingParts => Set<OrderUnitCuttingPart>();
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<AttendanceEntry> AttendanceEntries => Set<AttendanceEntry>();
+    public DbSet<EmployeeRate> EmployeeRates => Set<EmployeeRate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -139,6 +140,14 @@ public class AppDbContext : DbContext
             entity.Property(x => x.Hours).HasPrecision(4, 2);
             entity.Property(x => x.Notes).HasMaxLength(500);
             entity.HasOne(x => x.Employee).WithMany(x => x.Entries).HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<EmployeeRate>(entity =>
+        {
+            entity.HasIndex(x => new { x.EmployeeId, x.EffectiveFrom }).IsUnique().HasFilter("\"RemovedAt\" IS NULL");
+            entity.Property(x => x.HourlyRate).HasPrecision(10, 2);
+            entity.Property(x => x.HourlyBonusRate).HasPrecision(10, 2);
+            entity.HasOne(x => x.Employee).WithMany(x => x.Rates).HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         });
 
         var removedAtConverter = new ValueConverter<DateTime?, DateTime?>(

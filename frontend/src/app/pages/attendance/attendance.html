@@ -43,6 +43,45 @@
     }
     <li><span class="chip day-off">&nbsp;</span> Weekend lub święto</li>
   </ul>
+
+  @if (rows().length > 0) {
+    <section class="pay-summary" aria-labelledby="pay-title">
+      <h2 id="pay-title">Wynagrodzenie za miesiąc</h2>
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th scope="col">Pracownik</th>
+            <th scope="col">Godziny pracy</th>
+            <th scope="col">Stawka/h</th>
+            <th scope="col">Premia/h</th>
+            <th scope="col">Podstawa</th>
+            <th scope="col">Premia</th>
+            <th scope="col">L4 (80%)</th>
+            <th scope="col">Suma</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.employee.id) {
+            @let pay = row.employee.pay;
+            <tr>
+              <th scope="row">{{ row.employee.lastName }} {{ row.employee.firstName }}</th>
+              <td>{{ hoursText(pay.workHours) }}</td>
+              <td>{{ money(pay.hourlyRate) }}</td>
+              <td>{{ money(pay.hourlyBonusRate) }}</td>
+              <td>{{ money(pay.basePay) }}</td>
+              <td>{{ money(pay.bonusPay) }}</td>
+              <td>{{ money(pay.sickLeavePay) }}</td>
+              <td class="total">{{ money(pay.total) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="pay-note">
+        Stawka i premia: obowiązujące ostatniego dnia miesiąca; każdy dzień liczony jest według stawki z tego dnia.
+        Premia tylko za obecność, L4 to 8 h × 80% stawki za dzień.
+      </p>
+    </section>
+  }
 </section>
 
 <ng-template #grid let-list="list" let-staff="staff" let-interactive="interactive">
