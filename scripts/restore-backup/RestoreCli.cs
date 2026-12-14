@@ -1,3 +1,4 @@
+using Backend.Data;
 using Microsoft.Data.SqlClient;
 
 namespace RestoreBackup;
@@ -19,6 +20,7 @@ public static class RestoreCli
         TextWriter output,
         TextWriter errors,
         IReadOnlyList<TimeSpan>? retryDelays = null,
+        Func<string, SqlServerAppDbContext>? contextFactory = null,
         CancellationToken ct = default)
     {
         string[] paths = [.. args.Where(x => !x.StartsWith("--", StringComparison.Ordinal))];
@@ -33,7 +35,7 @@ public static class RestoreCli
         try
         {
             var backup = await BackupFile.ReadAsync(paths[0], ct);
-            await using var db = CreateContext(connectionString);
+            await using var db = CreateContext(connectionString, contextFactory ?? Restore.Context);
             Restore.EnsureKnownMigrations(db, backup);
             await ConnectAsync(connectionString, retryDelays ?? RetryDelays, errors, ct);
             var report = await Restore.RunAsync(db, backup, options.Contains(AllowNonStagingFlag), ct);
@@ -67,7 +69,7 @@ public static class RestoreCli
         }
     }
 
-    private static Backend.Data.SqlServerAppDbContext CreateContext(string connectionString)
+    private static SqlServerAppDbContext CreateContext(string connectionString, Func<string, SqlServerAppDbContext> factory)
     {
         try
         {
@@ -78,7 +80,7 @@ public static class RestoreCli
             throw new RestoreRefusedException($"Zmienna {ConnectionStringVariable} nie zawiera poprawnego connection stringa.");
         }
 
-        return Restore.Context(connectionString);
+        return factory(connectionString);
     }
 
     private static async Task ConnectAsync(

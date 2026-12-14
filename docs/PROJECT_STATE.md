@@ -4,7 +4,7 @@
 
 ## Środowiska
 - **Produkcja:** wyłącznie Azure (sekcja „Produkcja w Azure”), od 2026-12-08.
-- **Staging:** osobna aplikacja w Azure Container Apps z własną bazą Azure SQL Serverless (darmowa, z auto-pause). Dostaje każdą zmianę z `main` i przed wdrożeniem jest zasilany najnowszą dzienną kopią produkcyjną, więc zawiera prawdziwe dane, w tym pracowników i obecności (sekcja „Zasilanie Stagingu kopią produkcyjną”).
+- **Staging:** osobna aplikacja w Azure Container Apps z własną bazą Azure SQL Serverless (darmowa, z auto-pause). Dostaje każdą zmianę z `main`, a jego bazę można warunkowo zasilić dzienną kopią produkcyjną, więc może zawierać prawdziwe dane, w tym pracowników i obecności (sekcja „Zasilanie Stagingu kopią produkcyjną”).
 - **Lokalne (Docker, SQLite w `./data`, port 8080):** jednorazowy sandbox deweloperski i testowy. Można go uruchamiać, zatrzymywać, przebudowywać i resetować razem z bazą. Nie łączy się z zasobami produkcyjnymi.
 
 ## Struktura folderów
@@ -13,7 +13,7 @@
 .github/workflows/ci.yml       build i testy (SQLite i SQL Server), smoke test obrazu Dockera, potem opus-review i qa-verify
 .github/workflows/issue-flow.yml  Issue z etykietą analyze (analiza) lub approved (implementacja i PR)
 .github/workflows/migration-guard.yml  podgląd SQL migracji w PR i blokada ryzykownych operacji
-.github/workflows/deploy-staging.yml  po pushu na main: obraz na GHCR, zasilenie bazy Staging kopią i wdrożenie na Staging
+.github/workflows/deploy-staging.yml  po pushu na main: obraz na GHCR, warunkowe zasilenie bazy Staging kopią i wdrożenie na Staging
 .github/workflows/deploy-release.yml  ręczny release: obraz v<wersja>, wdrożenie na produkcję, gałąź, tag i GitHub Release
 .github/scripts/deploy-container-app.sh  wspólne wdrożenie rewizji w Container Apps po digeście i weryfikacja
 .github/CODEOWNERS             właściciel: @Seroth96
@@ -214,7 +214,19 @@ gh release create v<wersja> --verify-tag --generate-notes --notes "Obraz: ghcr.i
 
 ### Zasilanie Stagingu kopią produkcyjną
 
-`deploy-staging.yml` przy każdym pushu na `main` oraz ręcznie (parametr `restore_backup`, domyślnie włączony) robi po kolei: build i push obrazu, build narzędzia, logowanie OIDC, kontrolę, że Staging ma wyłączony `BlobBackup`, pobranie najnowszego (według daty w nazwie) `unipro-daily-*.json.gz` z kontenera `backups`, dezaktywację aktywnej rewizji Stagingu, `scripts/restore-backup`, usunięcie pliku z runnera i wdrożenie nowej rewizji. Nazwa kopii trafia do podsumowania runu. Przy `restore_backup=false` baza i działająca rewizja zostają bez zmian do wdrożenia.
+`deploy-staging.yml` odtwarza bazę Staging tylko wtedy, gdy zachodzi co najmniej jeden warunek. Krok decyzyjny ustala `restore_reason`:
+
+| `restore_reason` | Kiedy |
+|---|---|
+| `manual` | ręczne uruchomienie z zaznaczonym `restore_backup` (domyślnie odznaczony) |
+| `migrations` | push na `main`, który od poprzedniego stanu `main` zmienia coś w `backend/Migrations/SqlServer/` |
+| `label: need-restore` | push na `main` z PR-a z etykietą `need-restore` |
+| `skipped` | pozostałe przypadki: tylko obraz i nowa rewizja, baza i poprzednia rewizja zostają nietknięte |
+
+Przy odtwarzaniu workflow robi po kolei: build i push obrazu, build narzędzia, logowanie OIDC, kontrolę `BlobBackup` (ta działa przy każdym wdrożeniu), pobranie najnowszego (według daty w nazwie) `unipro-daily-*.json.gz` z kontenera `backups`, dezaktywację aktywnej rewizji Stagingu, `scripts/restore-backup`, usunięcie pliku z runnera i wdrożenie nowej rewizji. Powód i nazwa kopii trafiają do podsumowania runu.
+
+- **Brak danych do decyzji** (błąd API GitHuba albo brak poprzedniego commita) przerywa workflow przed zmianami w Azure.
+- **Kolejka:** gdy kilka pushy czeka na swoją kolej, GitHub zostawia tylko najnowszy. Zmiana migracji lub etykieta z pominiętego pusha nie wywoła odtwarzania; trzeba uruchomić workflow ręcznie z `restore_backup`.
 
 - **Błąd odtwarzania** zatrzymuje wdrożenie, a Staging zostaje bez aktywnej rewizji (i ewentualnie z niepełną bazą) do ponownego uruchomienia workflow. Ponowienie działa także wtedy, gdy żadna rewizja nie jest aktywna.
 - **Świeżość:** przy uśpionym kontenerze produkcja nie robi kopii w dniu bez ruchu, więc najnowsza może mieć kilka dni.
@@ -355,7 +367,7 @@ node scripts/import/import-orders.mjs http://localhost:8080 <plik-zamowien.json>
 | Azure SQL jako drugi provider, kopie w Azure Blob, skrypt przeniesienia danych (RNF-6) | gotowe |
 | Produkcja w Azure: Container Apps, Azure SQL, Blob, Entra ID; dane przeniesione (RNF-5, RNF-6) | gotowe |
 | CD z GitHub Actions: Staging po merge do `main`, ręczny release na produkcję po digeście (RNF-5) | gotowe |
-| Odtwarzanie kopii `json.gz` i zasilanie Stagingu kopią produkcyjną (RNF-5, RNF-6) | gotowe (workflow niesprawdzony na Azure) |
+| Odtwarzanie kopii `json.gz` i warunkowe zasilanie Stagingu kopią produkcyjną (RNF-5, RNF-6) | gotowe (workflow niesprawdzony na Azure) |
 | README projektu i zespół agentów: `system-analyst`, `qa-verifier` (`.claude/agents/`) | gotowe |
 | Jeden pipeline PR (`CI → opus-review → qa-verify`, etykieta `tested`), skill `/uni-pro-feature` i flow Issue z etykietami `analyze` / `approved` | gotowe |
 | Przygotowanie pod Azure Container Apps: health bez cyklicznego odpytywania, opcjonalny wymóg nagłówka Easy Auth, publikacja obrazu na GHCR (RNF-5) | gotowe |
