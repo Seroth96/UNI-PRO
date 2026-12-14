@@ -40,12 +40,6 @@ namespace Backend.Migrations
                 columns: new[] { "EmployeeId", "EffectiveFrom" },
                 unique: true,
                 filter: "\"RemovedAt\" IS NULL");
-
-            migrationBuilder.Sql(
-                """
-                INSERT INTO "EmployeeRates" ("EmployeeId", "EffectiveFrom", "HourlyRate", "HourlyBonusRate", "RemovedAt")
-                SELECT "Id", '2000-01-01', '0.0', '2.0', NULL FROM "Employees";
-                """);
         }
 
         /// <inheritdoc />

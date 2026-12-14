@@ -180,7 +180,7 @@ public sealed class RestoreBackupTests : IDisposable
     }
 
     [SqlServerFact]
-    public async Task Backup_without_employee_rates_is_restored_with_no_active_rates()
+    public async Task Backup_without_employee_rates_is_restored_with_an_empty_history()
     {
         var source = NewDatabase("");
         await using (var old = SqlServerTestSupport.Context(source))
@@ -200,9 +200,8 @@ public sealed class RestoreBackupTests : IDisposable
         var result = await Run([Write(content)], target);
 
         Assert.Equal(0, result.Code);
-        var rates = await db.EmployeeRates.AsNoTracking().ToListAsync();
-        Assert.Equal((await db.Employees.Select(x => x.Id).ToListAsync()).Order(), rates.Select(x => x.EmployeeId).Order());
-        Assert.All(rates, x => Assert.NotNull(x.RemovedAt));
+        Assert.Equal(2, await db.Employees.CountAsync());
+        Assert.Empty(await db.EmployeeRates.AsNoTracking().ToListAsync());
     }
 
     [SqlServerFact]
