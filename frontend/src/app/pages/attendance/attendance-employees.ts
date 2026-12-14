@@ -5,10 +5,11 @@ import { EmployeeDto, EmployeeRequest } from '../../models/api.models';
 import { AttendanceService } from '../../services/attendance.service';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
 import { problemMessage } from '../../shared/problem';
+import { AttendanceRates } from './attendance-rates';
 
 @Component({
   selector: 'app-attendance-employees',
-  imports: [ConfirmDialog, NgTemplateOutlet],
+  imports: [AttendanceRates, ConfirmDialog, NgTemplateOutlet],
   host: { '(document:keydown.escape)': 'closed.emit()' },
   templateUrl: './attendance-employees.html',
   styleUrl: './attendance-employees.css',
@@ -27,6 +28,7 @@ export class AttendanceEmployees implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly pendingDelete = signal<EmployeeDto | null>(null);
+  protected readonly ratesOf = signal<EmployeeDto | null>(null);
 
   ngOnInit(): void {
     this.load();

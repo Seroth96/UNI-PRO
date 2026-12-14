@@ -180,6 +180,32 @@ public sealed class RestoreBackupTests : IDisposable
     }
 
     [SqlServerFact]
+    public async Task Backup_without_employee_rates_gets_a_starting_rate_for_every_employee()
+    {
+        var source = NewDatabase("");
+        await using (var old = SqlServerTestSupport.Context(source))
+        {
+            var beforeRates = old.Database.GetMigrations().TakeWhile(x => !x.EndsWith("_AddEmployeeRates", StringComparison.Ordinal)).Last();
+            await old.GetService<IMigrator>().MigrateAsync(beforeRates);
+            await old.Database.ExecuteSqlRawAsync(
+                "INSERT INTO Employees (FirstName, LastName, IsActive, DisplayOrder, RemovedAt) VALUES (N'A', N'Test', 1, 0, NULL), (N'B', N'Test', 1, 1, SYSUTCDATETIME())");
+        }
+
+        var content = await Export(source);
+        Assert.Null(Tables(content)["EmployeeRates"]);
+        var target = NewDatabase("-staging");
+        await using var db = SqlServerTestSupport.Context(target);
+        await db.Database.EnsureCreatedAsync();
+
+        var result = await Run([Write(content)], target);
+
+        Assert.Equal(0, result.Code);
+        var rates = await db.EmployeeRates.AsNoTracking().ToListAsync();
+        Assert.Equal((await db.Employees.Select(x => x.Id).ToListAsync()).Order(), rates.Select(x => x.EmployeeId).Order());
+        Assert.All(rates, x => Assert.Equal((new DateOnly(2000, 1, 1), 0m, 2m), (x.EffectiveFrom, x.HourlyRate, x.HourlyBonusRate)));
+    }
+
+    [SqlServerFact]
     public async Task Migrations_newer_than_the_backup_are_applied_to_the_restored_data()
     {
         var content = await Export(await SeededDatabase());
@@ -283,7 +309,14 @@ public sealed class RestoreBackupTests : IDisposable
                 StartTime = new TimeOnly(7, 0),
                 EndTime = new TimeOnly(14, 15),
             },
+            new AttendanceEntry { Date = new DateOnly(2026, 12, 2), Status = AttendanceStatus.Vacation, RemovedAt = Moment() },
             new AttendanceEntry { Date = new DateOnly(2026, 12, 2), Status = AttendanceStatus.SickLeave },
+        ];
+        employee.Rates =
+        [
+            EmployeeRate.Initial(),
+            new EmployeeRate { EffectiveFrom = new DateOnly(2026, 12, 1), HourlyRate = 12.34m, HourlyBonusRate = 0.5m, RemovedAt = Moment() },
+            new EmployeeRate { EffectiveFrom = new DateOnly(2026, 12, 1), HourlyRate = 11.11m, HourlyBonusRate = 2m },
         ];
         db.Employees.Add(employee);
         await db.SaveChangesAsync();

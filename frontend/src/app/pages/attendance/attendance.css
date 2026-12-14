@@ -188,7 +188,36 @@
   text-align: center;
 }
 
+.pay-summary {
+  flex: none;
+  max-height: 35vh;
+  margin-top: 0.75rem;
+  overflow: auto;
+  background: var(--surface);
+}
+
+.pay-summary h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  color: var(--primary);
+}
+
+.pay-summary td {
+  white-space: nowrap;
+}
+
+.pay-summary .total {
+  font-weight: 700;
+}
+
+.pay-note {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 @media print {
+  .pay-summary,
   .toolbar,
   .table-wrap,
   .error-banner,

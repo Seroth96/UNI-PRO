@@ -83,7 +83,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'approved-data-migration') }}
         run: |
-          tables='Orders|OrderStages|OrderCuttingParts|OrderUnitStages|OrderUnitCuttingParts|OrderNumberHistory|Employees|AttendanceEntries'
+          tables='Orders|OrderStages|OrderCuttingParts|OrderUnitStages|OrderUnitCuttingParts|OrderNumberHistory|Employees|AttendanceEntries|EmployeeRates'
           s='[[:space:]]+'
           risky="\bDROP${s}TABLE\b|\bDROP${s}COLUMN\b|\bDELETE${s}FROM\b|\bTRUNCATE\b"
           risky="$risky|\bUPDATE${s}(OR${s}[a-z]+${s})?((main|dbo|\[dbo\])\.)?[\"\`[]?($tables)\b[]\"\`]?"

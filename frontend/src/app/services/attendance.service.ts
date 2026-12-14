@@ -5,6 +5,8 @@ import {
   AttendanceEntryDto,
   AttendanceEntryRequest,
   EmployeeDto,
+  EmployeeRateDto,
+  EmployeeRateRequest,
   EmployeeRequest,
   MonthAttendanceDto,
 } from '../models/api.models';
@@ -43,5 +45,17 @@ export class AttendanceService {
 
   deleteEmployee(id: number): Observable<void> {
     return this.http.delete<void>(`/api/employees/${id}`);
+  }
+
+  rates(employeeId: number): Observable<EmployeeRateDto[]> {
+    return this.http.get<EmployeeRateDto[]>(`/api/employees/${employeeId}/rates`);
+  }
+
+  addRate(employeeId: number, request: EmployeeRateRequest): Observable<EmployeeRateDto> {
+    return this.http.post<EmployeeRateDto>(`/api/employees/${employeeId}/rates`, request);
+  }
+
+  deleteRate(employeeId: number, rateId: number): Observable<void> {
+    return this.http.delete<void>(`/api/employees/${employeeId}/rates/${rateId}`);
   }
 }

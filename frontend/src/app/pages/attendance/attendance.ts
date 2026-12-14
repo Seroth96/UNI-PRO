@@ -3,7 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { AttendanceEntryDto, AttendanceEntryRequest, EmployeeAttendanceDto, MonthAttendanceDto } from '../../models/api.models';
 import { AttendanceService } from '../../services/attendance.service';
-import { PRINT_EMPLOYEES_PER_PAGE, STATUS_INFO, absenceCode, cellClass, chunk, daysOfMonth, formatHours, shiftMonth } from '../../shared/attendance';
+import { PRINT_EMPLOYEES_PER_PAGE, STATUS_INFO, absenceCode, cellClass, chunk, daysOfMonth, formatHours, formatMoney, shiftMonth } from '../../shared/attendance';
 import { ARCHIVE_NOTICE, currentMonth, isArchivedMonth, monthLabel } from '../../shared/date-utils';
 import { MonthSelect } from '../../shared/month-select';
 import { problemMessage } from '../../shared/problem';
@@ -49,6 +49,7 @@ export class AttendancePage {
   protected readonly absenceCode = absenceCode;
   protected readonly cellClass = cellClass;
   protected readonly hoursText = formatHours;
+  protected readonly money = formatMoney;
   protected readonly days = computed(() => daysOfMonth(this.month()));
   protected readonly title = computed(() => `Lista obecności – ${monthLabel(this.month())}`);
   protected readonly rows = computed<readonly AttendanceRow[]>(() =>

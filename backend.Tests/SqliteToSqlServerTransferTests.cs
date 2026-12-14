@@ -70,7 +70,7 @@ public sealed class SqliteToSqlServerTransferTests : IDisposable
         var report = await Transfer.RunAsync(source.DatabasePath, target);
 
         Assert.All(report, x => Assert.True(x.Matches, x.Table));
-        Assert.Equal(13, report.Count);
+        Assert.Equal(14, report.Count);
         Assert.All(report, x => Assert.NotEqual(0, x.Source));
         Assert.Equal(hash, Hash());
 
@@ -177,6 +177,13 @@ public sealed class SqliteToSqlServerTransferTests : IDisposable
         var employee = await Post(client, "/api/employees", new { firstName = "Łukasz", lastName = "Żak", displayOrder = 1 });
         (await client.PutAsJsonAsync($"/api/attendance/{employee}/2026-12-01", new { status = "Present", startTime = "07:00", endTime = "15:15" }))
             .EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/attendance/{employee}/2026-12-02", new { status = "Vacation" })).EnsureSuccessStatusCode();
+        (await client.DeleteAsync($"/api/attendance/{employee}/2026-12-02")).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/api/attendance/{employee}/2026-12-02", new { status = "SickLeave" })).EnsureSuccessStatusCode();
+        var rate = new { effectiveFrom = "2026-12-01", hourlyRate = 12.34m };
+        var replaced = await Post(client, $"/api/employees/{employee}/rates", rate);
+        (await client.DeleteAsync($"/api/employees/{employee}/rates/{replaced}")).EnsureSuccessStatusCode();
+        await Post(client, $"/api/employees/{employee}/rates", rate);
         return await Snapshot(client);
     }
 

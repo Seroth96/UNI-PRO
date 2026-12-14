@@ -145,9 +145,13 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 - Widok miesięczny **pionowy**: wiersze = dni wybranego miesiąca (weekendy wyróżnione wizualnie), a każdy pracownik ma własną grupę kolumn (`Od`, `Do`, `Podpis`), więc tabela poszerza się wraz z liczbą pracowników.
 - Kliknięcie w dzień pozwala szybko oznaczyć status: `Obecny` (domyślnie 07:00–15:00), `Urlop`, `L4`, `Nieobecny`, `Nieobecność usprawiedliwiona`.
 - Godziny pracy wynikają wyłącznie z godziny rozpoczęcia i zakończenia (różnica `Do` − `Od`, domyślnie 07:00–15:00 = 8 h); nadgodziny to po prostu dłuższy zakres. Dla nieobecności godziny są zerowane.
+- Wyczyszczenie wpisu dnia to soft delete: pole jest puste i dzień nie liczy się do sum ani wypłaty, ale wpis zostaje w bazie. Fizycznie dane kasuje najwyżej skrypt uruchamiany świadomie, nigdy aplikacja.
 - Weekendy i polskie święta ustawowe (w tym Wigilia, Boże Ciało) są wyszarzone na ekranie i wydruku.
 - Proste podsumowanie w wierszu pod dniami: suma dni obecnych, suma godzin, dni urlopu/L4.
 - Wydruk A4 pionowo z kolumnami `Od`, `Do`, `Podpis`, dzielony na arkusze po 4 pracowników; dwa tryby: „Drukuj dla pracowników” (puste pola dla dni obecności, widoczne `L4`/`U`/`N`/`NU`, bez wiersza `Razem`) oraz pełna wersja biurowa z godzinami i wierszem `Razem`. Aplikacja ma działać także w Firefoksie.
+- **Historia stawek pracownika:** stawka godzinowa i premia godzinowa za obecność (`>= 0`, do dwóch miejsc po przecinku, premia domyślnie 2,00 zł) obowiązują od wybranego dnia. Dla dnia obowiązuje wpis o najpóźniejszej dacie „od” nie późniejszej niż ten dzień; brak wpisu oznacza 0. Jeden aktywny wpis na pracownika i dzień; usuwanie to soft delete; wpisów z datą w miesiącu zablokowanym (starszym niż 2 miesiące) nie można dodawać ani usuwać. Każdy pracownik ma wpis startowy od 2000-01-01 ze stawką 0 i premią 2,00.
+- **Wynagrodzenie za miesiąc:** podstawa = godziny dni `Obecny` × stawka z danego dnia; premia = godziny dni `Obecny` × premia z danego dnia; L4 = 8 h × 80% stawki z danego dnia za każdy dzień oznaczony L4 (także w weekend), bez premii; urlop, nieobecność i nieobecność usprawiedliwiona są niepłatne. Każdy składnik jest zaokrąglany do grosza raz, z sumy miesiąca (połówki w górę), a suma do wypłaty to suma zaokrąglonych składników.
+- Podsumowanie wynagrodzeń widzi w `/obecnosc` każdy z dostępem do aplikacji (aplikacja nie ma ról). Nie jest drukowane.
 
 ---
 
