@@ -31,3 +31,9 @@ h2 {
 tr.inactive td {
   color: var(--muted);
 }
+
+@media print {
+  :host {
+    display: none;
+  }
+}

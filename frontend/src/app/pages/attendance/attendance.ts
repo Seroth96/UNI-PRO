@@ -3,12 +3,13 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { AttendanceEntryDto, AttendanceEntryRequest, EmployeeAttendanceDto, MonthAttendanceDto } from '../../models/api.models';
 import { AttendanceService } from '../../services/attendance.service';
-import { PRINT_EMPLOYEES_PER_PAGE, STATUS_INFO, absenceCode, cellClass, chunk, daysOfMonth, formatHours, formatMoney, shiftMonth } from '../../shared/attendance';
+import { PRINT_EMPLOYEES_PER_PAGE, STATUS_INFO, absenceCode, cellClass, chunk, daysOfMonth, formatHours, shiftMonth } from '../../shared/attendance';
 import { ARCHIVE_NOTICE, currentMonth, isArchivedMonth, monthLabel } from '../../shared/date-utils';
 import { MonthSelect } from '../../shared/month-select';
 import { problemMessage } from '../../shared/problem';
 import { usePrintOrientation } from '../../shared/print-page';
 import { AttendanceEmployees } from './attendance-employees';
+import { AttendancePayroll } from './attendance-payroll';
 import { AttendancePopover } from './attendance-popover';
 
 interface AttendanceRow {
@@ -28,7 +29,7 @@ const POPOVER_HEIGHT = 330;
 
 @Component({
   selector: 'app-attendance',
-  imports: [AttendancePopover, AttendanceEmployees, MonthSelect, NgTemplateOutlet],
+  imports: [AttendancePopover, AttendanceEmployees, AttendancePayroll, MonthSelect, NgTemplateOutlet],
   templateUrl: './attendance.html',
   styleUrl: './attendance.css',
 })
@@ -41,6 +42,7 @@ export class AttendancePage {
   protected readonly popover = signal<PopoverState | null>(null);
   protected readonly busy = signal(false);
   protected readonly managing = signal(false);
+  protected readonly payroll = signal(false);
   protected readonly staffPrint = signal(false);
 
   protected readonly archived = computed(() => isArchivedMonth(this.month()));
@@ -49,9 +51,9 @@ export class AttendancePage {
   protected readonly absenceCode = absenceCode;
   protected readonly cellClass = cellClass;
   protected readonly hoursText = formatHours;
-  protected readonly money = formatMoney;
   protected readonly days = computed(() => daysOfMonth(this.month()));
-  protected readonly title = computed(() => `Lista obecności – ${monthLabel(this.month())}`);
+  protected readonly monthName = computed(() => monthLabel(this.month()));
+  protected readonly title = computed(() => `Lista obecności – ${this.monthName()}`);
   protected readonly rows = computed<readonly AttendanceRow[]>(() =>
     (this.data()?.employees ?? []).map((employee) => ({
       employee,

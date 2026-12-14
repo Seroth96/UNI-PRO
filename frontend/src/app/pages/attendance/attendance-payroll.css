@@ -1,0 +1,60 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 33, 112, 0.45);
+}
+
+.backdrop.over {
+  z-index: 17;
+}
+
+.modal {
+  width: min(72rem, 96vw);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 1.25rem 1.5rem;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.modal.narrow {
+  width: min(36rem, 94vw);
+}
+
+h2 {
+  margin-top: 0;
+  color: var(--primary);
+}
+
+td {
+  white-space: nowrap;
+}
+
+.total {
+  font-weight: 700;
+}
+
+tfoot th,
+tfoot td {
+  border-top: 2px solid var(--primary);
+}
+
+.pay-note {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media print {
+  :host {
+    display: none;
+  }
+}

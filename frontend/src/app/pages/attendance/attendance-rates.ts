@@ -4,6 +4,7 @@ import { EmployeeDto, EmployeeRateDto } from '../../models/api.models';
 import { AttendanceService } from '../../services/attendance.service';
 import { formatAmount, formatMoney, parseAmount } from '../../shared/attendance';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
+import { DateSelect } from '../../shared/date-select';
 import { isArchivedMonth, toIsoDate } from '../../shared/date-utils';
 import { problemMessage } from '../../shared/problem';
 
@@ -11,14 +12,16 @@ const DEFAULT_BONUS = formatAmount(2);
 
 @Component({
   selector: 'app-attendance-rates',
-  imports: [ConfirmDialog],
+  imports: [ConfirmDialog, DateSelect],
   templateUrl: './attendance-rates.html',
   styleUrl: './attendance-rates.css',
 })
 export class AttendanceRates implements OnInit {
   private readonly service = inject(AttendanceService);
 
-  readonly employee = input.required<EmployeeDto>();
+  readonly employee = input.required<Pick<EmployeeDto, 'id' | 'firstName' | 'lastName'>>();
+  readonly defaultFrom = input<string | null>(null);
+  readonly closeLabel = input('Wróć do listy');
   readonly changed = output<void>();
   readonly closed = output<void>();
 
@@ -32,6 +35,7 @@ export class AttendanceRates implements OnInit {
   protected readonly money = formatMoney;
 
   ngOnInit(): void {
+    this.from.set(this.defaultFrom() ?? this.from());
     this.load();
   }
 
@@ -39,7 +43,7 @@ export class AttendanceRates implements OnInit {
     return isArchivedMonth(rate.effectiveFrom.slice(0, 7));
   }
 
-  protected onInput(field: 'from' | 'hourly' | 'bonus', event: Event): void {
+  protected onInput(field: 'hourly' | 'bonus', event: Event): void {
     this[field].set((event.target as HTMLInputElement).value);
   }
 
@@ -49,8 +53,8 @@ export class AttendanceRates implements OnInit {
     }
     const hourlyRate = parseAmount(this.hourly());
     const hourlyBonusRate = parseAmount(this.bonus());
-    if (this.from() === '' || hourlyRate === null || hourlyBonusRate === null) {
-      this.error.set('Podaj datę oraz stawkę i premię jako liczby od 0, najwyżej z dwoma miejscami po przecinku.');
+    if (hourlyRate === null || hourlyBonusRate === null) {
+      this.error.set('Podaj stawkę i premię jako liczby od 0, najwyżej z dwoma miejscami po przecinku.');
       return;
     }
     this.busy.set(true);
