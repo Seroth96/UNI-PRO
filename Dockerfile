@@ -19,6 +19,10 @@ RUN apk add --no-cache tzdata icu-libs
 COPY --from=backend /app/publish ./
 COPY --from=frontend /src/frontend/dist/frontend/browser ./wwwroot
 RUN mkdir -p /app/data
+ARG APP_VERSION=dev
+ARG GIT_SHA=local
+ENV App__Version=$APP_VERSION
+ENV App__CommitSha=$GIT_SHA
 ENV ASPNETCORE_URLS=http://+:8080
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 ENV ConnectionStrings__Default="Data Source=/app/data/unipro.db"

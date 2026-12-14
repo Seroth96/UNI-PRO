@@ -259,11 +259,18 @@ th.removed-column {
   color: var(--danger);
 }
 
-.page {
+main > :has(> .page) {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 6.5rem);
-  min-height: 24rem;
+  flex: 1 0 24rem;
+  height: 0;
+}
+
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .print-title {
@@ -485,10 +492,10 @@ td.filtered-out {
     line-height: 1.2;
   }
 
+  main > :has(> .page),
   .page {
     display: block;
     height: auto;
-    min-height: 0;
   }
 
   .page > .table-wrap {

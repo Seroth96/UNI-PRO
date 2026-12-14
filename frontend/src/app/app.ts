@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AppInfoService } from './services/app-info.service';
 import { HealthService } from './services/health.service';
 
 interface NavItem {
@@ -14,6 +15,7 @@ interface NavItem {
   styleUrl: './app.css',
 })
 export class App {
+  protected readonly appInfo = inject(AppInfoService);
   protected readonly healthService = inject(HealthService);
 
   protected readonly navItems: readonly NavItem[] = [

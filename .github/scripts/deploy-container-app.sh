@@ -3,6 +3,7 @@ set -euo pipefail
 
 image=$1
 suffix=$2
+environment=$3
 target=(--name "$CONTAINER_APP" --resource-group "$RESOURCE_GROUP" --only-show-errors)
 
 existing=$(az containerapp revision list "${target[@]}" --all \
@@ -12,7 +13,8 @@ if [ "$existing" != "0" ]; then
 fi
 revision="$CONTAINER_APP--$suffix"
 
-az containerapp update "${target[@]}" --image "$image" --revision-suffix "$suffix" --output none
+az containerapp update "${target[@]}" --image "$image" --revision-suffix "$suffix" \
+  --set-env-vars "App__Environment=$environment" --output none
 
 deadline=$((SECONDS + 600))
 while true; do

@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Text.Json.Serialization;
+using Backend.AppInfo;
 using Backend.Attendance;
 using Backend.Auth;
 using Backend.Data;
@@ -30,6 +31,7 @@ app.UseStaticFiles();
 app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
     Results.Ok(new HealthResponse("ok", await IsDatabaseReachable(db, ct))));
 
+app.MapAppInfoEndpoints();
 app.MapDictionaryEndpoints();
 app.MapOrderEndpoints();
 app.MapAttendanceEndpoints();
