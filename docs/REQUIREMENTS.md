@@ -177,13 +177,14 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 ### RNF-4. Ochrona danych produkcyjnych
 - Dane produkcyjne (Azure SQL) mają kopie niezależne od bazy w Azure Blob (RNF-6), poza przywracaniem do punktu w czasie samej usługi.
 - W trybie SQLite (lokalny sandbox) aplikacja sama tworzy spójne kopie bazy: jedną dziennie w katalogu `backups` obok bazy (30 dni, pierwsza z każdego miesiąca na stałe) i snapshot przed każdą migracją, nigdy nieusuwany automatycznie. Bez udanego snapshotu migracja się nie wykonuje.
-- Development i testy nigdy nie łączą się z produkcyjną bazą ani magazynem.
+- Development i testy nigdy nie łączą się z produkcyjną bazą ani magazynem. Jedyny wyjątek to odczyt dziennej kopii z Blob przez workflow `deploy-staging` (RNF-5).
 - PR zmieniający migracje pokazuje w komentarzu pełny SQL zmian. Operacje mogące niszczyć lub przepisywać dane wymagają ręcznego zatwierdzenia etykietą `approved-data-migration`.
 
 ### RNF-5. Hosting w kontenerze (Azure Container Apps, scale-to-zero)
 - Produkcja działa wyłącznie w Azure Container Apps (plan Consumption, 0–1 replik, 0,25 vCPU / 0,5 GiB) pod domyślnym adresem HTTPS usługi, bez własnej domeny.
 - Dostęp wymaga logowania Microsoft Entra ID (Easy Auth, jeden tenant), tylko dla dwóch przypisanych kont.
 - Po każdym pushu na `main` obraz z `Dockerfile` trafia na `ghcr.io/seroth96/uni-pro` (tagi `edge` i `sha-<hash>`) i jest automatycznie wdrażany po digeście na Staging (0–1 replik).
+- Przed wdrożeniem na Staging (przy każdym pushu na `main`, a ręcznie gdy `restore_backup` jest włączone) baza Staging jest zasilana najnowszą dzienną kopią produkcyjną `unipro-daily-*.json.gz` z Azure Blob (tylko odczyt, logowanie OIDC). Na czas odtwarzania aktywna rewizja Stagingu jest dezaktywowana, plik istnieje tylko w czasie joba, a błąd odtworzenia zatrzymuje wdrożenie. W podsumowaniu workflow jest tylko nazwa kopii. Staging korzysta z tej samej rejestracji Entra ID co produkcja i ma wyłączony `BlobBackup` (workflow to sprawdza).
 - Produkcja zmienia się wyłącznie przez ręczny release z `main` z wersją `MAJOR.MINOR.PATCH`: obraz `v<wersja>`, wdrożenie po digeście, a po nim zablokowana gałąź `release/v<wersja>`, tag `v<wersja>` i GitHub Release. Tag `latest` nie jest publikowany.
 - Na produkcji reguła cron utrzymuje 1 replikę pn–pt 7:00–15:00 czasu polskiego, poza nią 0–1. Logowanie do Azure przez OIDC, wartości Azure wyłącznie w sekretach GitHub.
 - Frontend nie odpytuje `/api/health` cyklicznie, żeby otwarta karta nie blokowała uśpienia kontenera: sprawdza przy starcie i po każdym powrocie na kartę.
@@ -198,3 +199,4 @@ Aplikacja musi opierać strukturę tabeli produkcji i wycinania na słownikach w
 - Jednorazowe przeniesienie danych z SQLite wykonuje `scripts/migrate-sqlite-to-sqlserver`: 1:1 z oryginalnymi `Id`, w jednej transakcji, tylko do bazy bez danych biznesowych i z nietkniętymi słownikami (jedyny wyjątek od zakazu kasowania: wiersze seeda w tej świeżej bazie), z raportem liczności i kodem błędu przy niezgodności.
 - Połączenie z Azure SQL ponawia błędy przejściowe tak, by start i pierwsze zapytanie przetrwały wybudzanie bazy serverless (do ok. 60 s).
 - Migracje SQL Server podlegają tej samej kontroli `migration-guard` co SQLite.
+- Kopię `json.gz` odtwarza `scripts/restore-backup` (ścieżka pliku jako argument, connection string w `UNIPRO_RESTORE_SQLSERVER`). Odmawia bazy, której nazwa nie kończy się na `-staging` (chyba że podano `--allow-non-staging`), oraz kopii z migracją nieznaną kodowi. Usuwa tabele `dbo` (nie bazę), migruje do wersji kopii, w jednej transakcji wstawia wszystkie wiersze z oryginalnymi `Id` i weryfikuje klucze obce, a potem migruje do bieżącej wersji. Logi zawierają tylko nazwę pliku, datę kopii, migracje i liczby wierszy, a przy błędzie etap, tabelę i numer błędu SQL. Nigdy nie zawierają danych ani nazw serwera i bazy.
