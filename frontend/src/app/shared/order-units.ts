@@ -129,7 +129,7 @@ export function deleteAllowed(order: OrderDto): boolean {
     order.stages.some((stage) => stage.status === 'Done') ||
     order.cuttingParts.some((part) => part.status === 'Done') ||
     order.units.some((unit) => unit.stages.some((stage) => stage.status === 'Done') || unit.cuttingParts.some((part) => part.status === 'Done'));
-  return !anyDone && order.shippingStatus === 'None' && order.productionMonth >= currentMonth(new Date());
+  return !anyDone && order.shippingStatus === 'None' && order.units.every((unit) => unit.shippingStatus === 'None') && order.productionMonth >= currentMonth(new Date());
 }
 
 function withCanDelete(order: OrderDto): OrderDto {

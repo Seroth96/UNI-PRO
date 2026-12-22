@@ -19,6 +19,7 @@ public static class OrderEndpoints
         group.MapPut("/{id:int}", UpdateOrder).AddEndpointFilter(NumberingLock.Filter);
         group.MapDelete("/{id:int}", DeleteOrder);
         group.MapPatch("/{id:int}/shipping", UpdateShipping);
+        group.MapPatch("/{id:int}/units/{unitNumber:int}/shipping", UpdateUnitShipping);
         group.MapPatch("/{id:int}/stages/{stageId:int}", UpdateStageStatus);
         group.MapPatch("/{id:int}/cutting-parts/{cuttingPartId:int}", UpdateCuttingPartStatus);
         group.MapPatch("/{id:int}/units/{unitNumber:int}/stages/{stageId:int}", UpdateUnitStageStatus);
@@ -234,6 +235,11 @@ public static class OrderEndpoints
             return Conflict(MonthLock.Message);
         }
 
+        if (HasUnitInShippingAbove(order, request.Quantity) || (order.FanTypeId != request.FanTypeId && OrderShipping.AnyUnitInShipping(order)))
+        {
+            return Conflict(OrderShipping.UnitInShippingMessage);
+        }
+
         var defaultPartIds = await GetDefaultPartIds(db, request.FanTypeId, ct);
         var previousQuantity = order.Quantity;
         if (order.FanTypeId != request.FanTypeId)
@@ -273,6 +279,7 @@ public static class OrderEndpoints
         order.Notes = Normalize(request.Notes);
         order.ProductionMonth = request.ProductionMonth!;
         OrderUnits.AlignUnits(order, previousQuantity, defaultPartIds);
+        OrderShipping.AlignUnits(order, previousQuantity);
         OrderUnits.RecomputeMain(order);
         await db.SaveChangesAsync(ct);
 
@@ -303,9 +310,8 @@ public static class OrderEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> UpdateShipping(int id, ShippingRequest request, AppDbContext db, TimeProvider clock, MonthLock monthLock, CancellationToken ct)
+    private static IResult? ValidateShippingRequest(ShippingRequest request, string currentMonth, MonthLock monthLock)
     {
-        var currentMonth = MonthBoundary.CurrentMonth(clock);
         if (request.Month is not null)
         {
             if (!OrderValidator.IsValidMonth(request.Month))
@@ -332,6 +338,22 @@ public static class OrderEndpoints
             });
         }
 
+        return null;
+    }
+
+    private static DateTime ShippingStamp(ShippingRequest request, string currentMonth, TimeProvider clock) =>
+        request.Month is not null && string.CompareOrdinal(request.Month, currentMonth) < 0
+            ? MonthBoundary.EndOfMonthUtc(request.Month)
+            : clock.GetUtcNow().UtcDateTime;
+
+    private static async Task<IResult> UpdateShipping(int id, ShippingRequest request, AppDbContext db, TimeProvider clock, MonthLock monthLock, CancellationToken ct)
+    {
+        var currentMonth = MonthBoundary.CurrentMonth(clock);
+        if (ValidateShippingRequest(request, currentMonth, monthLock) is { } invalid)
+        {
+            return invalid;
+        }
+
         var order = await LoadForUpdate(db, id, ct);
         if (order is null)
         {
@@ -343,10 +365,11 @@ public static class OrderEndpoints
             return Conflict(MonthLock.Message);
         }
 
-        var stamp = request.Month is not null && string.CompareOrdinal(request.Month, currentMonth) < 0
-            ? MonthBoundary.EndOfMonthUtc(request.Month)
-            : clock.GetUtcNow().UtcDateTime;
-        if (OrderShipping.Transition(order, request.Status.Value, stamp) is { } error)
+        var stamp = ShippingStamp(request, currentMonth, clock);
+        var error = OrderShipping.HasUnitRows(order)
+            ? OrderShipping.TransitionAllUnits(order, request.Status!.Value, stamp)
+            : OrderShipping.Transition(order, request.Status!.Value, stamp);
+        if (error is not null)
         {
             return Conflict(error);
         }
@@ -355,6 +378,44 @@ public static class OrderEndpoints
         var updated = await OrdersWithDetails(db).AsNoTracking().SingleAsync(x => x.Id == id, ct);
         return Results.Ok(ToDto(updated));
     }
+
+    private static async Task<IResult> UpdateUnitShipping(int id, int unitNumber, ShippingRequest request, AppDbContext db, TimeProvider clock, MonthLock monthLock, CancellationToken ct)
+    {
+        var currentMonth = MonthBoundary.CurrentMonth(clock);
+        if (ValidateShippingRequest(request, currentMonth, monthLock) is { } invalid)
+        {
+            return invalid;
+        }
+
+        var order = await LoadForUpdate(db, id, ct);
+        if (order is null || !OrderUnits.HasUnits(order) || unitNumber < 1 || unitNumber > order.Quantity)
+        {
+            return Results.NotFound();
+        }
+
+        if (monthLock.IsLocked(order))
+        {
+            return Conflict(MonthLock.Message);
+        }
+
+        if (OrderShipping.TransitionUnit(order, unitNumber, request.Status!.Value, ShippingStamp(request, currentMonth, clock)) is { } error)
+        {
+            return Conflict(error);
+        }
+
+        await db.SaveChangesAsync(ct);
+        var updated = await OrdersWithDetails(db).AsNoTracking().SingleAsync(x => x.Id == id, ct);
+        return Results.Ok(ToDto(updated));
+    }
+
+    private static bool HasUnitInShippingAbove(Order order, int quantity) =>
+        OrderUnits.HasUnits(order) &&
+        Enumerable.Range(Math.Max(quantity, 1) + 1, Math.Max(order.Quantity - Math.Max(quantity, 1), 0)).Any(x => OrderShipping.IsUnitLocked(order, x));
+
+    private static IResult? MainEditConflict(Order order) =>
+        OrderShipping.IsLocked(order) ? Conflict(OrderShipping.LockedMessage)
+        : OrderShipping.AnyUnitInShipping(order) ? Conflict(OrderShipping.PartialLockedMessage)
+        : null;
 
     private static IResult Conflict(string message) =>
         Results.Problem(detail: message, statusCode: StatusCodes.Status409Conflict, title: "Konflikt");
@@ -378,9 +439,9 @@ public static class OrderEndpoints
             return Conflict(MonthLock.Message);
         }
 
-        if (OrderShipping.IsLocked(order))
+        if (MainEditConflict(order) is { } locked)
         {
-            return Conflict(OrderShipping.LockedMessage);
+            return locked;
         }
 
         OrderUnits.SetMainStage(order, stage, request.Status!.Value);
@@ -401,9 +462,9 @@ public static class OrderEndpoints
             return Conflict(MonthLock.Message);
         }
 
-        if (order is not null && OrderShipping.IsLocked(order))
+        if (order is not null && OrderShipping.IsUnitLocked(order, unitNumber))
         {
-            return Conflict(OrderShipping.LockedMessage);
+            return Conflict(OrderShipping.UnitLockedMessage);
         }
 
         if (order is null || !OrderUnits.TrySetUnitStage(order, unitNumber, stageId, request.Status!.Value, out var main) || main is null)
@@ -428,9 +489,9 @@ public static class OrderEndpoints
             return Conflict(MonthLock.Message);
         }
 
-        if (order is not null && OrderShipping.IsLocked(order))
+        if (order is not null && OrderShipping.IsUnitLocked(order, unitNumber))
         {
-            return Conflict(OrderShipping.LockedMessage);
+            return Conflict(OrderShipping.UnitLockedMessage);
         }
 
         if (order is null || !OrderUnits.TrySetUnitPart(order, unitNumber, cuttingPartId, request.Status!.Value, out var main) || main is null)
@@ -461,9 +522,9 @@ public static class OrderEndpoints
             return Conflict(MonthLock.Message);
         }
 
-        if (OrderShipping.IsLocked(order))
+        if (MainEditConflict(order) is { } locked)
         {
-            return Conflict(OrderShipping.LockedMessage);
+            return locked;
         }
 
         OrderUnits.SetMainPart(order, part, request.Status!.Value);
@@ -478,6 +539,7 @@ public static class OrderEndpoints
             .Include(x => x.CuttingParts).ThenInclude(x => x.CuttingPart)
             .Include(x => x.UnitStages)
             .Include(x => x.UnitCuttingParts)
+            .Include(x => x.UnitShippings)
             .AsSplitQuery()
             .FirstOrDefaultAsync(x => x.Id == id, ct);
 
@@ -490,6 +552,7 @@ public static class OrderEndpoints
             .Include(x => x.CuttingParts).ThenInclude(x => x.CuttingPart)
             .Include(x => x.UnitStages.Where(unit => unit.RemovedAt == null))
             .Include(x => x.UnitCuttingParts.Where(unit => unit.RemovedAt == null))
+            .Include(x => x.UnitShippings.Where(unit => unit.RemovedAt == null))
             .AsSplitQuery();
 
     private static async Task<HashSet<int>> GetDefaultPartIds(AppDbContext db, int fanTypeId, CancellationToken ct) =>
@@ -565,7 +628,8 @@ public static class OrderEndpoints
             .. Enumerable.Range(1, order.Quantity).Select(number => new OrderUnitDto(
                 number,
                 [.. stages[number].Where(x => stageOrder.ContainsKey(x.ProductionStageId)).OrderBy(x => stageOrder[x.ProductionStageId]).Select(x => new OrderUnitStageDto(x.ProductionStageId, x.Status))],
-                [.. parts[number].Where(x => partIds.ContainsKey(x.CuttingPartId)).OrderBy(x => partIds[x.CuttingPartId]).Select(x => new OrderUnitCuttingPartDto(x.CuttingPartId, x.Status))])),
+                [.. parts[number].Where(x => partIds.ContainsKey(x.CuttingPartId)).OrderBy(x => partIds[x.CuttingPartId]).Select(x => new OrderUnitCuttingPartDto(x.CuttingPartId, x.Status))],
+                OrderShipping.UnitStatus(order, number))),
         ];
     }
 

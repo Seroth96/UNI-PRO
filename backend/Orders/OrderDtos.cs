@@ -36,7 +36,7 @@ public record OrderUnitStageDto(int StageId, ProductionTaskStatus Status);
 
 public record OrderUnitCuttingPartDto(int CuttingPartId, ProductionTaskStatus Status);
 
-public record OrderUnitDto(int UnitNumber, IReadOnlyList<OrderUnitStageDto> Stages, IReadOnlyList<OrderUnitCuttingPartDto> CuttingParts);
+public record OrderUnitDto(int UnitNumber, IReadOnlyList<OrderUnitStageDto> Stages, IReadOnlyList<OrderUnitCuttingPartDto> CuttingParts, ShippingStatus ShippingStatus);
 
 public record UnitStageStatusDto(int UnitNumber, int StageId, ProductionTaskStatus Status, OrderStageDto Main);
 

@@ -24,12 +24,17 @@ public class AppDbContext : DbContext
     public DbSet<OrderCuttingPart> OrderCuttingParts => Set<OrderCuttingPart>();
     public DbSet<OrderUnitStage> OrderUnitStages => Set<OrderUnitStage>();
     public DbSet<OrderUnitCuttingPart> OrderUnitCuttingParts => Set<OrderUnitCuttingPart>();
+    public DbSet<OrderUnitShipping> OrderUnitShippings => Set<OrderUnitShipping>();
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<AttendanceEntry> AttendanceEntries => Set<AttendanceEntry>();
     public DbSet<EmployeeRate> EmployeeRates => Set<EmployeeRate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        var removedAtConverter = new ValueConverter<DateTime?, DateTime?>(
+            value => value,
+            value => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : value);
+
         modelBuilder.Entity<FanType>(entity =>
         {
             entity.HasIndex(x => x.Code).IsUnique();
@@ -127,6 +132,15 @@ public class AppDbContext : DbContext
             entity.HasOne(x => x.CuttingPart).WithMany().HasForeignKey(x => x.CuttingPartId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<OrderUnitShipping>(entity =>
+        {
+            entity.HasIndex(x => new { x.OrderId, x.UnitNumber }).IsUnique();
+            entity.HasOne(x => x.Order).WithMany(x => x.UnitShippings).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(x => x.ReadyToShipAt).HasConversion(removedAtConverter);
+            entity.Property(x => x.PaidAt).HasConversion(removedAtConverter);
+            entity.Property(x => x.ShippedAt).HasConversion(removedAtConverter);
+        });
+
         modelBuilder.Entity<Employee>(entity =>
         {
             entity.Property(x => x.FirstName).HasMaxLength(64);
@@ -150,9 +164,6 @@ public class AppDbContext : DbContext
             entity.HasOne(x => x.Employee).WithMany(x => x.Rates).HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        var removedAtConverter = new ValueConverter<DateTime?, DateTime?>(
-            value => value,
-            value => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : value);
         foreach (var entityType in modelBuilder.Model.GetEntityTypes().Where(x => typeof(ISoftDeletable).IsAssignableFrom(x.ClrType)))
         {
             modelBuilder.Entity(entityType.ClrType).Property(nameof(ISoftDeletable.RemovedAt)).HasConversion(removedAtConverter);

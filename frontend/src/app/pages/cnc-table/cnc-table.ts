@@ -11,7 +11,7 @@ import { OrderFilterBar } from '../../shared/order-filter-bar';
 import { OrderFilterState } from '../../shared/order-filter-state';
 import { fillerCount } from '../../shared/print-rows';
 import { isCncDone, mergeSavedPart, replaceOrder, setPartStatus, setUnitPartStatus, showProgress } from '../../shared/order-units';
-import { isLocked } from '../../shared/order-shipping';
+import { isMainLocked } from '../../shared/order-shipping';
 import { UnitExpansion } from '../../shared/unit-expansion';
 import { StatusCell } from '../../shared/status-cell';
 import { CncLegend } from '../cnc-legend/cnc-legend';
@@ -36,6 +36,7 @@ interface CncRow {
 
 interface UnitRow {
   readonly unitNumber: number;
+  readonly locked: boolean;
   readonly cells: readonly (ProductionTaskStatus | null)[];
 }
 
@@ -56,7 +57,7 @@ export class CncTablePage {
   protected readonly progressVisible = showProgress;
   protected readonly archived = this.filters.archived;
   protected readonly archiveNotice = ARCHIVE_NOTICE;
-  protected readonly isLocked = isLocked;
+  protected readonly isLocked = isMainLocked;
   protected readonly dictionary = signal<DictionaryDto | null>(null);
   protected readonly orders = signal<readonly OrderDto[]>([]);
   protected readonly loading = signal(true);
@@ -104,6 +105,7 @@ export class CncTablePage {
         cells: columns.map((column) => pickCell(column, order)),
         units: order.units.map((unit) => ({
           unitNumber: unit.unitNumber,
+          locked: unit.shippingStatus !== 'None',
           cells: columns.map((column) => unit.cuttingParts.find((part) => part.cuttingPartId === column.part.id)?.status ?? null),
         })),
       };

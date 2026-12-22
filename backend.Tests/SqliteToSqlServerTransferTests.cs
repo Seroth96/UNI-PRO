@@ -70,7 +70,7 @@ public sealed class SqliteToSqlServerTransferTests : IDisposable
         var report = await Transfer.RunAsync(source.DatabasePath, target);
 
         Assert.All(report, x => Assert.True(x.Matches, x.Table));
-        Assert.Equal(14, report.Count);
+        Assert.Equal(15, report.Count);
         Assert.All(report, x => Assert.NotEqual(0, x.Source));
         Assert.Equal(hash, Hash());
 
@@ -169,6 +169,9 @@ public sealed class SqliteToSqlServerTransferTests : IDisposable
         var removed = await client.CreateOrder(OrdersTestSupport.OrderBody(wp, month: "2099-01", company: "Usunięta"));
         await client.SetStageStatus(first.Id, 1, "Done");
         await client.SetUnitStageStatus(first.Id, 2, 2, "InProgress");
+        var got = first.Stages.Single(x => x.Code == "GOT");
+        (await client.SetUnitStageStatus(first.Id, 1, got.StageId, "Done")).EnsureSuccessStatusCode();
+        (await client.PatchAsJsonAsync($"/api/orders/{first.Id}/units/1/shipping", new { status = "ReadyToShip" })).EnsureSuccessStatusCode();
         (await client.DeleteAsync($"/api/orders/{removed.Id}")).EnsureSuccessStatusCode();
         var unused = await Post(client, "/api/dictionaries/materials", new { code = "TYT", name = "Tytan", displayOrder = 10, isDefault = false });
         (await client.DeleteAsync($"/api/dictionaries/materials/{unused}")).EnsureSuccessStatusCode();

@@ -945,6 +945,38 @@ namespace Backend.Migrations
                     b.ToTable("OrderUnitCuttingParts");
                 });
 
+            modelBuilder.Entity("Backend.Data.OrderUnitShipping", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReadyToShipAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ShippedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UnitNumber")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId", "UnitNumber")
+                        .IsUnique();
+
+                    b.ToTable("OrderUnitShippings");
+                });
+
             modelBuilder.Entity("Backend.Data.OrderUnitStage", b =>
                 {
                     b.Property<int>("Id")
@@ -1191,6 +1223,17 @@ namespace Backend.Migrations
                     b.Navigation("Order");
                 });
 
+            modelBuilder.Entity("Backend.Data.OrderUnitShipping", b =>
+                {
+                    b.HasOne("Backend.Data.Order", "Order")
+                        .WithMany("UnitShippings")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("Backend.Data.OrderUnitStage", b =>
                 {
                     b.HasOne("Backend.Data.Order", "Order")
@@ -1236,6 +1279,8 @@ namespace Backend.Migrations
                     b.Navigation("Stages");
 
                     b.Navigation("UnitCuttingParts");
+
+                    b.Navigation("UnitShippings");
 
                     b.Navigation("UnitStages");
                 });

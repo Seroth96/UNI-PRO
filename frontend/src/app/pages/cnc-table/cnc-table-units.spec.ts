@@ -166,4 +166,14 @@ describe('CncTablePage: sztuki zamówienia', () => {
     expect(unitRows(fixture)).toHaveLength(8);
     expect(button()?.textContent?.trim()).toBe('Zwiń wszystkie sztuki');
   });
+
+  it('blokuje komórki części sztuki w trakcie wysyłki, a pozostałe sztuki zostawia edytowalne', async () => {
+    const order = multi();
+    const fixture = await setup([{ ...order, units: order.units.map((unit) => (unit.unitNumber === 2 ? { ...unit, shippingStatus: 'Paid' as const } : unit)) }]);
+    expand(fixture);
+
+    expect(unitButton(fixture, 1).disabled).toBe(true);
+    expect(unitButton(fixture, 0).disabled).toBe(false);
+    expect(mainButton(fixture).disabled).toBe(true);
+  });
 });

@@ -60,6 +60,7 @@ public sealed class BlobBackupTests : IDisposable
             CuttingParts = [new() { CuttingPartId = 1 }],
             UnitStages = [new() { UnitNumber = 1, ProductionStageId = 1, RemovedAt = removedAt }],
             UnitCuttingParts = [new() { UnitNumber = 1, CuttingPartId = 1 }],
+            UnitShippings = [new() { UnitNumber = 1, ReadyToShipAt = removedAt }],
         };
         db.Orders.Add(order);
         db.Employees.Add(new Employee

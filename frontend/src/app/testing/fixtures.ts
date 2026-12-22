@@ -4,6 +4,7 @@ import {
   FanTypePartDto,
   OrderDto,
   OrderUnitDto,
+  ShippingStatus,
   ProductionStageDto,
   ProductionTaskStatus,
 } from '../models/api.models';
@@ -125,6 +126,7 @@ export function makeUnits(order: OrderDto): OrderDto {
     unitNumber: index + 1,
     stages: order.stages.map((stage) => ({ stageId: stage.stageId, status: stage.status })),
     cuttingParts: order.cuttingParts.map((part) => ({ cuttingPartId: part.cuttingPartId, status: part.status })),
+    shippingStatus: 'None' as ShippingStatus,
   }));
   const doneCount = (status: ProductionTaskStatus): number | null => (status === 'Done' ? order.quantity : 0);
   return {
