@@ -20,7 +20,7 @@ public static class WorkCalendar
         return EasterOffsets.Contains(day.DayNumber - easter.DayNumber);
     }
 
-    public static bool Counts(AttendanceEntry entry) => entry.Status == AttendanceStatus.Present || !IsDayOff(entry.Date);
+    public static bool Counts(AttendanceEntry entry) => entry.Status is AttendanceStatus.Present or AttendanceStatus.SickLeave || !IsDayOff(entry.Date);
 
     private static DateOnly EasterSunday(int year)
     {

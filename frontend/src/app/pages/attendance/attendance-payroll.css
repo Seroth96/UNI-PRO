@@ -64,3 +64,5 @@ tfoot td {
   color: var(--muted, #5b6472);
   font-size: 0.8em;
 }
+.info { cursor: help; font-weight: normal; }
+.info { cursor: help; font-weight: normal; }

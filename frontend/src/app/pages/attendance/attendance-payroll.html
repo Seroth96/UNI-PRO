@@ -12,7 +12,7 @@
           <th scope="col">Podstawa</th>
           <th scope="col">Premia</th>
           <th scope="col">Urlop</th>
-          <th scope="col">L4 (80%)</th>
+          <th scope="col">L4 (80%) <span class="info" title="1/30 średniego etatu (168 h) × 80% stawki za każdy dzień kalendarzowy L4, bez premii. Uproszczenie: po 33 dniach L4 w roku (14 dniach dla osób po 50. roku życia) zasiłek wypłaca zwykle ZUS; aplikacja tego nie uwzględnia.">ⓘ</span></th>
           <th scope="col">Suma</th>
           <th scope="col" class="actions">Akcje</th>
         </tr>
@@ -33,7 +33,7 @@
             </td>
             <td>
               {{ money(pay.sickLeavePay) }}
-              <small class="days">{{ daysAndHours(pay.sickLeaveDays, pay.sickLeaveHours) }}</small>
+              <small class="days">{{ pay.sickLeaveDays === 0 ? '—' : daysText(pay.sickLeaveDays) }}</small>
             </td>
             <td class="total">{{ money(pay.total) }}</td>
             <td class="actions">
@@ -53,7 +53,7 @@
 
     <p class="pay-note">
       Stawka i premia: obowiązujące ostatniego dnia miesiąca; każdy dzień liczony jest według stawki z tego dnia.
-      Premia tylko za obecność. Urlop to 8 h × 100% stawki za dzień roboczy, bez premii. L4 to 8 h × 80% stawki za dzień roboczy (bez weekendów i świąt).
+      Premia tylko za obecność. Urlop to 8 h × 100% stawki za dzień roboczy, bez premii. L4 liczone jest za każdy dzień kalendarzowy (z weekendami i świętami): 1/30 średniego etatu (168 h) × 80% stawki, bez premii.
     </p>
 
     <div class="footer">

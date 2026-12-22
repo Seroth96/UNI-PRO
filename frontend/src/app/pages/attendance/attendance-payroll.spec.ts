@@ -11,7 +11,7 @@ const employee = (id: number, lastName: string, total: number): EmployeeAttendan
   isActive: true,
   entries: [],
   summary: { presentDays: 0, totalHours: 0, vacationDays: 0, sickLeaveDays: 0, absentDays: 0 },
-  pay: { hourlyRate: 30, hourlyBonusRate: 2, workHours: 8, presentDays: 1, vacationDays: 0, vacationHours: 0, sickLeaveDays: 0, sickLeaveHours: 0, basePay: total, bonusPay: 0, vacationPay: 0, sickLeavePay: 0, total },
+  pay: { hourlyRate: 30, hourlyBonusRate: 2, workHours: 8, presentDays: 1, vacationDays: 0, vacationHours: 0, sickLeaveDays: 0, basePay: total, bonusPay: 0, vacationPay: 0, sickLeavePay: 0, total },
 });
 
 describe('AttendancePayroll', () => {
@@ -51,7 +51,7 @@ describe('AttendancePayroll', () => {
   afterEach(() => http.verify());
 
   it('pokazuje kolumny, pracowników i łączną sumę do wypłaty', () => {
-    expect(texts('thead th')).toEqual(['Pracownik', 'Godziny pracy', 'Stawka/h', 'Premia/h', 'Podstawa', 'Premia', 'Urlop', 'L4 (80%)', 'Suma', 'Akcje']);
+    expect(texts('thead th')).toEqual(['Pracownik', 'Godziny pracy', 'Stawka/h', 'Premia/h', 'Podstawa', 'Premia', 'Urlop', 'L4 (80%) ⓘ', 'Suma', 'Akcje']);
     expect(texts('tbody tr:first-child > *')).toEqual(['Alfa Test', '8 h · 1 dzień', '30,00 zł', '2,00 zł', '0,10 zł', '0,00 zł', '0,00 zł —', '0,00 zł —', '0,10 zł', 'Edytuj']);
     expect(texts('tfoot tr > *')).toEqual(['Razem do wypłaty', '0,30 zł', '']);
   });
@@ -61,14 +61,33 @@ describe('AttendancePayroll', () => {
     fixture.componentRef.setInput('employees', [
       {
         ...paid,
-        pay: { ...paid.pay, workHours: 160, presentDays: 20, vacationDays: 1, vacationHours: 8, vacationPay: 240, sickLeaveDays: 5, sickLeaveHours: 40, sickLeavePay: 960, total: 1000 },
+        pay: { ...paid.pay, workHours: 160, presentDays: 20, vacationDays: 1, vacationHours: 8, vacationPay: 240, sickLeaveDays: 5, sickLeavePay: 960, total: 1000 },
       },
     ]);
     fixture.detectChanges();
 
     expect(texts('tbody tr:first-child > *').slice(1, 9)).toEqual([
-      '160 h · 20 dni', '30,00 zł', '2,00 zł', '1000,00 zł', '0,00 zł', '240,00 zł 1 dzień · 8 h', '960,00 zł 5 dni · 40 h', '1000,00 zł',
+      '160 h · 20 dni', '30,00 zł', '2,00 zł', '1000,00 zł', '0,00 zł', '240,00 zł 1 dzień · 8 h', '960,00 zł 5 dni', '1000,00 zł',
     ]);
+  });
+
+  it('odmienia dni L4 i opisuje wzór w podpowiedzi oraz notatce', () => {
+    const paid = employee(9, 'Gamma', 1000);
+    const withDays = (days: number) => [{ ...paid, pay: { ...paid.pay, sickLeaveDays: days, sickLeavePay: days * 134.4 } }];
+    const sickCell = (): string | undefined => texts('tbody tr:first-child > *')[7];
+
+    fixture.componentRef.setInput('employees', withDays(1));
+    fixture.detectChanges();
+    expect(sickCell()).toContain('1 dzień');
+
+    fixture.componentRef.setInput('employees', withDays(31));
+    fixture.detectChanges();
+    expect(sickCell()).toContain('31 dni');
+
+    const hint = fixture.nativeElement.querySelector('thead .info')?.getAttribute('title');
+    expect(hint).toContain('168 h');
+    expect(hint).toContain('33');
+    expect(fixture.nativeElement.querySelector('.pay-note')?.textContent).toContain('L4 liczone jest za każdy dzień kalendarzowy (z weekendami i świętami): 1/30 średniego etatu (168 h) × 80% stawki, bez premii.');
   });
 
   it('otwiera okienko stawek z datą na 1. dzień oglądanego miesiąca i zgłasza zmianę po dodaniu', () => {

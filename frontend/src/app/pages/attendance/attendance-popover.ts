@@ -46,7 +46,7 @@ import { TimeSelect } from './time-select';
         }
       </div>
       @if (dayOff()) {
-        <span class="hint">Weekend lub święto: można wpisać tylko godziny pracy.</span>
+        <span class="hint">Weekend lub święto: można wpisać godziny pracy albo L4.</span>
       }
       @if (entry()) {
         <button type="button" class="link danger" [disabled]="busy()" (click)="cleared.emit()">Wyczyść</button>
@@ -154,7 +154,7 @@ export class AttendancePopover {
   readonly cleared = output<void>();
   readonly closed = output<void>();
 
-  protected readonly statuses = computed(() => (this.dayOff() ? STATUS_INFO.filter((info) => info.status === 'Present') : STATUS_INFO));
+  protected readonly statuses = computed(() => (this.dayOff() ? STATUS_INFO.filter((info) => info.status === 'Present' || info.status === 'SickLeave') : STATUS_INFO));
   private readonly notesInput = signal<string | null>(null);
   protected readonly startInput = signal<string | null>(null);
   protected readonly endInput = signal<string | null>(null);
