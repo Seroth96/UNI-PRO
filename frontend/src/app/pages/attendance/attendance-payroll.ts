@@ -1,6 +1,6 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { EmployeeAttendanceDto } from '../../models/api.models';
-import { formatHours, formatMoney } from '../../shared/attendance';
+import { formatDays, formatHours, formatMoney } from '../../shared/attendance';
 import { AttendanceRates } from './attendance-rates';
 
 @Component({
@@ -25,6 +25,11 @@ export class AttendancePayroll {
   );
   protected readonly money = formatMoney;
   protected readonly hoursText = formatHours;
+  protected readonly daysText = formatDays;
+
+  protected daysAndHours(days: number, hours: number): string {
+    return days === 0 ? '—' : `${formatDays(days)} · ${formatHours(hours)}`;
+  }
 
   protected onEscape(): void {
     if (this.editingId() === null) {

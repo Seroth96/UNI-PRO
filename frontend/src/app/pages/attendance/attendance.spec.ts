@@ -17,7 +17,7 @@ const ANNA: EmployeeAttendanceDto = {
     { date: '2026-12-03', status: 'Vacation', hours: null, notes: null, startTime: null, endTime: null },
   ],
   summary: SUMMARY,
-  pay: { hourlyRate: 30, hourlyBonusRate: 2, workHours: 18.5, sickLeaveDays: 0, basePay: 555, bonusPay: 37, sickLeavePay: 0, total: 592 },
+  pay: { hourlyRate: 30, hourlyBonusRate: 2, workHours: 18.5, presentDays: 2, vacationDays: 0, vacationHours: 0, sickLeaveDays: 0, sickLeaveHours: 0, basePay: 555, bonusPay: 37, vacationPay: 0, sickLeavePay: 0, total: 592 },
 };
 
 describe('AttendancePage', () => {

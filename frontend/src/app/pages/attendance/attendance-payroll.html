@@ -11,6 +11,7 @@
           <th scope="col">Premia/h</th>
           <th scope="col">Podstawa</th>
           <th scope="col">Premia</th>
+          <th scope="col">Urlop</th>
           <th scope="col">L4 (80%)</th>
           <th scope="col">Suma</th>
           <th scope="col" class="actions">Akcje</th>
@@ -21,12 +22,19 @@
           @let pay = employee.pay;
           <tr>
             <th scope="row">{{ employee.lastName }} {{ employee.firstName }}</th>
-            <td>{{ hoursText(pay.workHours) }}</td>
+            <td>{{ hoursText(pay.workHours) }} · {{ daysText(pay.presentDays) }}</td>
             <td>{{ money(pay.hourlyRate) }}</td>
             <td>{{ money(pay.hourlyBonusRate) }}</td>
             <td>{{ money(pay.basePay) }}</td>
             <td>{{ money(pay.bonusPay) }}</td>
-            <td>{{ money(pay.sickLeavePay) }}</td>
+            <td>
+              {{ money(pay.vacationPay) }}
+              <small class="days">{{ daysAndHours(pay.vacationDays, pay.vacationHours) }}</small>
+            </td>
+            <td>
+              {{ money(pay.sickLeavePay) }}
+              <small class="days">{{ daysAndHours(pay.sickLeaveDays, pay.sickLeaveHours) }}</small>
+            </td>
             <td class="total">{{ money(pay.total) }}</td>
             <td class="actions">
               <button type="button" class="link" [attr.aria-label]="'Edytuj stawki: ' + employee.lastName + ' ' + employee.firstName" (click)="editingId.set(employee.id)">Edytuj</button>
@@ -36,7 +44,7 @@
       </tbody>
       <tfoot>
         <tr>
-          <th scope="row" colspan="7">Razem do wypłaty</th>
+          <th scope="row" colspan="8">Razem do wypłaty</th>
           <td class="total">{{ money(total()) }}</td>
           <td></td>
         </tr>
@@ -45,7 +53,7 @@
 
     <p class="pay-note">
       Stawka i premia: obowiązujące ostatniego dnia miesiąca; każdy dzień liczony jest według stawki z tego dnia.
-      Premia tylko za obecność, L4 to 8 h × 80% stawki za dzień roboczy (bez weekendów i świąt).
+      Premia tylko za obecność. Urlop to 8 h × 100% stawki za dzień roboczy, bez premii. L4 to 8 h × 80% stawki za dzień roboczy (bez weekendów i świąt).
     </p>
 
     <div class="footer">

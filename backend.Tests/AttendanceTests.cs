@@ -372,6 +372,7 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
                 new AttendanceEntry { EmployeeId = active, Date = new DateOnly(2027, 5, 1), Status = AttendanceStatus.SickLeave },
                 new AttendanceEntry { EmployeeId = active, Date = new DateOnly(2027, 5, 3), Status = AttendanceStatus.Vacation },
                 new AttendanceEntry { EmployeeId = active, Date = new DateOnly(2027, 5, 4), Status = AttendanceStatus.SickLeave },
+                new AttendanceEntry { EmployeeId = active, Date = new DateOnly(2027, 5, 5), Status = AttendanceStatus.Vacation },
                 new AttendanceEntry { EmployeeId = active, Date = new DateOnly(2027, 5, 8), Status = AttendanceStatus.Absent },
                 new AttendanceEntry { EmployeeId = active, Date = new DateOnly(2027, 5, 9), Status = AttendanceStatus.Excused },
                 new AttendanceEntry { EmployeeId = inactive, Date = new DateOnly(2027, 5, 2), Status = AttendanceStatus.SickLeave });
@@ -381,14 +382,14 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var month = (await Month("2027-05")).Employees;
 
         var row = Assert.Single(month, x => x.Id == active);
-        Assert.Equal(new DateOnly(2027, 5, 4), Assert.Single(row.Entries).Date);
-        Assert.Equal(new AttendanceSummaryDto(0, 0, 0, 1, 0), row.Summary);
-        Assert.Equal((1, 64m, 64m), (row.Pay.SickLeaveDays, row.Pay.SickLeavePay, row.Pay.Total));
+        Assert.Equal([new DateOnly(2027, 5, 4), new DateOnly(2027, 5, 5)], row.Entries.Select(x => x.Date));
+        Assert.Equal(new AttendanceSummaryDto(0, 0, 1, 1, 0), row.Summary);
+        Assert.Equal((1, 8m, 64m, 1, 8m, 80m, 144m), (row.Pay.SickLeaveDays, row.Pay.SickLeaveHours, row.Pay.SickLeavePay, row.Pay.VacationDays, row.Pay.VacationHours, row.Pay.VacationPay, row.Pay.Total));
         Assert.DoesNotContain(month, x => x.Id == inactive);
         using var check = factory.Services.CreateScope();
         var stored = await check.ServiceProvider.GetRequiredService<AppDbContext>().AttendanceEntries
             .Where(x => x.EmployeeId == active || x.EmployeeId == inactive).ToListAsync();
-        Assert.Equal(6, stored.Count);
+        Assert.Equal(7, stored.Count);
         Assert.All(stored, x => Assert.Null(x.RemovedAt));
     }
 }

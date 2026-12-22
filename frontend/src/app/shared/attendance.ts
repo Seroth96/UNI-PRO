@@ -68,6 +68,10 @@ export function formatHours(hours: number): string {
   return `${String(hours).replace('.', ',')} h`;
 }
 
+export function formatDays(days: number): string {
+  return `${days} ${days === 1 ? 'dzień' : 'dni'}`;
+}
+
 export function formatAmount(value: number): string {
   return value.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

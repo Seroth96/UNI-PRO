@@ -31,9 +31,14 @@ public record EmployeePayDto(
     decimal HourlyRate,
     decimal HourlyBonusRate,
     decimal WorkHours,
+    int PresentDays,
+    int VacationDays,
+    decimal VacationHours,
     int SickLeaveDays,
+    decimal SickLeaveHours,
     decimal BasePay,
     decimal BonusPay,
+    decimal VacationPay,
     decimal SickLeavePay,
     decimal Total);
 

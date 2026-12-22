@@ -246,9 +246,14 @@ export interface EmployeePayDto {
   readonly hourlyRate: number;
   readonly hourlyBonusRate: number;
   readonly workHours: number;
+  readonly presentDays: number;
+  readonly vacationDays: number;
+  readonly vacationHours: number;
   readonly sickLeaveDays: number;
+  readonly sickLeaveHours: number;
   readonly basePay: number;
   readonly bonusPay: number;
+  readonly vacationPay: number;
   readonly sickLeavePay: number;
   readonly total: number;
 }

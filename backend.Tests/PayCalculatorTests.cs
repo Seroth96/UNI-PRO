@@ -52,8 +52,49 @@ public class PayCalculatorTests
 
         Assert.Equal(200m, pay.BasePay);
         Assert.Equal(16m, pay.BonusPay);
+        Assert.Equal(200m, pay.VacationPay);
         Assert.Equal(160m, pay.SickLeavePay);
-        Assert.Equal(376m, pay.Total);
+        Assert.Equal(576m, pay.Total);
+    }
+
+    [Fact]
+    public void Vacation_pays_eight_hours_at_full_rate_without_bonus()
+    {
+        var pay = PayCalculator.Calculate(
+            [Away(1, AttendanceStatus.Vacation), Away(2, AttendanceStatus.Vacation)], [Rate("2026-01-01", 30m, 2m)], MonthEnd);
+
+        Assert.Equal((2, 16m), (pay.VacationDays, pay.VacationHours));
+        Assert.Equal(480m, pay.VacationPay);
+        Assert.Equal((0m, 0m, 0), (pay.BonusPay, pay.WorkHours, pay.PresentDays));
+        Assert.Equal(480m, pay.Total);
+    }
+
+    [Fact]
+    public void Vacation_uses_the_rate_in_force_on_each_day()
+    {
+        var pay = PayCalculator.Calculate(
+            [Away(10, AttendanceStatus.Vacation), Away(20, AttendanceStatus.Vacation)],
+            [Rate("2026-12-01", 30m), Rate("2026-12-15", 40m)],
+            MonthEnd);
+
+        Assert.Equal(560m, pay.VacationPay);
+    }
+
+    [Fact]
+    public void Total_sums_components_each_rounded_once_with_halves_up()
+    {
+        var pay = PayCalculator.Calculate(
+            [Present(1, 0.5m), Away(2, AttendanceStatus.Vacation), Away(3, AttendanceStatus.SickLeave)],
+            [Rate("2026-01-01", 0.0625m, 0.01m)],
+            MonthEnd);
+
+        Assert.Equal(0.03m, pay.BasePay);
+        Assert.Equal(0.01m, pay.BonusPay);
+        Assert.Equal(0.50m, pay.VacationPay);
+        Assert.Equal(0.40m, pay.SickLeavePay);
+        Assert.Equal(0.94m, pay.Total);
+        Assert.Equal((1, 1, 1), (pay.PresentDays, pay.VacationDays, pay.SickLeaveDays));
+        Assert.Equal(8m, pay.SickLeaveHours);
     }
 
     [Fact]
@@ -106,6 +147,6 @@ public class PayCalculatorTests
 
         Assert.Equal(0m, before.Total);
         Assert.Equal(0m, removed.Total);
-        Assert.Equal(new EmployeePayDto(0m, 0m, 8m, 1, 0m, 0m, 0m, 0m), none);
+        Assert.Equal(new EmployeePayDto(0m, 0m, 8m, 1, 0, 0m, 1, 8m, 0m, 0m, 0m, 0m, 0m), none);
     }
 }
