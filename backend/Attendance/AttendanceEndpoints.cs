@@ -9,7 +9,7 @@ public static class AttendanceEndpoints
 {
     private const int NameMaxLength = 64;
     private const int NotesMaxLength = 500;
-    private const string DayOffMessage = "W weekendy i święta można wpisać tylko godziny pracy.";
+    private const string DayOffMessage = "W weekend lub święto można wpisać tylko obecność albo L4.";
     private static readonly TimeOnly DefaultStart = new(7, 0);
     private static readonly TimeOnly DefaultEnd = new(15, 0);
 
@@ -275,7 +275,7 @@ public static class AttendanceEndpoints
         {
             errors["status"] = ["Status jest wymagany."];
         }
-        else if (request.Status != AttendanceStatus.Present && WorkCalendar.IsDayOff(day))
+        else if (request.Status is not (AttendanceStatus.Present or AttendanceStatus.SickLeave) && WorkCalendar.IsDayOff(day))
         {
             errors["status"] = [DayOffMessage];
         }

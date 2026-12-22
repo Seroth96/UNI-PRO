@@ -5,6 +5,7 @@ namespace Backend.Attendance;
 public static class PayCalculator
 {
     public const decimal DayHours = 8m;
+    public const decimal SickLeaveMonthHours = 168m;
     public const decimal SickLeaveFactor = 0.8m;
 
     public static EmployeePayDto Calculate(
@@ -36,7 +37,7 @@ public static class PayCalculator
             else if (entry.Status == AttendanceStatus.SickLeave)
             {
                 sickLeaveDays++;
-                sickLeavePay += DayHours * SickLeaveFactor * (rate?.HourlyRate ?? 0);
+                sickLeavePay += (rate?.HourlyRate ?? 0) * SickLeaveMonthHours / 30m * SickLeaveFactor;
             }
         }
 
@@ -53,7 +54,6 @@ public static class PayCalculator
             vacationDays,
             vacationDays * DayHours,
             sickLeaveDays,
-            sickLeaveDays * DayHours,
             basePay,
             bonusPay,
             vacationPay,

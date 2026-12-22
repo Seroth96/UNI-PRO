@@ -88,7 +88,7 @@ public class EmployeeRateTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var pay = await Pay(id, "2026-03");
 
         Assert.Equal(["2026-03-16", "2026-03-01"], rates.Select(x => x.EffectiveFrom.ToString("yyyy-MM-dd")));
-        Assert.Equal(new EmployeePayDto(40m, 5m, 16m, 2, 0, 0m, 1, 8m, 560m, 56m, 0m, 256m, 872m), pay);
+        Assert.Equal(new EmployeePayDto(40m, 5m, 16m, 2, 0, 0m, 1, 560m, 56m, 0m, 179.20m, 795.20m), pay);
         var february = await Pay(id, "2026-02");
         Assert.Equal((0m, 0m), (february.HourlyRate, february.HourlyBonusRate));
     }

@@ -342,14 +342,17 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [InlineData("2026-12-24")]
     [InlineData("2026-04-06")]
     [InlineData("2026-06-04")]
-    public async Task SaveEntry_OnADayOffAcceptsOnlyWorkHours(string date)
+    public async Task SaveEntry_OnADayOffAcceptsOnlyWorkHoursOrSickLeave(string date)
     {
         var id = await CreateEmployee("Dzien", "Wolny");
 
-        foreach (var status in new[] { "Vacation", "SickLeave", "Absent", "Excused" })
+        foreach (var status in new[] { "Vacation", "Absent", "Excused" })
         {
             await OrdersTestSupport.AssertValidationError(await Save(id, date, new { status }), "status");
         }
+
+        var sick = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, date, new { status = "SickLeave" }));
+        Assert.Equal((AttendanceStatus.SickLeave, null), (sick.Status, sick.Hours));
 
         var entry = await DictionaryEditSupport.Read<AttendanceEntryDto>(await Save(id, date, new { status = "Present", startTime = "08:00", endTime = "14:00" }));
 
@@ -360,7 +363,7 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Month_HidesStoredAbsencesOnDaysOffWithoutDeletingThem()
+    public async Task Month_HidesStoredAbsencesButShowsSickLeaveOnDaysOff()
     {
         var active = await CreateEmployee("Stare", "Wpisy");
         var inactive = await CreateEmployee("Stare", "Nieaktywne", isActive: false);
@@ -382,10 +385,10 @@ public class AttendanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var month = (await Month("2027-05")).Employees;
 
         var row = Assert.Single(month, x => x.Id == active);
-        Assert.Equal([new DateOnly(2027, 5, 4), new DateOnly(2027, 5, 5)], row.Entries.Select(x => x.Date));
-        Assert.Equal(new AttendanceSummaryDto(0, 0, 1, 1, 0), row.Summary);
-        Assert.Equal((1, 8m, 64m, 1, 8m, 80m, 144m), (row.Pay.SickLeaveDays, row.Pay.SickLeaveHours, row.Pay.SickLeavePay, row.Pay.VacationDays, row.Pay.VacationHours, row.Pay.VacationPay, row.Pay.Total));
-        Assert.DoesNotContain(month, x => x.Id == inactive);
+        Assert.Equal([new DateOnly(2027, 5, 1), new DateOnly(2027, 5, 4), new DateOnly(2027, 5, 5)], row.Entries.Select(x => x.Date));
+        Assert.Equal(new AttendanceSummaryDto(0, 0, 1, 2, 0), row.Summary);
+        Assert.Equal((2, 89.60m, 1, 8m, 80m, 169.60m), (row.Pay.SickLeaveDays, row.Pay.SickLeavePay, row.Pay.VacationDays, row.Pay.VacationHours, row.Pay.VacationPay, row.Pay.Total));
+        Assert.Equal(1, Assert.Single(month, x => x.Id == inactive).Summary.SickLeaveDays);
         using var check = factory.Services.CreateScope();
         var stored = await check.ServiceProvider.GetRequiredService<AppDbContext>().AttendanceEntries
             .Where(x => x.EmployeeId == active || x.EmployeeId == inactive).ToListAsync();

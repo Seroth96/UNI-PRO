@@ -35,7 +35,6 @@ public record EmployeePayDto(
     int VacationDays,
     decimal VacationHours,
     int SickLeaveDays,
-    decimal SickLeaveHours,
     decimal BasePay,
     decimal BonusPay,
     decimal VacationPay,

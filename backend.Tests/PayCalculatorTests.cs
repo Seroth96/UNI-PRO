@@ -53,8 +53,8 @@ public class PayCalculatorTests
         Assert.Equal(200m, pay.BasePay);
         Assert.Equal(16m, pay.BonusPay);
         Assert.Equal(200m, pay.VacationPay);
-        Assert.Equal(160m, pay.SickLeavePay);
-        Assert.Equal(576m, pay.Total);
+        Assert.Equal(112m, pay.SickLeavePay);
+        Assert.Equal(528m, pay.Total);
     }
 
     [Fact]
@@ -91,22 +91,53 @@ public class PayCalculatorTests
         Assert.Equal(0.03m, pay.BasePay);
         Assert.Equal(0.01m, pay.BonusPay);
         Assert.Equal(0.50m, pay.VacationPay);
-        Assert.Equal(0.40m, pay.SickLeavePay);
-        Assert.Equal(0.94m, pay.Total);
+        Assert.Equal(0.28m, pay.SickLeavePay);
+        Assert.Equal(0.82m, pay.Total);
         Assert.Equal((1, 1, 1), (pay.PresentDays, pay.VacationDays, pay.SickLeaveDays));
-        Assert.Equal(8m, pay.SickLeaveHours);
     }
 
     [Fact]
-    public void Sick_leave_pays_eight_hours_at_eighty_percent_without_bonus()
+    public void Sick_leave_pays_one_thirtieth_of_168_hours_at_eighty_percent_without_bonus()
     {
         var pay = PayCalculator.Calculate(
             [Away(1, AttendanceStatus.SickLeave), Away(2, AttendanceStatus.SickLeave)], [Rate("2026-01-01", 25m, 5m)], MonthEnd);
 
         Assert.Equal(2, pay.SickLeaveDays);
-        Assert.Equal(320m, pay.SickLeavePay);
+        Assert.Equal(224m, pay.SickLeavePay);
         Assert.Equal(0m, pay.BonusPay);
-        Assert.Equal(320m, pay.Total);
+        Assert.Equal(224m, pay.Total);
+    }
+
+    [Fact]
+    public void Sick_leave_covers_every_calendar_day_of_december()
+    {
+        var pay = PayCalculator.Calculate(
+            Enumerable.Range(1, 31).Select(day => Away(day, AttendanceStatus.SickLeave)).ToList(), [Rate("2026-01-01", 30m)], MonthEnd);
+
+        Assert.Equal(31, pay.SickLeaveDays);
+        Assert.Equal(4166.40m, pay.SickLeavePay);
+        Assert.Equal(0m, pay.BonusPay);
+        Assert.Equal(4166.40m, pay.Total);
+    }
+
+    [Fact]
+    public void Sick_leave_uses_the_rate_in_force_on_each_day()
+    {
+        var pay = PayCalculator.Calculate(
+            [Away(1, AttendanceStatus.SickLeave), Away(2, AttendanceStatus.SickLeave), Away(3, AttendanceStatus.SickLeave), Away(4, AttendanceStatus.SickLeave), Away(5, AttendanceStatus.SickLeave)],
+            [Rate("2026-01-01", 30m), Rate("2026-12-03", 40m)],
+            MonthEnd);
+
+        Assert.Equal(806.40m, pay.SickLeavePay);
+    }
+
+    [Fact]
+    public void Sick_leave_is_rounded_once_from_the_monthly_sum()
+    {
+        var pay = PayCalculator.Calculate(
+            [Away(1, AttendanceStatus.SickLeave), Away(2, AttendanceStatus.SickLeave), Away(3, AttendanceStatus.SickLeave)], [Rate("2026-01-01", 30.01m)], MonthEnd);
+
+        Assert.Equal(403.33m, pay.SickLeavePay);
     }
 
     [Theory]
@@ -147,6 +178,6 @@ public class PayCalculatorTests
 
         Assert.Equal(0m, before.Total);
         Assert.Equal(0m, removed.Total);
-        Assert.Equal(new EmployeePayDto(0m, 0m, 8m, 1, 0, 0m, 1, 8m, 0m, 0m, 0m, 0m, 0m), none);
+        Assert.Equal(new EmployeePayDto(0m, 0m, 8m, 1, 0, 0m, 1, 0m, 0m, 0m, 0m, 0m), none);
     }
 }
