@@ -66,6 +66,10 @@ export class OrdersService {
     return this.http.patch<OrderDto>(`/api/orders/${orderId}/shipping`, { status, month });
   }
 
+  setUnitShipping(orderId: number, unitNumber: number, status: ShippingStatus, month: string): Observable<OrderDto> {
+    return this.http.patch<OrderDto>(`/api/orders/${orderId}/units/${unitNumber}/shipping`, { status, month });
+  }
+
   setStageStatus(orderId: number, stageId: number, status: ProductionTaskStatus): Observable<OrderStageDto> {
     return this.http.patch<OrderStageDto>(`/api/orders/${orderId}/stages/${stageId}`, { status });
   }

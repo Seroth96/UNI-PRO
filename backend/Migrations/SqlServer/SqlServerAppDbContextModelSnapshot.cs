@@ -972,6 +972,40 @@ namespace Backend.Migrations.SqlServer
                     b.ToTable("OrderUnitCuttingParts");
                 });
 
+            modelBuilder.Entity("Backend.Data.OrderUnitShipping", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ReadyToShipAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ShippedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UnitNumber")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId", "UnitNumber")
+                        .IsUnique();
+
+                    b.ToTable("OrderUnitShippings");
+                });
+
             modelBuilder.Entity("Backend.Data.OrderUnitStage", b =>
                 {
                     b.Property<int>("Id")
@@ -1222,6 +1256,17 @@ namespace Backend.Migrations.SqlServer
                     b.Navigation("Order");
                 });
 
+            modelBuilder.Entity("Backend.Data.OrderUnitShipping", b =>
+                {
+                    b.HasOne("Backend.Data.Order", "Order")
+                        .WithMany("UnitShippings")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("Backend.Data.OrderUnitStage", b =>
                 {
                     b.HasOne("Backend.Data.Order", "Order")
@@ -1267,6 +1312,8 @@ namespace Backend.Migrations.SqlServer
                     b.Navigation("Stages");
 
                     b.Navigation("UnitCuttingParts");
+
+                    b.Navigation("UnitShippings");
 
                     b.Navigation("UnitStages");
                 });

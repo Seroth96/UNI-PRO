@@ -149,7 +149,7 @@
                         [status]="status"
                         [tooltip]="'Sztuka ' + unit.unitNumber + ', ' + column.title"
                         [label]="'Zamówienie ' + row.order.orderNumber + ', sztuka ' + unit.unitNumber + ', detal ' + column.part.code"
-                        [disabled]="isLocked(row.order) || archived()"
+                        [disabled]="unit.locked || archived()"
                         (changed)="onUnitStatusChange(row.order, unit.unitNumber, column, $event)"
                       />
                     }

@@ -16,7 +16,14 @@ public enum ShippingStatus
     Shipped,
 }
 
-public class Order : ISoftDeletable
+public interface IShippingState
+{
+    DateTime? ReadyToShipAt { get; set; }
+    DateTime? PaidAt { get; set; }
+    DateTime? ShippedAt { get; set; }
+}
+
+public class Order : ISoftDeletable, IShippingState
 {
     public int Id { get; set; }
     public int OrderNumber { get; set; }
@@ -43,6 +50,7 @@ public class Order : ISoftDeletable
     public List<OrderNumberHistory> NumberHistory { get; set; } = [];
     public List<OrderUnitStage> UnitStages { get; set; } = [];
     public List<OrderUnitCuttingPart> UnitCuttingParts { get; set; } = [];
+    public List<OrderUnitShipping> UnitShippings { get; set; } = [];
 }
 
 public class OrderNumberHistory
@@ -97,4 +105,16 @@ public class OrderCuttingPart
     public int CuttingPartId { get; set; }
     public CuttingPart CuttingPart { get; set; } = null!;
     public ProductionTaskStatus Status { get; set; }
+}
+
+public class OrderUnitShipping : ISoftDeletable, IShippingState
+{
+    public int Id { get; set; }
+    public int OrderId { get; set; }
+    public Order Order { get; set; } = null!;
+    public int UnitNumber { get; set; }
+    public DateTime? ReadyToShipAt { get; set; }
+    public DateTime? PaidAt { get; set; }
+    public DateTime? ShippedAt { get; set; }
+    public DateTime? RemovedAt { get; set; }
 }

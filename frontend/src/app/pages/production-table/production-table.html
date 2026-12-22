@@ -78,7 +78,11 @@
                 }
               }
               {{ row.order.modelOrService }}
-              @if (row.order.shippingStatus !== 'None') {
+              @if (row.summary.length > 0) {
+                @for (entry of row.summary; track entry.status) {
+                  <span class="shipping-badge" [attr.data-shipping]="entry.status">{{ entry.label }}</span>
+                }
+              } @else if (row.order.shippingStatus !== 'None') {
                 <span class="shipping-badge" [attr.data-shipping]="row.order.shippingStatus">{{ shippingLabels[row.order.shippingStatus] }}</span>
               }
             </td>
@@ -133,9 +137,19 @@
             </td>
           </tr>
           @for (unit of row.units; track unit.unitNumber) {
-              <tr class="unit-row" [class.filtered-out]="!row.visible" [class.collapsed]="!unitView.isExpanded(row.order.id)">
+              <tr
+                class="unit-row"
+                [class.filtered-out]="!row.visible"
+                [class.collapsed]="!unitView.isExpanded(row.order.id)"
+                [class.shipped]="unit.shippingStatus === 'Shipped'"
+              >
                 <td class="col-lp"></td>
-                <td class="col-model unit-label">Sztuka {{ unit.unitNumber }} z {{ row.order.quantity }}</td>
+                <td class="col-model unit-label">
+                  Sztuka {{ unit.unitNumber }} z {{ row.order.quantity }}
+                  @if (unit.shippingStatus !== 'None') {
+                    <span class="shipping-badge" [attr.data-shipping]="unit.shippingStatus">{{ shippingLabels[unit.shippingStatus] }}</span>
+                  }
+                </td>
                 <td class="col-company"></td>
                 <td class="col-qty"></td>
                 <td class="col-deadline"></td>
@@ -146,13 +160,20 @@
                         [status]="status"
                         [label]="'Zamówienie ' + row.order.orderNumber + ', sztuka ' + unit.unitNumber + ', etap ' + cell.stage.code"
                         [tooltip]="'Sztuka ' + unit.unitNumber + ', ' + cell.stage.name"
-                        [disabled]="isLocked(row.order) || archived()"
+                        [disabled]="unit.shippingStatus !== 'None' || archived()"
                         (changed)="onUnitStatusChange(row.order, unit.unitNumber, cell.stage, $event)"
                       />
                     }
                   </td>
                 }
-                <td class="col-actions"></td>
+                <td class="col-actions">
+                  @if (!archived() && unit.next; as step) {
+                    <button type="button" class="primary step" (click)="moveUnitShipping(row.order, unit.unitNumber, step.next)">{{ step.label }}</button>
+                  }
+                  @if (!archived() && unit.previous; as previous) {
+                    <button type="button" class="link" title="Cofnij ostatni krok wysyłki sztuki" (click)="moveUnitShipping(row.order, unit.unitNumber, previous)">Cofnij</button>
+                  }
+                </td>
               </tr>
           }
         } @empty {

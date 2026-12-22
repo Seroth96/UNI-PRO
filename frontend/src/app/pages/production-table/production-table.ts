@@ -22,9 +22,14 @@ import {
   canEdit,
   canShowDelete,
   isFinalStageDone,
-  isLocked,
+  isMainLocked,
   nextShippingStep,
+  nextUnitShippingStep,
   previousShippingStatus,
+  previousUnitShippingStatus,
+  shippingSummary,
+  ShippingStep,
+  ShippingSummary,
 } from '../../shared/order-shipping';
 import { usePrintOrientation } from '../../shared/print-page';
 import { fillerCount } from '../../shared/print-rows';
@@ -44,6 +49,9 @@ interface StageCell {
 interface UnitRow {
   readonly unitNumber: number;
   readonly cells: readonly (ProductionTaskStatus | null)[];
+  readonly shippingStatus: ShippingStatus;
+  readonly next: ShippingStep | null;
+  readonly previous: ShippingStatus | null;
 }
 
 interface Notice {
@@ -60,6 +68,7 @@ interface OrderRow {
   readonly material: MaterialBadge | null;
   readonly carriedFrom: string | null;
   readonly units: readonly UnitRow[];
+  readonly summary: readonly ShippingSummary[];
 }
 
 @Component({
@@ -83,7 +92,7 @@ export class ProductionTablePage {
   protected readonly canShowDelete = canShowDelete;
   protected readonly nextStep = nextShippingStep;
   protected readonly previousStatus = previousShippingStatus;
-  protected readonly isLocked = isLocked;
+  protected readonly isLocked = isMainLocked;
   protected readonly isFinalStageDone = isFinalStageDone;
   protected readonly shippingLabels = SHIPPING_LABELS;
   private readonly reloadTick = signal(0);
@@ -126,7 +135,11 @@ export class ProductionTablePage {
       units: order.units.map((unit) => ({
         unitNumber: unit.unitNumber,
         cells: stages.map((stage) => unit.stages.find((unitStage) => unitStage.stageId === stage.id)?.status ?? null),
+        shippingStatus: unit.shippingStatus,
+        next: nextUnitShippingStep(order, unit),
+        previous: previousUnitShippingStatus(unit),
       })),
+      summary: shippingSummary(order),
     }));
   });
 
@@ -184,6 +197,14 @@ export class ProductionTablePage {
     this.ordersService.setShipping(order.id, status, this.filters.month()).subscribe({
       next: (saved) => this.orders.update((orders) => replaceOrder(orders, saved)),
       error: (error: HttpErrorResponse) => this.error.set(problemMessage(error, 'Nie udało się zmienić statusu wysyłki.')),
+    });
+  }
+
+  protected moveUnitShipping(order: OrderDto, unitNumber: number, status: ShippingStatus): void {
+    this.error.set(null);
+    this.ordersService.setUnitShipping(order.id, unitNumber, status, this.filters.month()).subscribe({
+      next: (saved) => this.orders.update((orders) => replaceOrder(orders, saved)),
+      error: (error: HttpErrorResponse) => this.error.set(problemMessage(error, 'Nie udało się zmienić statusu wysyłki sztuki.')),
     });
   }
 

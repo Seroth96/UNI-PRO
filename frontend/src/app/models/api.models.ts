@@ -74,6 +74,7 @@ export interface OrderUnitDto {
   readonly unitNumber: number;
   readonly stages: readonly OrderUnitStageDto[];
   readonly cuttingParts: readonly OrderUnitCuttingPartDto[];
+  readonly shippingStatus: ShippingStatus;
 }
 
 export interface UnitStageStatusDto {
