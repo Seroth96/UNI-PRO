@@ -290,6 +290,12 @@ public sealed class RestoreBackupTests : IDisposable
             CuttingPartId = part.Id,
             Status = ProductionTaskStatus.NotApplicable,
         })];
+        multi.UnitShippings = [.. Enumerable.Range(1, 2).Select(x => new OrderUnitShipping
+        {
+            UnitNumber = x,
+            ReadyToShipAt = Moment(),
+            PaidAt = x == 1 ? Moment() : null,
+        })];
         multi.NumberHistory = [new OrderNumberHistory { Month = "2026-11", Number = 7 }];
 
         var removed = Order(2, fanType.Id, 1);
